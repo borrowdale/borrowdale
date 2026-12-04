@@ -69,28 +69,30 @@ jobs:
           SITE_BASE: /${{ github.event.repository.name }}/
           SITE_ORIGIN: https://${{ github.repository_owner }}.github.io
 
-  deploy:
-    name: Publish website
+  # Publishing takes two jobs. The first builds the site and uploads it; the second deploys that upload.
+  # In one job, the deploy could look for the upload before the artifact service listed it, and fail
+  # (actions/deploy-pages#451). A re-run of that job also uploaded a second artifact, which the deploy
+  # refuses. Split, the deploy starts after the upload is complete, and a failed deploy is re-run alone.
+  upload:
+    name: Build website to publish
     if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
-      pages: write
-      id-token: write
+      pages: read
+    # Uploads run one at a time, as deploys do, so an older run's upload cannot finish after a newer
+    # one's and deploy older content over it.
     concurrency:
-      group: pages
+      group: pages-upload
       cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      # This job can deploy, so it restores no dependency cache saved by another run, and it skips
-      # install scripts, which the website build does not need.
+      # This job builds what is published, so it restores no dependency cache saved by another run, and
+      # it skips install scripts, which the website build does not need.
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
@@ -110,6 +112,23 @@ jobs:
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: apps/site/dist
+
+  deploy:
+    name: Publish website
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    needs: upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
