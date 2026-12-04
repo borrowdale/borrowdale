@@ -1,0 +1,114 @@
+{
+  "width": 540,
+  "height": 435,
+  "fontSize": 20,
+  "legend": "none",
+  "style": {
+    "fillStyle": "solid",
+    "roughness": 0.45
+  },
+  "axes": {
+    "angle": {
+      "type": "band",
+      "categories": [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec"
+      ]
+    },
+    "radius": {
+      "type": "linear",
+      "min": 0,
+      "max": 24,
+      "step": 6,
+      "format": {
+        "suffix": "h"
+      }
+    }
+  },
+  "series": [
+    {
+      "type": "polarLine",
+      "name": "Reykjavík",
+      "color": "#405e98",
+      "style": {
+        "strokeWidth": 3
+      },
+      "data": [
+        6.3424,
+        9.691,
+        12.7449,
+        16.1495,
+        19.4147,
+        21.1068,
+        18.7543,
+        15.3736,
+        12.0311,
+        8.7982,
+        5.5753,
+        4.1391
+      ]
+    },
+    {
+      "type": "polarLine",
+      "name": "Budapest",
+      "color": "#28796f",
+      "dash": [
+        10,
+        4
+      ],
+      "style": {
+        "strokeWidth": 3
+      },
+      "data": [
+        9.242,
+        10.8167,
+        12.4166,
+        14.1403,
+        15.4808,
+        15.961,
+        15.2572,
+        13.7785,
+        12.0526,
+        10.3805,
+        8.9442,
+        8.4442
+      ]
+    },
+    {
+      "type": "polarLine",
+      "name": "Cape Town",
+      "color": "#a35521",
+      "dash": [
+        2,
+        3
+      ],
+      "style": {
+        "strokeWidth": 3
+      },
+      "data": [
+        13.932,
+        12.9669,
+        11.9786,
+        10.9362,
+        10.1626,
+        9.8968,
+        10.2886,
+        11.1516,
+        12.2028,
+        13.2364,
+        14.1114,
+        14.4088
+      ]
+    }
+  ]
+}

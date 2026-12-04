@@ -1,0 +1,14 @@
+{
+  "width": 780,
+  "height": 283,
+  "fontSize": 18,
+  "legend": "none",
+  "style": {"fillStyle": "solid", "roughness": 0.33},
+  "axes": {"x": {"type": "linear", "min": 0, "max": 120, "ticks": [0, 15, 30, 45, 60, 75, 90, 105, 120]}, "y": {"type": "linear", "min": -0.25, "max": 2.45, "ticks": [{"value": 0, "label": "Level"}, {"value": 1, "label": "+1"}, {"value": 2, "label": "+2"}]}},
+  "series": [
+    {"type":"xyLine","name":"Argentina lead","color":"#22685a","data":[[0,0],[23,0],[23,1],[36,1],[36,2],[80,2],[80,1],[81,1],[81,0],[108,0],[108,1],[118,1],[118,0],[120,0]],"style":{"strokeWidth":3}},
+    {"type":"scatter","name":"Argentina goal","color":"#22685a","data":[[23,1],[36,2],[108,1]],"symbol":"circle"},
+    {"type":"scatter","name":"France goal","color":"#98511f","data":[[80,1],[81,0],[118,0]],"symbol":"diamond"}
+  ],
+  "annotations": [{"type": "band", "axis": "x", "from": 90, "to": 120, "color": "#e4d9ba", "layer": "back"}]
+}

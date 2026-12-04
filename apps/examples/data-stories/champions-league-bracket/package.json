@@ -1,0 +1,12 @@
+{
+  "name": "borrowdale-story-champions-league-bracket",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@borrowdale/core": "0.8.0",
+    "@borrowdale/text": "0.8.0"
+  }
+}

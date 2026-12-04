@@ -1,0 +1,73 @@
+{
+  "width": 760,
+  "height": 182,
+  "fontSize": 20,
+  "legend": "none",
+  "style": {
+    "fillStyle": "solid",
+    "roughness": 0.45
+  },
+  "axes": {
+    "x": {
+      "type": "linear",
+      "min": 0,
+      "max": 24,
+      "step": 4,
+      "format": {
+        "suffix": "h"
+      }
+    },
+    "y": {
+      "type": "band",
+      "categories": [
+        "Reykjavík",
+        "Budapest",
+        "Cape Town"
+      ]
+    }
+  },
+  "series": [
+    {
+      "type": "xRange",
+      "name": "Reykjavík",
+      "color": "#405e98",
+      "overlay": true,
+      "slotWidth": 0.4,
+      "data": [
+        {
+          "row": "Reykjavík",
+          "from": 11.413055555555555,
+          "to": 15.552222222222223
+        }
+      ]
+    },
+    {
+      "type": "xRange",
+      "name": "Budapest",
+      "color": "#28796f",
+      "overlay": true,
+      "slotWidth": 0.4,
+      "data": [
+        {
+          "row": "Budapest",
+          "from": 7.5275,
+          "to": 15.971666666666668
+        }
+      ]
+    },
+    {
+      "type": "xRange",
+      "name": "Cape Town",
+      "color": "#a35521",
+      "overlay": true,
+      "slotWidth": 0.4,
+      "data": [
+        {
+          "row": "Cape Town",
+          "from": 5.586666666666666,
+          "to": 19.995555555555555
+        }
+      ]
+    }
+  ]
+}

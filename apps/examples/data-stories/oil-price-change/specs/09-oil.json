@@ -1,0 +1,14 @@
+{
+  "width": 750,
+  "height": 323,
+  "fontSize": 18,
+  "legend": "none",
+  "style": {"fillStyle": "solid", "roughness": 0.33},
+  "axes": {"x": {"type": "linear", "min": 0, "max": 5, "ticks": [{"value": 0, "label": "Mar"}, {"value": 1, "label": "Apr"}, {"value": 2, "label": "May"}, {"value": 3, "label": "Jun"}, {"value": 4, "label": "Jul"}, {"value": 5, "label": "Aug"}]}, "y": {"type": "linear", "min": 60, "max": 110, "step": 10, "format": {"prefix": "$"}}},
+  "series": [
+    {"type":"xyArea","name":"Range of five states","color":"#cfdcd2","data":[[0,74.39,96.03],[1,80.83,98.93],[2,82.14,106.68],[3,68.36,86.76],[4,64.89,79.92],[5,67.75,80.77]]},
+    {"type":"xyLine","name":"US","color":"#1d4c44","data":[[0,88.15],[1,97.99],[2,105.01],[3,86.23],[4,79.78],[5,80.06]],"symbol":"circle","style":{"strokeWidth":2.5}},
+    {"type":"xyLine","name":"Texas","color":"#a35423","data":[[0,89.75],[1,98.93],[2,106.68],[3,86.76],[4,79.92],[5,80.77]],"symbol":"triangle","style":{"strokeWidth":2.5}},
+    {"type":"xyLine","name":"Utah","color":"#4e6293","data":[[0,74.39],[1,80.83],[2,82.14],[3,68.36],[4,64.89],[5,67.75]],"symbol":"diamond","style":{"strokeWidth":2.5}}
+  ]
+}

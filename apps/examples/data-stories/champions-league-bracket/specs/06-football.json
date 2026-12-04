@@ -1,0 +1,27 @@
+{
+  "rounds": [
+    {"name":"Round of 16","ties":[
+      [["Real Madrid",2],["Leipzig",1]],
+      [["Man City",6],["Copenhagen",2]],
+      [["Bayern",3],["Lazio",1]],
+      [["Arsenal",1,4],["Porto",1,2]],
+      [["Dortmund",3],["PSV",1]],
+      [["Atlético",2,3],["Inter",2,2]],
+      [["Paris SG",4],["Real Sociedad",1]],
+      [["Barcelona",4],["Napoli",2]]
+    ]},
+    {"name":"Quarter-finals","ties":[
+      [["Real Madrid",4,4],["Man City",4,3]],
+      [["Bayern",3],["Arsenal",2]],
+      [["Dortmund",5],["Atlético",4]],
+      [["Paris SG",6],["Barcelona",4]]
+    ]},
+    {"name":"Semi-finals","ties":[
+      [["Real Madrid",4],["Bayern",3]],
+      [["Dortmund",2],["Paris SG",0]]
+    ]},
+    {"name":"Final · 1 June","ties":[
+      [["Real Madrid",2],["Dortmund",0]]
+    ]}
+  ]
+}

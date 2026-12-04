@@ -1,0 +1,17 @@
+{
+  "width": 750,
+  "height": 235,
+  "fontSize": 18,
+  "legend": "none",
+  "style": {"fillStyle": "solid", "roughness": 0.33},
+  "axes": {"x": {"type": "linear", "min": 60, "max": 110, "step": 10, "format": {"prefix": "$"}}, "y": {"type": "linear", "min": 0.5, "max": 5.5, "ticks": [{"value": 1, "label": "California"}, {"value": 2, "label": "Utah"}, {"value": 3, "label": "Texas"}, {"value": 4, "label": "Oklahoma"}, {"value": 5, "label": "North Dakota"}], "grid": false}},
+  "series": [
+    {"type":"xyLine","name":"North Dakota","color":"#68857a","data":[[102.06,5],[76.47,5]],"style":{"strokeWidth":4}},
+    {"type":"xyLine","name":"Oklahoma","color":"#68857a","data":[[102.5,4],[80.5,4]],"style":{"strokeWidth":4}},
+    {"type":"xyLine","name":"Texas","color":"#a35423","data":[[106.68,3],[80.77,3]],"style":{"strokeWidth":4}},
+    {"type":"xyLine","name":"Utah","color":"#4e6293","data":[[82.14,2],[67.75,2]],"style":{"strokeWidth":4}},
+    {"type":"xyLine","name":"California","color":"#68857a","data":[[98.51,1],[80.46,1]],"style":{"strokeWidth":4}},
+    {"type":"scatter","name":"May","color":"#a35423","data":[[102.06,5],[102.5,4],[106.68,3],[82.14,2],[98.51,1]],"symbol":"diamond"},
+    {"type":"scatter","name":"August","color":"#284c43","data":[[76.47,5],[80.5,4],[80.77,3],[67.75,2],[80.46,1]],"symbol":"circle"}
+  ]
+}
