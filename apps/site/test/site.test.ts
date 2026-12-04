@@ -4,6 +4,7 @@ import { docs, documentPage } from '../src/documents';
 import { legacyPath } from '../src/routing';
 import { escape } from '../src/drawing';
 import { codeBlock } from '../src/gallery';
+import { stories } from '../src/stories';
 
 // The first heading of a Markdown source, as the page renders it.
 const firstHeading = (markdown: string) => escape(markdown.match(/^#{1,2} (.+)$/m)![1]!);
@@ -32,6 +33,11 @@ describe('static website routes and shared documentation', () => {
     expect(html).toContain('SIL OPEN FONT LICENSE');
     expect(html).toContain('Sun Microsystems');
     expect(html).toContain('Mike Bostock');
+  });
+
+  // Each data story's source is credited on the License & credits page, as well as on its own page.
+  it.each(stories)('credits the data of the $slug story on the License & credits page', ({ licenceCredit }) => {
+    expect(documentPage('/license/')).toContain(licenceCredit);
   });
   it('renders whole-card links to static playground pages', () => {
     const html = pageHtml('/playground/');

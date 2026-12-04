@@ -1,6 +1,8 @@
 import { applyMetadata } from './metadata';
 import { pageHtml, route as resolveRoute, loadDashboards, loadedDashboards, isDashboard } from './pages';
-import { legacyPath, siteUrl, scrollToFragment } from './routing';
+import { legacyPath, localPath, siteUrl, scrollToFragment } from './routing';
+import { findStory } from './stories';
+import { storyState, storyViewId } from './story-page';
 import { bindDocuments } from './documents';
 import { bindEditor, stopEditor } from './editor';
 import './style.css';
@@ -140,6 +142,8 @@ function bind() {
     change('climate-since', (v) => (state.since = Number(v)));
     change('quake-magnitude', (v) => (state.magnitude = Number(v)));
   }
+  const story = findStory(localPath(location.pathname));
+  if (story) change(storyViewId, (v) => (storyState.view[story.slug] = v));
   document.querySelectorAll<HTMLButtonElement>('[data-page]').forEach(
     (b) =>
       (b.onclick = () => {

@@ -10,6 +10,7 @@ on:
     paths:
       - apps/site/**
       - apps/examples/*-cases.json
+      - apps/examples/data-stories/**
       - packages/*/README.md
       - packages/*/THIRD_PARTY_NOTICES.md
       - packages/*/test/golden/corpus.json
