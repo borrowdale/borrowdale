@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.tsbuildinfo
 apps/examples/out/
+apps/examples/data-stories/*/out/

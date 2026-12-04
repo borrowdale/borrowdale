@@ -5,9 +5,10 @@ import { editorCode } from '../src/editor';
 import { pageHtml } from '../src/pages';
 import { executeExample } from '../src/playground-runtime';
 import { worldAt, countryValue, world, climate, quakes, median, dailyCounts } from '../src/data';
-import { dashboardState, worldDashboard, climateDashboard, quakeDashboard, boxChart } from '../src/dashboards';
+import { dashboardState, worldDashboard, climateDashboard, quakeDashboard, boxChart, chartPanel } from '../src/dashboards';
 import { dataRows } from '../src/data-table';
 import { chart, chartSpec, reseed } from '../src/drawing';
+import { storyExamples } from '../src/stories';
 import cartesianCases from '../../examples/cartesian-cases.json';
 import timeCases from '../../examples/time-cases.json';
 import gridCases from '../../examples/grid-cases.json';
@@ -21,6 +22,12 @@ const galleryCharts = (name: string) =>
 const gallerySpec = (name: string) => chartExamples.find((example) => example.name === name)?.spec;
 // The tag the gallery gives the chart example of this name.
 const galleryTag = (name: string) => galleryCharts(name)[0]?.tag;
+const untitledBar: ChartSpec = {
+  width: 400,
+  height: 300,
+  axes: { x: { type: 'band', categories: ['2024'] }, y: { type: 'linear' } },
+  series: [{ type: 'bar', name: 'Sales', data: [1] }],
+};
 
 // Tests change the shared dashboard and gallery state; each starts from the state the site loads with.
 const initialDashboard = { ...dashboardState };
@@ -101,7 +108,7 @@ describe('gallery coverage and actual rendering', () => {
     expect(timeCases.length).toBeGreaterThan(0);
   });
 
-  it.each([...timeCases, ...statisticalCases, ...gridCases, ...proportionCases, ...hierarchyCases])('includes the $name composition in the editable gallery', ({ name, spec }) => {
+  it.each([...timeCases, ...statisticalCases, ...gridCases, ...proportionCases, ...hierarchyCases, ...storyExamples])('includes the $name composition in the editable gallery', ({ name, spec }) => {
     expect(galleryCharts(name)).toHaveLength(1);
     expect(gallerySpec(name)).toEqual(spec);
     expect(executeExample(editorCode(galleryCharts(name)[0]!))).toContain('<svg');
@@ -239,6 +246,10 @@ describe('data integrity and derived views', () => {
   it.each([1880, 1950, 1970, 2000])('climate dashboard renders since %s', (since) => {
     dashboardState.since = since;
     expect(climateDashboard()).not.toMatch(/NaN|Infinity|render-error/);
+  });
+  // A dashboard chart is drawn without a title, since its panel heading titles it.
+  it('names a dashboard chart and its scrolling box by the panel title', () => {
+    expect(chartPanel('Sales', 'In units', untitledBar)).toContain('role="region" aria-label="Sales chart"><svg aria-label="Sales" ');
   });
   it.each([4.5, 5, 6, 7, 10])(
     'earthquake dashboard handles magnitude %s including no events',

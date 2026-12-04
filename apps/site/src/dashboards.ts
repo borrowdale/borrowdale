@@ -15,8 +15,8 @@ import {
   worldYears,
   retrievedOn,
 } from './data';
-import { chart, chartSpec, colors, escape, ink } from './drawing';
-import { codeBlock, chartCode } from './gallery';
+import { chartSpec, colors, escape, ink } from './drawing';
+import { chartView, chartCodeDetails } from './chart-view';
 import { dataTable } from './data-table';
 import type { ChartSpec } from '@borrowdale/charts';
 export { world, climate, quakes } from './data';
@@ -58,7 +58,7 @@ export function boxChart(
   );
 }
 export function chartPanel(title: string, note: string, spec: ChartSpec, extra = '') {
-  return `<article class="chart-panel ${extra}"><header><div><h2>${escape(title)}</h2><p>${escape(note)}</p></div><span class="chart-mark">↗</span></header><p class="chart-scroll-hint">Swipe or scroll sideways to explore the chart →</p><div class="chart-view" tabindex="0" role="region" aria-label="${escape(title)} chart">${chart(spec)}</div>${dataTable(title, spec)}<details class="dashboard-code"><summary>View chart code <span>⌘</span></summary>${codeBlock(chartCode(spec))}</details></article>`;
+  return `<article class="chart-panel ${extra}"><header><div><h2>${escape(title)}</h2><p>${escape(note)}</p></div><span class="chart-mark">↗</span></header>${chartView(title, spec)}${dataTable(title, spec)}${chartCodeDetails(spec)}</article>`;
 }
 function metric(label: string, value: string, note: string, accent = '') {
   return `<article class="metric ${accent}"><span>${label}</span><strong>${value}</strong><small>${note}</small></article>`;

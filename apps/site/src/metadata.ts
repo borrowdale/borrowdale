@@ -3,6 +3,7 @@ import { docs } from './documents';
 import { findExample } from './editor';
 import { examples } from './gallery';
 import { localPath, examplePath } from './routing';
+import { findStory } from './stories';
 import { escape } from './drawing';
 const descriptions: Record<string, string> = {
   '/': 'BorrowdaleJS is a TypeScript toolkit for hand-drawn charts, shapes, text and patterns. Explore editable examples, documentation and open-data dashboards.',
@@ -26,7 +27,7 @@ const descriptions: Record<string, string> = {
     'BorrowdaleJS fill API: generate repeatable hand-drawn line, cross-hatch and circle patterns for SVG backgrounds.',
   '/playground/': `Explore ${examples.length} editable BorrowdaleJS examples covering charts, shapes, text, patterns and native HTML component recipes.`,
   '/examples/':
-    'Explore three complete BorrowdaleJS dashboards using World Bank, NASA GISS and USGS datasets. Every chart includes its code.',
+    'Explore complete BorrowdaleJS dashboards and data stories built on open datasets, from World Bank and USGS data to NASA and EIA records. Every chart includes its code.',
   '/examples/world/':
     'Compare income, life expectancy and population across selected countries, with a fitted income and longevity curve, using World Bank data.',
   '/examples/climate/':
@@ -84,7 +85,7 @@ export function metadata(
     ? 'This BorrowdaleJS page could not be found. Browse the documentation, playground or complete examples.'
     : example
       ? `Edit the ${example.name.replaceAll('-', ' ')} ${example.category} example with BorrowdaleJS. Change JavaScript and see the live SVG or HTML preview.`
-      : (descriptions[clean] ?? 'Explore BorrowdaleJS documentation and examples.');
+      : (descriptions[clean] ?? findStory(clean)?.description ?? 'Explore BorrowdaleJS documentation and examples.');
   let canonical: string | undefined;
   if (origin) {
     const url = checkOrigin(origin);

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { launch } from '../../../packages/core/test/support/browsers.js';
 import { loadDashboards, pageHtml } from '../src/pages';
+import { stories, storyPath } from '../src/stories';
 
 // The site's stylesheet, read from disk: the tests do not process CSS imports, so an `?inline`
 // import would be empty here.
@@ -29,14 +30,20 @@ async function overflowAt(path: string, width: number): Promise<number> {
   }
 }
 
+const phonePaths = ['/examples/world/', '/examples/climate/', '/examples/earthquakes/', ...stories.map(storyPath)];
+const phoneCases: [string, number][] = phonePaths.flatMap((path) => [
+  [path, 320],
+  [path, 375],
+]);
+
 describe('phone layout', () => {
   beforeAll(loadDashboards);
 
   // On a phone neither the page nor a chart panel may run past the right edge of the screen.
-  it.each(['/examples/world/', '/examples/climate/', '/examples/earthquakes/'])(
-    'fits %s on a 375 px screen',
-    async (path) => {
-      expect(await overflowAt(path, 375)).toBe(0);
+  it.each(phoneCases)(
+    'fits %s on a %i px screen',
+    async (path, width) => {
+      expect(await overflowAt(path, width)).toBe(0);
     },
     30_000,
   );

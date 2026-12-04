@@ -1,0 +1,13 @@
+{
+  "name": "borrowdale-story-christmas-daylight",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@borrowdale/charts": "0.8.0",
+    "@borrowdale/core": "0.8.0",
+    "@borrowdale/text": "0.8.0"
+  }
+}

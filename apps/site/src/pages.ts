@@ -18,6 +18,8 @@ function dashboards() {
 import { editorPage, findExample } from './editor';
 import { docs, documentPage } from './documents';
 import { localPath, siteUrl, rewriteLinks, examplePath } from './routing';
+import { stories, storyPath, findStory } from './stories';
+import { storyPage, storyCards } from './story-page';
 const names: Record<string, string> = {
   home: 'Overview',
   gallery: 'Playground',
@@ -56,7 +58,7 @@ function logo() {
   )}</span>Borrowdale<span class="brand-js">JS</span><span class="brand-period">.</span></a>`;
 }
 function nav(r: string) {
-  return `<header class="site-header">${logo()}<nav aria-label="Main navigation"><a class="${r === 'docs' ? 'active' : ''}" href="/docs/">Docs</a><a class="${r === 'gallery' || r === 'example' ? 'active' : ''}" href="/playground/">Playground <span>${examples.length}</span></a><a class="${['examples', 'world', 'climate', 'earthquakes'].includes(r) ? 'active' : ''}" href="/examples/">Examples</a></nav><a class="github" href="https://github.com/borrowdale/borrowdale" target="_blank" rel="noreferrer">GitHub ↗</a><button ${r === 'docs' || (r === 'gallery' && galleryState.category === 'text') ? 'hidden' : ''} id="resketch" class="resketch" title="Draw again with a different seed" aria-label="Re-sketch">⤨ <span>Re-sketch</span></button></header>`;
+  return `<header class="site-header">${logo()}<nav aria-label="Main navigation"><a class="${r === 'docs' ? 'active' : ''}" href="/docs/">Docs</a><a class="${r === 'gallery' || r === 'example' ? 'active' : ''}" href="/playground/">Playground <span>${examples.length}</span></a><a class="${['examples', 'world', 'climate', 'earthquakes', 'story'].includes(r) ? 'active' : ''}" href="/examples/">Examples</a></nav><a class="github" href="https://github.com/borrowdale/borrowdale" target="_blank" rel="noreferrer">GitHub ↗</a><button ${r === 'docs' || (r === 'gallery' && galleryState.category === 'text') ? 'hidden' : ''} id="resketch" class="resketch" title="Draw again with a different seed" aria-label="Re-sketch">⤨ <span>Re-sketch</span></button></header>`;
 }
 function dashboardNav(activeRoute: string) {
   return `<nav class="dashboard-nav" aria-label="Demo dashboards"><span>REAL DATA, DIFFERENT PERSPECTIVES</span>${['world', 'climate', 'earthquakes'].map((r, i) => `<a href="/examples/${r}/" class="${r === activeRoute ? 'selected' : ''}" ${r === activeRoute ? 'aria-current="page"' : ''}><small>0${i + 1}</small> ${names[r]}</a>`).join('')}</nav>`;
@@ -213,6 +215,7 @@ export function route(path: string): string {
   if (clean === '/playground/') return 'gallery';
   if (clean.startsWith('/playground/')) return findExample(path) ? 'example' : '404';
   if (clean === '/examples/') return 'examples';
+  if (findStory(clean)) return 'story';
   const match = clean.match(/^\/examples\/(world|climate|earthquakes)\/$/);
   if (match) return match[1]!;
   if (docs.some((d) => d.url === clean)) return 'docs';
@@ -222,6 +225,7 @@ export function pageTitle(path: string) {
   const clean = localPath(path);
   return (
     docs.find((d) => d.url === clean)?.title ??
+    findStory(clean)?.title ??
     (route(path) === 'example'
       ? findExample(path)!.name.replaceAll('-', ' ')
       : (names[route(path)] ?? 'Page not found'))
@@ -242,15 +246,17 @@ export function pageHtml(path: string) {
               ? dashboards().climateDashboard()
               : r === 'earthquakes'
                 ? dashboards().quakeDashboard()
-                : r === 'docs'
+                : r === 'story'
+                  ? storyPage(findStory(localPath(path))!)
+                  : r === 'docs'
                   ? documentPage(localPath(path))
                   : r === 'examples'
-                    ? `<section class="page-heading"><p class="eyebrow">EXAMPLES / REAL DATA</p><h1>See the whole picture.</h1><p>Complete dashboards built with BorrowdaleJS. Explore three open datasets, adjust the views, and copy the code behind each chart.</p></section><div class="demo-grid">${previews()
+                    ? `<section class="page-heading"><p class="eyebrow">EXAMPLES / REAL DATA</p><h1>See the whole picture.</h1><p>Complete dashboards and data stories built with BorrowdaleJS. Explore three open datasets, follow each story from its finding to its data, and copy the code behind each chart.</p></section><div class="demo-grid">${previews()
                         .map(
                           (p) =>
                             `<a class="demo-card ${p.color}" href="/examples/${p.route}/"><div class="demo-preview">${chart(p.spec)}</div><div class="demo-caption"><small>EXAMPLE ${p.num}</small><h2>${p.title} ↗</h2><p>${p.desc}</p></div></a>`,
                         )
-                        .join('')}</div>`
+                        .join('')}</div>${storyCards()}`
                     : `<section class="empty"><h1>Page not found.</h1><p>Try the documentation or explore a drawing in the playground.</p><a href="/docs/">Read the docs →</a></section>`;
   return rewriteLinks(
     `${nav(r)}<main id="main" tabindex="-1">${['world', 'climate', 'earthquakes'].includes(r) ? dashboardNav(r) : ''}${content}</main><footer class="site-footer">${logo()}<nav aria-label="Footer">${[
@@ -269,6 +275,7 @@ export function allPaths() {
     '/playground/',
     '/examples/',
     ...['world', 'climate', 'earthquakes'].map((x) => `/examples/${x}/`),
+    ...stories.map(storyPath),
     ...docs.map((d) => d.url),
     ...examples.map(examplePath),
   ];

@@ -1,0 +1,12 @@
+{
+  "width": 780,
+  "height": 185,
+  "fontSize": 18,
+  "legend": "none",
+  "style": {"fillStyle": "solid", "roughness": 0.33},
+  "axes": {"x": {"type": "band", "categories": ["Half-time", "90 minutes", "120 minutes", "Shoot-out"]}, "y": {"type": "linear", "min": 0, "max": 4, "step": 1}},
+  "series": [
+    {"type":"bar","name":"Argentina","color":"#22685a","data":[2,2,3,4]},
+    {"type":"bar","name":"France","color":"#98511f","data":[0,2,3,2]}
+  ]
+}

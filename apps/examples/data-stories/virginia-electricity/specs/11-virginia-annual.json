@@ -1,0 +1,11 @@
+{
+  "width": 765,
+  "height": 173,
+  "fontSize": 18,
+  "legend": "none",
+  "style": {"fillStyle": "solid", "roughness": 0.33},
+  "axes": {"x": {"type": "band", "categories": ["2019", "2020", "2021", "2022", "2023", "2024", "2025"]}, "y": {"type": "linear", "min": 0, "max": 100, "step": 25}},
+  "series": [
+    {"type":"bar","name":"Annual commercial electricity sales","color":"#477b6d","data":[53.98,53.53,58.72,68.56,73.81,78.71,86.62]}
+  ]
+}

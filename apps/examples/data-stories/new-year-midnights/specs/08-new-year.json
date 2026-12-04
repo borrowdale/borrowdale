@@ -1,0 +1,6 @@
+{
+  "width": 850, "height": 390, "fontSize": 17, "legend": "none",
+  "axes": {"x":{"type":"linear","min":-1,"max":25,"step":4,"title":"Hours since midnight on Kiritimati"},"y":{"type":"band","categories":["Kiritimati","Tokyo","Budapest","New York","Honolulu"]}},
+  "series": [{"type":"xRange","name":"New Year at local midnight","color":"#26725d","data":[
+    {"row":"Kiritimati","from":0},{"row":"Tokyo","from":5},{"row":"Budapest","from":13},{"row":"New York","from":19},{"row":"Honolulu","from":24}]}]
+}

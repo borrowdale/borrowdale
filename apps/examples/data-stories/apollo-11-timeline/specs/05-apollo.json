@@ -1,0 +1,15 @@
+{
+  "width": 840, "height": 346, "fontSize": 18,
+  "axes": {
+    "x": { "type": "linear", "min": 100, "max": 126, "step": 4, "title": "Hours since launch", "grid": true },
+    "y": { "type": "band", "categories": ["Eagle on surface", "Hatch open"] }
+  },
+  "legend": "none", "style": { "fillStyle": "hachure", "roughness": 0.7 },
+  "series": [{
+    "type": "xRange", "name": "Mission intervals", "color": "#3d708b", "slotWidth": 0.42,
+    "data": [
+      { "row": "Eagle on surface", "from": 102.761083, "to": 124.366886 },
+      { "row": "Hatch open", "from": 109.125833, "to": 111.653611 }
+    ]
+  }]
+}

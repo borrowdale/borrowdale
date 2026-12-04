@@ -1,5 +1,6 @@
 import statisticalCases from '../../examples/statistical-cases.json';
 import { presentationExamples, type ChartExample } from './chart-examples';
+import { storyExamples } from './stories';
 import coreCases from '../../../packages/core/test/golden/corpus.json';
 import chartCases from '../../../packages/charts/test/golden/corpus.json';
 import textCases from '../../../packages/text/test/golden/corpus.json';
@@ -31,7 +32,7 @@ const shapes: Example[] = coreCases.map((e) => ({
   tag: e.shape.kind,
   render: () => shapeSvg(e.shape as Shape, e.options as SketchOptions, 300, 180, true),
 }));
-export const chartExamples = [...chartCases, ...presentationExamples, ...statisticalCases] as ChartExample[];
+export const chartExamples = [...chartCases, ...presentationExamples, ...statisticalCases, ...storyExamples] as ChartExample[];
 /**
  * What a series is called in the gallery: a statistical, unit or funnel series by its display, a
  * heatmap by its shape, prefixed `correlation` when it is one, a pictorial bar and a pie of pie by

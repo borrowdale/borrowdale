@@ -27,7 +27,7 @@ and `npm run typecheck` cover the website too. To work on it, run `npm run site`
 |---|---|
 | `packages/core`, `packages/fills`, `packages/text`, `packages/charts` | The published packages: `src/`, `test/`, and a `README.md` that is the package's reference |
 | `packages/*/test/golden/` | The golden corpora: `corpus.json` lists the inputs, `goldens.json` the expected output. Charts also read `apps/examples/statistical-cases.json` |
-| `apps/examples` | Runnable examples that load the built packages |
+| `apps/examples` | Runnable examples that load the built packages, and in `data-stories/` the code of each data story, pinned to a release on npm |
 | `apps/site` | The website: the guides in `content/`, and pages built from the package READMEs, the golden corpora and `apps/examples/statistical-cases.json` |
 | `scripts/` | Recording the goldens, generating the bundled font modules, and preparing the manifests the release publishes |
 | `.changeset/` | Release notes waiting for the next release |
@@ -116,6 +116,13 @@ golden case therefore also changes a public page and its URL. Keep the examples 
 public data whose source is stated. The statistical and financial gallery cases use synthetic observations
 and prices created for the examples.
 
+Each data story under `/examples/stories/` shows a figure that its folder in
+`apps/examples/data-stories/` draws byte for byte, from the packages on npm at the version its lockfile
+pins. The page reads its charts, tables and headline from that folder. After changing a story's code or
+specs, draw the figure again in its folder and copy the SVG, with a PNG exported from it, into
+`apps/site/public/examples/stories/<slug>/`. The site build makes each story's source archive from the
+commit it builds, so it needs a Git checkout, and it stops while those folders hold uncommitted changes.
+
 ### Add a changeset for anything a package user can notice
 
 Run `npx changeset` for a new or changed API, a change to drawn output, a new or changed error, or a
@@ -162,7 +169,7 @@ the change is needed when that is not obvious from the diff. Keep each commit to
 ## What not to commit
 
 Credentials or tokens, `.env` files, machine-specific paths, personal data, build output (`dist/`,
-`apps/examples/out/`) and private working notes.
+`apps/examples/out/`, a data story's `out/`) and private working notes.
 
 ## Licence
 

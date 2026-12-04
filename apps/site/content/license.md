@@ -21,4 +21,15 @@ The three dashboards use saved snapshots retrieved on 29 October 2026. They reta
 - **NASA GISS:** GISTEMP v4 global land–ocean temperature anomalies. The source states no data licence; it asks for credit to NASA's Goddard Institute for Space Studies (or NASA GISS/GISTEMP) and for citations of the GISTEMP page, with its access date, and of [Lenssen et al. (2024)](https://doi.org/10.1029/2023JD040179). [Dataset source](https://data.giss.nasa.gov/gistemp/).
 - **USGS:** M4.5+ 30-day earthquake feed, USGS-produced public-domain data. [Feed documentation](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php).
 
+## Data stories
+
+Each data story's page names its source and method, and its source archive includes them.
+
+- **Palmer Station LTER:** penguin measurements by Kristen Gorman and Palmer Station LTER, distributed as palmerpenguins by Horst, Hill and Gorman, CC0. [Dataset source](https://allisonhorst.github.io/palmerpenguins/).
+- **U.S. Energy Information Administration:** domestic crude oil first purchase prices and retail sales of electricity. EIA permits reuse with attribution. [Reuse policy](https://www.eia.gov/about/copyrights_reuse.php).
+- **SunCalc:** daylight estimates calculated with SunCalc 1.9.0, whose code has a BSD licence. The site contains calculated values, not SunCalc's code. [Source and licence](https://github.com/mourner/suncalc/tree/v1.9.0).
+- **IANA Time Zone Database:** civil time rules, in the public domain. [Time zone data](https://www.iana.org/time-zones).
+- **NASA:** Apollo by the Numbers, Apollo 11 Timeline. [Event table](https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11i_Timeline.htm).
+- **OpenFootball:** match records for the 2022 World Cup and the 2023/24 Champions League, CC0 1.0. [Project](https://github.com/openfootball).
+
 BorrowdaleJS's code license does not replace the licenses or attribution requirements of those sources. References to third-party projects and data do not imply endorsement.

@@ -10,7 +10,7 @@ npm ci
 npm run site
 ```
 
-Open http://127.0.0.1:5173/. The server binds to loopback only. `npm run site:build` type-checks and builds the static site. The root `npm test` and `npm run typecheck` include the website.
+Open http://127.0.0.1:5173/. The server binds to loopback only. `npm run site:build` type-checks and builds the static site. It needs a Git checkout with at least one commit, because the data stories link their source at the commit the site is built from; a shallow clone is enough. The root `npm test` and `npm run typecheck` include the website, and need no Git.
 
 ## Collection and playgrounds
 
@@ -29,6 +29,12 @@ Each chart includes a table of its data and its copyable chart spec. A histogram
 - **Earthquake watch:** USGS M4.5+ 30-day GeoJSON feed, U.S. public-domain data, stored in `src/data/quakes.json`. The feed generation time and original event identifiers and links are preserved. End days can be partial. This is an archived example, not live monitoring.
 
 Snapshots were retrieved on 2026-10-29. Each JSON file preserves its original source URL. To refresh, retrieve those sources and preserve the existing schema: World Bank missing values as null; NASA years with twelve monthly values and nullable annual mean; USGS magnitude, location, time, coordinates, depth, event ID and URL. Review changed dataset dates and visible attribution alongside any refresh.
+
+## Data stories
+
+Each data story at `/examples/stories/<slug>/` shows one finding: the published figure, its charts drawn live with their code, another way to draw the same data, tables of the values drawn, the method, the sources and downloads. The page is built from `src/stories/<slug>.ts`, which reads the chart specs, the headline and the pinned package version from the story's folder in `apps/examples/data-stories/`. A value a table prints that is missing or not a number stops the build. The figure files are in `public/examples/stories/<slug>/`.
+
+The build writes `<slug>-source.zip` beside each figure with `git archive`, from the commit it builds: the story's folder, the MIT licence, the font licence and the figure as SVG and PNG. It stops if any of those paths has uncommitted or untracked changes, so each archive matches the commit its page links to. Unpacked, `npm ci` and `node render-svg.mjs out` draw the figure again; each of the eight did so byte for byte when the pages were added.
 
 ## Public documentation and URLs
 
@@ -60,4 +66,4 @@ The build checks every local link, asset and heading fragment in the generated H
 
 With `SITE_ORIGIN` configured, the build emits canonical URLs, a sitemap, a robots sitemap declaration at a host root, and basic Schema.org page metadata. Titles, descriptions and social metadata update during client navigation as well as direct loads. Without a chosen origin, domain-specific metadata is omitted. The 404 page is marked `noindex`; site hosting still needs to return the proper HTTP status. No analytics, indexing submission or deployment is performed by these commands.
 
-On narrow screens, dashboard charts scroll within their panels to preserve legible labels. Tab leaves the code editor; Command/Control+] inserts indentation, and Command/Control+Enter runs code.
+On narrow screens, dashboard and story charts scroll within their panels to preserve legible labels, and long story tables within their boxes; each scrolling box takes keyboard focus. Tab leaves the code editor; Command/Control+] inserts indentation, and Command/Control+Enter runs code.

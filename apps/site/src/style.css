@@ -2300,3 +2300,153 @@ a.example-card:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Data story pages: the figure, then sections a reader works down. */
+.story {
+  max-width: 980px;
+  margin: 0 auto 80px;
+}
+.story-heading p:last-child {
+  font-size: 18px;
+  line-height: 1.6;
+  color: #3f4c43;
+  max-width: 760px;
+}
+.story-figure {
+  margin: 0 0 20px;
+}
+.story-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #d8ddd0;
+  border-radius: 5px;
+}
+.story-figure figcaption {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #5d6858;
+}
+.story-section {
+  padding: 34px 0 6px;
+  border-top: 1px solid #dfe4d6;
+  margin-top: 34px;
+}
+.story-section h2 {
+  font-size: 34px;
+  margin: 0 0 14px;
+}
+.story-section > p,
+.story-section li {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #3f4c43;
+  max-width: 760px;
+}
+.story-section :not(pre) > code {
+  font-size: 0.9em;
+  background: #eef1e6;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.story-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 10px;
+  align-items: center;
+  margin: 4px 0 18px;
+  font-size: 14px;
+}
+.story-control select {
+  min-width: 0;
+}
+.story-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.story-panel {
+  min-width: 0;
+  border: 1px solid #d8ddd0;
+  border-radius: 5px;
+  background: var(--paper);
+}
+.story-panel > header {
+  padding: 16px 22px 0;
+}
+.story-panel h3 {
+  font-size: 20px;
+  margin: 0;
+  color: #253b34;
+}
+.story-edit {
+  padding: 4px 23px 16px;
+  margin: 0;
+}
+.story-table {
+  margin: 0 0 22px;
+  border: 1px solid #e0e5d8;
+  border-radius: 5px;
+  max-height: 460px;
+}
+.story-table caption {
+  text-align: left;
+  padding: 12px 24px;
+  font-size: 13px;
+  color: #3f4c43;
+}
+/* The column headers stay in view while a long table scrolls inside its box. */
+.story-table thead th {
+  position: sticky;
+  top: 0;
+  background: #f1f3e9;
+}
+.story-links,
+.story-downloads {
+  padding-left: 20px;
+}
+.story-links a,
+.story-downloads a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.story-command {
+  background: #253b34;
+  color: #e0e7ce;
+  border-radius: 6px;
+  padding: 18px 20px;
+  font-size: 12px;
+  line-height: 1.8;
+  max-width: 520px;
+  overflow-x: auto;
+}
+.story-index {
+  margin-top: 60px;
+}
+.story-index > p {
+  font-size: 15px;
+  color: #5d6858;
+  max-width: 680px;
+  margin: -16px 0 26px;
+}
+.story-card .demo-preview {
+  padding: 0;
+  max-height: 260px;
+  overflow: hidden;
+}
+.story-card .demo-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (max-width: 720px) {
+  .story-section h2 {
+    font-size: 28px;
+  }
+  .story-heading p:last-child {
+    font-size: 16px;
+  }
+  .story-panel > header {
+    padding: 14px 16px 0;
+  }
+}
