@@ -26,4 +26,4 @@ The packages are early-development software. React, SVG wrapper and custom-eleme
 
 The repository's parity tests compare Node and Chromium. Both use V8; passing those tests does not establish equivalent behavior in every browser engine. Test your own target browsers, assistive technologies and data volumes.
 
-The playground is a synchronous example editor, not a full bundler or application framework. Full dashboards use saved data snapshots, with attribution and dates shown on each example.
+The playground is a synchronous example editor, not a full bundler or application framework. Full dashboards and data stories use saved data snapshots, with attribution and dates shown on each example.
