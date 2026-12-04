@@ -10,10 +10,17 @@ const fitNames: Record<FitMethod, string> = {
   logarithmic: 'Logarithmic',
   loess: 'LOESS',
 };
-// The fields of a chart axis a data view reads, whichever kind of axis it is.
-type AxisFields = { type?: string; categories?: readonly string[]; format?: { thousandsSeparator?: string } };
-const axesOf = (spec: ChartSpec) =>
-  Object.values((spec as unknown as { axes?: Record<string, AxisFields> }).axes ?? {});
+// The fields of a chart axis that the data views and the story tables read, whichever kind of axis it is.
+type AxisFields = {
+  type?: string;
+  categories?: readonly string[];
+  ticks?: readonly (number | { value: number; label?: string })[];
+  format?: { thousandsSeparator?: string };
+};
+const axisFields = (spec: ChartSpec) => (spec as unknown as { axes?: Record<string, AxisFields> }).axes ?? {};
+const axesOf = (spec: ChartSpec) => Object.values(axisFields(spec));
+/** One of a chart's axes by its key, such as `x`, whichever kind of axis it is. */
+export const axisOf = (spec: ChartSpec, key: string): AxisFields | undefined => axisFields(spec)[key];
 // The categories a series of plain values is drawn against, from whichever axis is the band axis.
 function categoriesOf(spec: ChartSpec): readonly string[] {
   return axesOf(spec).find((axis) => axis.type === 'band')?.categories ?? [];
@@ -138,13 +145,24 @@ function plainRows(name: string, data: readonly (Cell | readonly Cell[])[], cate
 function unknownSeries(series: never): never {
   throw new Error(`Unknown series type: ${String((series as { type?: unknown }).type)}`);
 }
+/**
+ * A table whose first column names its rows: a caption, a header cell for each column, and a header
+ * cell for each row's first value. `captionClass` styles the caption, as `visually-hidden` hides it.
+ */
+export function tableHtml(
+  caption: string,
+  columns: readonly string[],
+  rows: readonly (readonly string[])[],
+  captionClass?: string,
+) {
+  const head = columns.map((column) => `<th scope="col">${escape(column)}</th>`).join('');
+  const cell = (value: string, i: number) => (i ? `<td>${escape(value)}</td>` : `<th scope="row">${escape(value)}</th>`);
+  const body = rows.map((row) => `<tr>${row.map(cell).join('')}</tr>`).join('');
+  const captionTag = captionClass ? `<caption class="${escape(captionClass)}">` : '<caption>';
+  return `<table>${captionTag}${escape(caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
 // A chart's numbers as a collapsed table beside it.
 export function dataTable(title: string, spec: ChartSpec) {
-  const rows = dataRows(spec)
-    .map(
-      ([series, point, value]) =>
-        `<tr><th scope="row">${escape(series)}</th><td>${escape(point)}</td><td>${escape(value)}</td></tr>`,
-    )
-    .join('');
-  return `<details class="dashboard-code dashboard-data"><summary>View data</summary><div class="table-scroll"><table><caption class="visually-hidden">${escape(title)} data</caption><thead><tr><th scope="col">Series</th><th scope="col">Point</th><th scope="col">Value</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+  const table = tableHtml(`${title} data`, ['Series', 'Point', 'Value'], dataRows(spec), 'visually-hidden');
+  return `<details class="dashboard-code dashboard-data"><summary>View data</summary><div class="table-scroll">${table}</div></details>`;
 }

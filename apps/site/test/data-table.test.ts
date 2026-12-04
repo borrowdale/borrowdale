@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutChart, type ChartSpec } from '@borrowdale/charts';
-import { dataRows } from '../src/data-table';
+import { dataRows, dataTable, tableHtml } from '../src/data-table';
 
 const chart = (series: object[]) => ({ width: 300, height: 200, series }) as ChartSpec;
 /** The names of a chart's data rows. */
@@ -16,6 +16,13 @@ const THREE_LEVELS = inOrder({
   children: [{ name: 'Fossil', children: [{ name: 'Coal', children: [{ name: 'Hard', value: 2 }, { name: 'Brown', value: 1 }] }] }, { name: 'Wind', value: 3 }],
 });
 const EMPTY_BRANCH = inOrder({ name: 'All', children: [{ name: '', children: [{ name: 'X', value: 1 }] }, { name: 'Y', value: 2 }] });
+
+const sales: ChartSpec = {
+  width: 400,
+  height: 300,
+  axes: { x: { type: 'band', categories: ['2024'] }, y: { type: 'linear' } },
+  series: [{ type: 'bar', name: 'Sales', data: [1] }],
+};
 
 /** `own`, with `inherited` behind it as its prototype: fields it inherits rather than holds. */
 function inheriting(own: object, inherited: object): object {
@@ -117,5 +124,19 @@ describe('data rows of events, ranges, cells and dates', () => {
     const steps = { type: 'calendar', name: 'Steps', data: [['2026-01-05', 4200]] };
 
     expect(dataRows(chart([steps]))).toEqual([['Steps', '1', '2026-01-05 · 4,200']]);
+  });
+});
+
+describe('data table markup', () => {
+  it('gives a chart’s data a hidden caption and a header for each column', () => {
+    expect(dataTable('Sales', sales)).toContain(
+      '<caption class="visually-hidden">Sales data</caption><thead><tr><th scope="col">Series</th><th scope="col">Point</th><th scope="col">Value</th></tr></thead>',
+    );
+  });
+
+  it('escapes the caption, every header and every cell', () => {
+    expect(tableHtml('A "caption" <b>', ['<i>col</i>'], [["Tom's <row>", 'a & b']])).toBe(
+      '<table><caption>A &quot;caption&quot; &lt;b&gt;</caption><thead><tr><th scope="col">&lt;i&gt;col&lt;/i&gt;</th></tr></thead><tbody><tr><th scope="row">Tom&#39;s &lt;row&gt;</th><td>a &amp; b</td></tr></tbody></table>',
+    );
   });
 });
