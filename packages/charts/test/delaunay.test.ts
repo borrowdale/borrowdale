@@ -14,7 +14,12 @@ const NEAR_VERTICAL = [[[100, 0], [100, 14.999999999999988], [0, 15.000000000000
 const flat = (points: Points) => new Float64Array(points.flat());
 const triangulation = new Delaunator(flat(POINTS));
 const diagramOf = (points: Points) => new Voronoi(new Delaunay(flat(points)), BOUNDS);
-const cellsOf = (points: Points) => points.map((_, i) => diagramOf(points).cellPolygon(i));
+const cellsOf = (points: Points) => {
+  const diagram = diagramOf(points);
+  return points.map((_, i) => diagram.cellPolygon(i));
+};
+// More than delaunator's insertion-sort cut-off of 20, so its partition sort runs.
+const THIRTY: Points = Array.from({ length: 30 }, (_, i) => [(i * 37) % 101, (i * 61) % 59] as const);
 const diagram = diagramOf(POINTS);
 const CELLS = [
   [[0, 0], [27.857142857142854, 0], [17.125, 25.041666666666664], [0, 31.787878787878785]],
@@ -58,6 +63,14 @@ describe('Delaunay triangulation', () => {
 
   it('pairs each half-edge with its twin as delaunator does', () => {
     expect(Array.from(triangulation.halfedges)).toEqual([5, 17, 8, 11, 26, 0, 32, 29, 2, 19, 23, 3, -1, 15, 25, 13, -1, 1, -1, 9, 28, -1, 24, 10, 22, 14, 4, 35, 20, 7, -1, 33, 6, 31, -1, 27]);
+  });
+
+  it('triangulates thirty points as delaunator does', () => {
+    expect(Array.from(new Delaunator(flat(THIRTY)).triangles)).toEqual([15, 7, 12, 7, 4, 12, 15, 10, 7, 15, 18, 10, 4, 9, 12, 4, 1, 9, 17, 20, 12, 12, 20, 15, 15, 23, 18, 20, 23, 15, 18, 13, 10, 5, 2, 10, 10, 2, 7, 7, 2, 4, 4, 2, 1, 9, 17, 12, 18, 21, 13, 26, 21, 18, 1, 6, 9, 9, 14, 17, 23, 26, 18, 13, 5, 10, 6, 14, 9, 21, 16, 13, 13, 8, 5, 26, 29, 21, 21, 24, 16, 29, 24, 21, 1, 3, 6, 6, 11, 14, 25, 20, 17, 25, 28, 20, 20, 28, 23, 23, 28, 26, 26, 28, 29, 22, 25, 17, 16, 8, 13, 3, 11, 6, 14, 22, 17, 11, 22, 14, 24, 19, 16, 16, 19, 8, 29, 27, 24, 24, 27, 19, 1, 0, 3, 3, 0, 11]);
+  });
+
+  it('walks the hull of thirty points as delaunator does', () => {
+    expect(Array.from(new Delaunator(flat(THIRTY)).hull)).toEqual([1, 0, 11, 22, 25, 28, 29, 27, 19, 8, 5, 2]);
   });
 
   it('walks the hull as delaunator does', () => {
@@ -118,7 +131,7 @@ describe('Voronoi diagram', () => {
   });
 
   it('gives a duplicate point no cell', () => {
-    expect(cellsOf([[30, 20], [60, 40], [30, 20]])[2]).toBeUndefined();
+    expect(cellsOf([[30, 20], [60, 40], [30, 20]])).toEqual([[[0, 60], [0, 0], [65, 0], [45, 30], [25, 60]], [[100, 0], [100, 60], [25, 60], [45, 30], [65, 0]], undefined]);
   });
 });
 

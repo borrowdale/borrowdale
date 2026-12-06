@@ -8,10 +8,10 @@ import { voronoiMap } from '../src/voronoi-map.js';
 const PLOT: Point[] = [[0, 0], [400, 0], [400, 300], [0, 300]];
 const WHOLE = 400 * 300;
 const BUDGET = [1150, 420, 180, 140, 300, 160, 35, 60];
-/** The map of `values` in the plot, from a generator seeded 1. */
-const mapOf = (values: readonly number[]) => {
+/** The map of `values` in `polygon`, the plot unless given, from a generator seeded 1. */
+const mapOf = (values: readonly number[], polygon: readonly Point[] = PLOT) => {
   const random = new Random(1);
-  return voronoiMap(values, PLOT, () => random.next());
+  return voronoiMap(values, polygon, () => random.next());
 };
 const areaOf = (cell: readonly Point[] | undefined) => (cell === undefined ? 0 : Math.abs(polygonArea(cell)));
 /** The cells' areas added up, as a share of the plot. */
@@ -25,10 +25,7 @@ const error = (values: readonly number[]) => {
 // each site falls back to a point between the centroid and a corner.
 const SLIVER: Point[] = [[0, 0], [1000, 1000], [1000, 1000.001]];
 /** How many of the cells of `values` in `polygon` are drawn. */
-const drawnIn = (values: readonly number[], polygon: readonly Point[]) => {
-  const random = new Random(1);
-  return voronoiMap(values, polygon, () => random.next()).filter((cell) => cell !== undefined).length;
-};
+const drawnIn = (values: readonly number[], polygon: readonly Point[]) => mapOf(values, polygon).filter((cell) => cell !== undefined).length;
 /** The share of the plot cell `i` takes. */
 const shareOf = (values: readonly number[], i: number) => areaOf(mapOf(values)[i]) / WHOLE;
 
@@ -42,13 +39,12 @@ describe('voronoiMap', () => {
     expect(error(BUDGET)).toBeLessThan(0.01);
   });
 
-  // A value under 1% of the largest counts as 1% of it, a target of 0.01 / 1.01 of the plot, which
-  // this map draws at 1.23% of it, within its convergence; with a floor of 0.1% it would draw 0.54%.
+  // A value under 1% of the largest counts as 1% of it, so it is drawn exactly as a value of 1% is.
   it('draws a value under 1% of the largest at 1% of it', () => {
-    expect(shareOf([1, 1e-4], 1)).toBeCloseTo(0.0123, 4);
+    expect(shareOf([1, 1e-4], 1)).toBe(shareOf([1, 0.01], 1));
   });
 
-  it('places the sites inside a polygon too thin to hit at random', () => {
+  it('draws both cells of a polygon too thin to hit at random', () => {
     expect(drawnIn([1, 1], SLIVER)).toBe(2);
   });
 

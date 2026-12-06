@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { layoutChart, type ChartSpec, type VoronoiDisplay, type VoronoiSeries } from '@borrowdale/charts';
 import { legendEntries } from '../src/layout.js';
 import { checkChart } from '../src/validate.js';
-import { laying, shapesOf, titles } from './support/layout.js';
+import { firstPath, laying, pathCounts, shapesOf, titles } from './support/layout.js';
 
 // Every chart here is 400 by 300, on axes of 0 to 100 across and 0 to 60 up.
 const AXES = { x: { type: 'linear', min: 0, max: 100 }, y: { type: 'linear', min: 0, max: 60 } };
@@ -12,14 +12,15 @@ function voronoi(data: readonly (readonly [number, number])[], options: object =
 const THREE = [[10, 10], [50, 50], [90, 20]] as const;
 // Drawn about a third of a unit from each neighbour, the middle point's cell is thinner than a hachure gap.
 const CROWDED = [[49.9, 30], [50, 30], [50.1, 30]] as const;
-/** How many paths each shape of the mark titled `title` is drawn with: a hatched shape has two. */
-const pathCounts = (spec: ChartSpec, title: string) =>
-  shapesOf(layoutChart(spec), title).map((node) => (node.kind === 'sketch' ? node.sketch.paths.length : 0));
 const legendLines = (spec: ChartSpec) => legendEntries(checkChart(spec)).map((entry) => entry.line);
 // Typed by the public names, so the check fails without their exports.
 const HULL: VoronoiDisplay = 'hull';
 const HULLS: VoronoiSeries = { type: 'voronoi', name: 'B', display: HULL, data: THREE };
 // 1,000 points spread over the axes, none on another: x steps through every tenth, y through 600 spots.
+// The linear twins of the log and time axes above: the same three points at 0, 1 and 2 across.
+const LINEAR_TWIN = { type: 'linear', min: 0, max: 2, hidden: true };
+const TWIN = { log: [[0, 10], [1, 30], [2, 50]], time: [[0, 10], [1, 30], [2, 50]] } as const;
+const TWIN_TITLE = { log: 'S: 1, 30', time: 'S: 1, 30' };
 const THOUSAND = Array.from({ length: 1000 }, (_, i) => [((i * 7919) % 1000) / 10, ((i * 104729) % 600) / 10] as const);
 
 describe('voronoi series', () => {
@@ -28,11 +29,11 @@ describe('voronoi series', () => {
   });
 
   it('hatches a cell and fills its point', () => {
-    expect(pathCounts(voronoi(THREE), 'S: 50, 50')).toEqual([2, 2]);
+    expect(pathCounts(layoutChart(voronoi(THREE)), 'S: 50, 50')).toEqual([2, 2]);
   });
 
   it('outlines a cell thinner than the gap between hachure lines', () => {
-    expect(pathCounts(voronoi(CROWDED), 'S: 50, 30')).toEqual([1, 2]);
+    expect(pathCounts(layoutChart(voronoi(CROWDED)), 'S: 50, 30')).toEqual([1, 2]);
   });
 
   it('draws the mesh as one mark, before the points', () => {
@@ -40,11 +41,11 @@ describe('voronoi series', () => {
   });
 
   it('draws the hull of two points as a line', () => {
-    expect(pathCounts(voronoi([[10, 10], [90, 50]], { display: 'hull' }), 'S')).toEqual([1]);
+    expect(pathCounts(layoutChart(voronoi([[10, 10], [90, 50]], { display: 'hull' })), 'S')).toEqual([1]);
   });
 
-  it('gives one point the whole plot', () => {
-    expect(laying(voronoi([[30, 30]]))).not.toThrow();
+  it('draws one point with its cell', () => {
+    expect(pathCounts(layoutChart(voronoi([[30, 30]])), 'S: 30, 30')).toEqual([2, 2]);
   });
 
   it('draws no marks for no points', () => {
@@ -67,6 +68,16 @@ describe('voronoi series', () => {
   // The README's measure: 1,000 points' cells fit the drawing budget.
   it('draws the cells of 1,000 points on an 800 × 600 chart', () => {
     expect(laying({ ...voronoi(THOUSAND), width: 800, height: 600 })).not.toThrow();
+  });
+
+  // A log axis places 1, 10 and 100 where a linear one places 0, 1 and 2, and a time axis three days
+  // as a linear one places 0, 1 and 2 days in milliseconds: with the axes hidden, the cells are alike.
+  it.each([
+    ['log', { type: 'log', min: 1, max: 100, hidden: true }, [[1, 10], [10, 30], [100, 50]], 'S: 10, 30'],
+    ['time', { type: 'time', min: '2026-01-01', max: '2026-01-03', hidden: true }, [['2026-01-01', 10], ['2026-01-02', 30], ['2026-01-03', 50]], 'S: 2026-01-02, 30'],
+  ] as const)('places its cells where a %s axis draws the points', (_, x, data, title) => {
+    expect(firstPath(layoutChart({ ...voronoi([]), axes: { ...AXES, x }, series: [{ type: 'voronoi', name: 'S', data }] } as ChartSpec), title))
+      .toBe(firstPath(layoutChart({ ...voronoi([]), axes: { ...AXES, x: LINEAR_TWIN }, series: [{ type: 'voronoi', name: 'S', data: TWIN[x.type] }] } as ChartSpec), TWIN_TITLE[x.type]));
   });
 
   it('rejects more than 1,000 points', () => {

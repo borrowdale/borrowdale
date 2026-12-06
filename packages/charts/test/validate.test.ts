@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { InvalidChartError, layoutChart, toSvgChart, type ChartSpec } from '@borrowdale/charts';
 import { laying } from './support/layout.js';
 
+// Every series type, in the order the error message lists them.
+const SERIES_TYPES = 'bar, line, area, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy';
+
 const bands = { x: { type: 'band', categories: ['a', 'b'] }, y: { type: 'linear' } };
 const longKey = 'k'.repeat(101);
 const manyBars = Array.from({ length: 28 }, (_, i) => ({ type: 'bar', name: `s${i}`, data: [1, 2] }));
@@ -76,7 +79,7 @@ describe('chart validation', () => {
     ['a style with a seed', { ...bars, style: { seed: 3 } }, 'Invalid chart: style.seed is not allowed: each mark gets its own seed from the chart seed'],
     ['no series', { ...bars, series: [] }, 'Invalid chart: series must have 1 to 100 entries, got 0'],
     ['series that are not an array', { ...bars, series: {} }, 'Invalid chart: series must be an array, got an object'],
-    ['an unknown series type', { ...bars, series: [{ type: 'pyramid', name: 'A', data: [] }] }, 'Invalid chart: series[0].type must be a series type (bar, line, area, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy), got "pyramid"'],
+    ['an unknown series type', { ...bars, series: [{ type: 'pyramid', name: 'A', data: [] }] }, `Invalid chart: series[0].type must be a series type (${SERIES_TYPES}), got "pyramid"`],
     ['an unknown series key', { ...bars, series: [{ type: 'bar', name: 'A', data: [1, 2], colour: 'red' }] }, 'Invalid chart: series[0] has an unknown key, "colour"'],
     ['a key of another series type', { ...bars, series: [{ type: 'bar', name: 'A', data: [1, 2], curve: 'step' }] }, 'Invalid chart: series[0] has an unknown key, "curve"'],
     ['a missing name', { ...bars, series: [{ type: 'bar', data: [1, 2] }] }, 'Invalid chart: series[0].name is missing'],
@@ -169,8 +172,8 @@ describe('chart validation', () => {
     ['1001 slices', oneSliceTooMany, 'Invalid chart: series[0].data must have 1 to 1000 entries, got 1001'],
     ['100,001 data points in all', onePointTooMany, 'Invalid chart: series hold at least 100001 data points in all, more than 100000'],
     ['a stacked area value just below 0', { ...bars, series: [{ type: 'area', name: 'A', stack: 's', data: [1, -0.5] }] }, 'Invalid chart: series[0].data[1] is negative, -0.5, which a stacked area cannot show'],
-    ['the series type "constructor"', { ...bars, series: [{ type: 'constructor', name: 'A', data: [1, 2] }] }, 'Invalid chart: series[0].type must be a series type (bar, line, area, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy), got "constructor"'],
-    ['the series type "toString"', { ...bars, series: [{ type: 'toString', name: 'A', data: [1, 2] }] }, 'Invalid chart: series[0].type must be a series type (bar, line, area, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy), got "toString"'],
+    ['the series type "constructor"', { ...bars, series: [{ type: 'constructor', name: 'A', data: [1, 2] }] }, `Invalid chart: series[0].type must be a series type (${SERIES_TYPES}), got "constructor"`],
+    ['the series type "toString"', { ...bars, series: [{ type: 'toString', name: 'A', data: [1, 2] }] }, `Invalid chart: series[0].type must be a series type (${SERIES_TYPES}), got "toString"`],
     ['a series given as an array', { ...bars, series: [[1, 2]] }, 'Invalid chart: series[0] must be an object, got [1, 2]'],
     ['a style given as an array', { ...bars, style: [] }, 'Invalid chart: style must be an object, got []'],
     ['axes given as an array', { ...bars, axes: [] }, 'Invalid chart: axes must be an object, got []'],

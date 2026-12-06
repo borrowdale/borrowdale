@@ -76,6 +76,6 @@ describe('spanAt and thickness', () => {
 
   // Twice the area over the perimeter: about the width of a thin strip.
   it('measures a 10 by 1 strip as 10/11 thick', () => {
-    expect(thickness([[0, 0], [10, 0], [10, 1], [0, 1]])).toBe(20 / 22);
+    expect(thickness([[0, 0], [10, 0], [10, 1], [0, 1]])).toBe(10 / 11);
   });
 });
