@@ -1,5 +1,17 @@
 # @borrowdale/charts
 
+## 0.9.0
+
+### Minor Changes
+
+- a31065a: Add Voronoi diagrams. A `voronoi` series draws up to 1,000 `[x, y]` points on two continuous axes with each point's cell, the part of the plot nearer to it than to any other point (`display: 'cells'`, the default), the edges between the cells (`'mesh'`), their Delaunay triangulation (`'delaunay'`) or their convex hull (`'hull'`). The diagram is worked out from the points where they are drawn, so it follows log and time axes, and each series has its own. Each cell is the plot cut by the bisector with every other point, so the cells cover the plot without gaps or overlaps beyond rounding however close together or nearly in line the points are. Two points drawn at the same spot are an error, and points only a few rounding errors apart are drawn but can be left without a cell. The triangulation is ported from delaunator with robust-predicates' exact orientation test, and its edges and hull from d3-delaunay. `VoronoiSeries` and `VoronoiDisplay` are exported.
+- 1d6e19f: Add the Voronoi treemap. A `hierarchy` series with `display: 'voronoi'` divides the plot among its branches, and each parent's cell among its children, in convex cells whose areas d3-voronoi-map's rounds bring near their values' shares: at most 50 rounds, stopping early once the cells are off by less than 1% of the parent's area, added up, which few maps of many or very unequal children reach: the package README gives the errors measured. A value under 1% of its largest sibling's is drawn at 1% of it. It takes `padding`, `sort` and `dataLabels`, and a parent has at most 100 children above 0. Its cells depend on the names, values and sibling order alone: the chart's `seed` changes the strokes, never the cells, and a change inside one branch that keeps its total exactly leaves the other branches' cells in place.
+
+### Patch Changes
+
+- @borrowdale/core@0.9.0
+  - @borrowdale/text@0.9.0
+
 ## 0.8.0
 
 ### Minor Changes
