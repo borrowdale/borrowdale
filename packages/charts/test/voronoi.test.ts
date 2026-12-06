@@ -58,7 +58,7 @@ describe('voronoi series', () => {
 
   it('rejects two points drawn at the same spot', () => {
     expect(laying(voronoi([[1, 1], [5, 5], [1, 1]]))).toThrow(
-      'Invalid chart: series[0].data[2] is drawn at the same spot as data[0], and a Voronoi diagram needs its points apart');
+      'Invalid chart: series[0].data[2] is drawn at the same spot as data[0]: a Voronoi diagram needs its points apart');
   });
 
   it('rejects a display it does not draw', () => {

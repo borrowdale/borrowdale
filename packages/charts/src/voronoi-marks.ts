@@ -76,7 +76,7 @@ function apart(points: readonly Point[], path: string): void {
     const j = order[k]!;
     const [[ax, ay], [bx, by]] = [points[i]!, points[j]!];
     if (Math.abs(ax - bx) <= SAME_SPOT && Math.abs(ay - by) <= SAME_SPOT) {
-      fail(`${path}.data[${Math.max(i, j)}]`, `is drawn at the same spot as data[${Math.min(i, j)}], and a Voronoi diagram needs its points apart`);
+      fail(`${path}.data[${Math.max(i, j)}]`, `is drawn at the same spot as data[${Math.min(i, j)}]: a Voronoi diagram needs its points apart`);
     }
   });
 }
