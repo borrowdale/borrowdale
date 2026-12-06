@@ -10,7 +10,7 @@ import { voronoiMap } from './voronoi-map.js';
 /**
  * The generator that places a parent's sites, seeded by the names on the path to it: never by the
  * chart's `seed`, which changes the strokes and no cell, nor by its place in the walk, so a change
- * inside one branch that keeps its total leaves every other branch's cells where they were.
+ * inside one branch that keeps its total exactly leaves every other branch's cells where they were.
  */
 function generatorOf(names: readonly string[]): () => number {
   const random = new Random(toSeed(stableKey(['voronoi', ...names])));

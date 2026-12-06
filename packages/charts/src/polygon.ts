@@ -1,6 +1,7 @@
 // Polygons as lists of corners. Area, centroid and containment are ported from d3-polygon 3.0.2
 // (Copyright 2010-2026 Mike Bostock, ISC; see THIRD_PARTY_NOTICES.md); clipping by a half-plane and
-// setting a convex polygon in from its edges are this package's own. All use + − × ÷ and sqrt only.
+// setting a convex polygon in from its edges are this package's own. All use + − × ÷, sqrt and
+// Math's exact abs, min and max only.
 import type { Point } from '@borrowdale/core';
 
 /** The signed area: positive when the corners run counter-clockwise on a screen (y down). */

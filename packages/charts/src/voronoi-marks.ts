@@ -35,7 +35,8 @@ export function drawVoronoi({ drawing, x, xAxis, frame }: Context, { entry, scal
     return drawing.outline({ kind: corners.length === 2 ? 'linearPath' : 'polygon', points: corners },
       { stroke: paint.color, strokeWidth: LINE_WIDTH }, [entry.name, 'hull'], entry.style);
   };
-  // The edges or hull, one mark before the points; a single point has neither. Cells go with their points.
+  // The edges or hull, one mark before the points; a single point has neither. Cells go with their
+  // points.
   const diagram = points.length < 2 ? [] : diagramOf();
   if (diagram.length > 0) drawing.mark(entry.name, diagram);
   // A cell thinner than the gap between hachure lines would show none, so it is outlined.
@@ -68,7 +69,8 @@ export function drawVoronoi({ drawing, x, xAxis, frame }: Context, { entry, scal
 
 /**
  * Fails at a point drawn at the same spot as another, which the triangulation would leave without a
- * cell: within 2^-52 on both axes, as delaunator judges, of its neighbour in order across the plot.
+ * cell: within 2^-52 on both axes, delaunator's tolerance. Drawn positions lie at least 8 units in,
+ * where doubles that close are equal, so such points are equal and sort next to each other.
  */
 function apart(points: readonly Point[], path: string): void {
   const order = points.map((_, i) => i).sort((i, j) => points[i]![0] - points[j]![0] || points[i]![1] - points[j]![1] || i - j);

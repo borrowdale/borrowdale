@@ -76,8 +76,8 @@ describe('Voronoi treemap', () => {
     expect(laying(treemap(many(101)))).toThrow('Invalid chart: series[0].data.children[0].children has 101 children above 0: a Voronoi treemap divides a parent among at most 100');
   });
 
-  // The README's measure: 20 branches of 98 leaves, the most nodes a hierarchy holds in branches of
-  // equal size, fit an 800 × 600 chart.
+  // The README's measure: 20 branches of 98 leaves, the most nodes 20 equal branches hold, fit an
+  // 800 × 600 chart.
   it('draws 20 branches of 98 leaves on an 800 × 600 chart', () => {
     expect(laying(treemap(branches(20, 98), {}, { width: 800, height: 600 }))).not.toThrow();
   });

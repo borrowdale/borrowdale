@@ -37,7 +37,7 @@ export const chartExamples = [...chartCases, ...presentationExamples, ...statist
  * What a series is called in the gallery: a statistical, unit or funnel series by its display, a
  * heatmap by its shape, prefixed `correlation` when it is one, a pictorial bar and a pie of pie by
  * name, a hierarchy by its display, a pack as circle packing and an upward icicle as a flame graph,
- * a tree by the chart it makes, else its type.
+ * a tree by the chart it makes, a Voronoi series by what it draws, else its type.
  */
 export function seriesTag(series: ChartSpec['series'][number]): string {
   switch (series.type) {

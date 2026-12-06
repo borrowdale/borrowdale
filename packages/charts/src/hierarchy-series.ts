@@ -1,6 +1,6 @@
-// A hierarchy: a tree of named values, drawn as a treemap, a Voronoi treemap, a sunburst, an icicle or
-// packed circles, which fill the plot by value, or as nodes joined by links: a tree, a radial tree, an indented list
-// or a word tree.
+// A hierarchy: a tree of named values, drawn as a treemap, a Voronoi treemap, a sunburst, an icicle
+// or packed circles, which fill the plot by value, or as nodes joined by links: a tree, a radial tree,
+// an indented list or a word tree.
 import { checkSweep, MAX_CORNER_RADIUS, MAX_HOLE, MAX_NAME } from './check-axis.js';
 import { boolean, color, fail, fields, list, MAX_VALUE, number, oneOf, text, unique, type Fields } from './read.js';
 import { readDisplay, type Choices } from './statistics/types.js';
@@ -155,11 +155,12 @@ export type TreeNode =
 
 /**
  * A tree of named values, `data` its root. `display` picks the drawing: a `treemap` of nested
- * rectangles, a `sunburst` of rings, an `icicle` of bands (a flame graph runs `up`), circles
- * packed in circles (`pack`), or convex cells in cells (`voronoi`, at most 100 children above 0 to a parent),
- * each leaf's area, or its length across its band, in proportion to its value, the root not drawn; or nodes joined by links from the root, as a `tree`, a `radialTree`, an
- * `indentedTree` list or a `wordTree`. Each branch below the root takes the next palette colour, and the
- * legend lists them.
+ * rectangles, a `sunburst` of rings, an `icicle` of bands (a flame graph runs `up`), circles packed
+ * in circles (`pack`), or convex cells in cells (`voronoi`, at most 100 children above 0 to a
+ * parent), each leaf's area, or its length across its band, in proportion to its value (near it for
+ * `voronoi`, where a value under 1% of its largest sibling's is drawn at 1%), the root not drawn; or
+ * nodes joined by links from the root, as a `tree`, a `radialTree`, an `indentedTree` list or a
+ * `wordTree`. Each branch below the root takes the next palette colour, and the legend lists them.
  */
 export type HierarchySeries = SeriesBase & { type: 'hierarchy' } & (
     | (Choices<'display', HierarchyOptions, typeof SPACE_FILLING_DISPLAYS> & { data: HierarchyNode })

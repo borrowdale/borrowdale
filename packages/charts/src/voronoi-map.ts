@@ -26,7 +26,7 @@ const EPSILON = 1e-10;
  * node as a mark with its tooltip and no shape.
  */
 const MAX_FIXES = 1000;
-/** Tries for a random starting position inside the polygon before falling back to a point on it. */
+/** Tries for a random starting position inside the polygon before falling back to a point between its centroid and a corner. */
 const MAX_TRIES = 100;
 
 /** A site of a power diagram: its cell holds the points nearer it than any other site, by power. */

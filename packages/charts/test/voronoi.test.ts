@@ -16,11 +16,11 @@ const legendLines = (spec: ChartSpec) => legendEntries(checkChart(spec)).map((en
 // Typed by the public names, so the check fails without their exports.
 const HULL: VoronoiDisplay = 'hull';
 const HULLS: VoronoiSeries = { type: 'voronoi', name: 'B', display: HULL, data: THREE };
-// 1,000 points spread over the axes, none on another: x steps through every tenth, y through 600 spots.
-// The linear twins of the log and time axes above: the same three points at 0, 1 and 2 across.
+// The linear twins of the log and time axes below: the same three points at 0, 1 and 2 across.
 const LINEAR_TWIN = { type: 'linear', min: 0, max: 2, hidden: true };
 const TWIN = { log: [[0, 10], [1, 30], [2, 50]], time: [[0, 10], [1, 30], [2, 50]] } as const;
 const TWIN_TITLE = { log: 'S: 1, 30', time: 'S: 1, 30' };
+// 1,000 points spread over the axes, none on another: x steps through every tenth, y through 600 spots.
 const THOUSAND = Array.from({ length: 1000 }, (_, i) => [((i * 7919) % 1000) / 10, ((i * 104729) % 600) / 10] as const);
 
 describe('voronoi series', () => {

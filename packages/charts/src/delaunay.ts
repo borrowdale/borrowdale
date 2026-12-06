@@ -12,7 +12,7 @@ import { clipHalfPlane } from './polygon.js';
 /** A segment from (x0, y0) to (x1, y1). */
 export type Segment = readonly [x0: number, y0: number, x1: number, y1: number];
 
-/** A triangulation is on one line when none of its triangles has an area. */
+/** A triangulation is on one line when no triangle's cross product, twice its area, exceeds 1e-10, as d3 judges. */
 function collinear(triangles: Uint32Array, coords: Float64Array): boolean {
   for (let i = 0; i < triangles.length; i += 3) {
     const a = 2 * triangles[i]!;
@@ -274,7 +274,10 @@ export class Voronoi {
     return segments;
   }
 
-  /** Point `i`'s cell, clipped to the bounds, without repeated corners; none for a duplicate point. */
+  /**
+   * Point `i`'s cell, clipped to the bounds, without repeated corners; none for a second copy of a
+   * point off a line, while on a line a copy would share a strip (the points must be distinct).
+   */
   cellPolygon(i: number): Point[] | undefined {
     if (this.delaunay.collinear) return this.#strip(this.delaunay.collinear, i);
     const points = this.#clip(i);
@@ -295,7 +298,7 @@ export class Voronoi {
 
   /**
    * Point `i`'s cell when the points lie on one line: the box between the perpendicular bisectors
-   * with the points before and after it along the line. None for a second copy of a point.
+   * with the points before and after it along the line. A second copy of a point would share a strip.
    */
   #strip(along: readonly number[], i: number): Point[] | undefined {
     const points = this.delaunay.points;

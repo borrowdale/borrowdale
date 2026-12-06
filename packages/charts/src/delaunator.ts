@@ -24,7 +24,10 @@ export class Delaunator {
    * neighbouring triangle, or -1 on the hull.
    */
   readonly halfedges: Int32Array;
-  /** Point indices on the convex hull, counter-clockwise on screen. */
+  /**
+   * Point indices on the convex hull, counter-clockwise on screen. The three arrays are fixed to the
+   * instance but not frozen: they are views of its working buffers, which it no longer uses.
+   */
   readonly hull: Uint32Array;
 
   #triangles: Uint32Array;

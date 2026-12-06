@@ -675,9 +675,10 @@ room to show and to point at: such a node is drawn larger than its share, and it
 value. Every cell is convex. A parent is outlined, and `padding` sets each cell in from its edges and
 each parent's children in from its cell, so siblings, and a parent's edge, are `padding` apart; a
 cell that padding leaves no room keeps its tooltip. A leaf's name is written level across its cell's
-centre where a line of it fits, and a cell thinner than the gap between hachure lines, 4 units, is
-outlined. Each parent's sites start from a generator seeded by the names on the path to it, so a
-tree's cells depend on its names and values alone: the chart's `seed` changes the strokes and never
+centre where a line of it fits, and a cell too thin to show hachure lines is outlined: twice its area
+over its perimeter, which is a strip's width and half a square's, is under the 4 units between them.
+Each parent's sites start from a generator seeded by the names on the path to it, so a tree's cells
+depend on its names, values and sibling order alone: the chart's `seed` changes the strokes and never
 moves a cell, and a change inside one branch that keeps its total exactly leaves every other branch's
 cells where they were. As the rounds stop at a threshold, a tiny change to a value can still move
 every cell a little.
@@ -733,7 +734,8 @@ them, so on a log or time axis too it is the diagram a reader sees, and each ser
 are clipped to the plot. A single point's cell is the whole plot, and points that all lie on one line
 each take the strip between the perpendicular bisectors with their neighbours along it; their hull is
 the line from end to end. Two points drawn at the same spot are an error, as the second would have no
-cell. A cell thinner than the gap between hachure lines, 4 units, is outlined rather than hatched. The
+cell. A cell too thin to show hachure lines is outlined rather than hatched: twice its area over its
+perimeter, a strip's width and half a square's, is under the 4 units between them. The
 legend shows cells as a box, and edges and hulls as a line with the symbol. The triangulation is
 delaunator's and the cells d3-delaunay's, with exact orientation tests, worked out with the same
 arithmetic in every JavaScript engine.
@@ -851,10 +853,10 @@ as a guide. Measured
 with the default options on 20 branches of equal leaf counts, adding a leaf to each branch until the
 first layout that does not fit, with every node drawn: a sunburst fits 1,061 nodes on an 800 × 600
 chart and 581 on a 1600 × 1200 one, an icicle 941 and 441 running down and 561 and 261 running
-right, and a treemap and circle packing 1,981, 98 leaves a branch, at both sizes. A tree running
-right fits 1,981 nodes on the smaller chart and 1,721 on the larger, a radial tree 1,981 and 1,821,
-and an indented tree, a word tree and a Voronoi treemap 1,981 at both sizes: a larger chart draws longer links, of more
-strokes. These counts are for the default `roughness`; with `roughness: 0` a tree and a radial tree
+right, and a treemap, circle packing and a Voronoi treemap 1,981, 98 leaves a branch, at both sizes.
+A tree running right fits 1,981 nodes on the smaller chart and 1,721 on the larger, a radial tree
+1,981 and 1,821, and an indented tree and a word tree 1,981 at both sizes: a larger chart draws
+longer links, of more strokes. These counts are for the default `roughness`; with `roughness: 0` a tree and a radial tree
 reach the budget sooner, at about 70% to 85% of them, and an indented tree and a word tree still fit
 1,981. A count past the
 first failure can fit again, as hatching depends on each mark's exact shape. A Marimekko chart's
