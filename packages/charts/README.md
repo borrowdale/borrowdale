@@ -676,8 +676,10 @@ value. Every cell is convex. A parent is outlined, and `padding` sets each cell 
 each parent's children in from its cell, so siblings, and a parent's edge, are `padding` apart; a
 cell that padding leaves no room keeps its tooltip. A leaf's name is written level across its cell's
 centre where a line of it fits, and a cell thinner than the gap between hachure lines, 4 units, is
-outlined. The sites start from a generator seeded alike for every chart, so a tree's cells depend on
-its values alone: the chart's `seed` changes the strokes and never moves a cell.
+outlined. Each parent's sites start from a generator seeded by the names on the path to it, so a
+tree's cells depend on its names and values alone: the chart's `seed` changes the strokes and never
+moves a cell, and a change inside one branch that keeps its total leaves every other branch's cells
+where they were.
 
 A tree writes each leaf's name beyond it, away from the root, and each parent's just off the line
 through it, on the root's side and away from the link that arrives from its own parent, so clear of

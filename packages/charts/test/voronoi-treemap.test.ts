@@ -20,6 +20,14 @@ const TREE = {
     { name: 'C', value: 4 },
   ],
 };
+/** Branch A, whose parent A1 has leaves of `values` and A2 two of 5, beside a branch B of three leaves. */
+const branchesOf = (values: readonly number[]) => ({
+  name: 'root',
+  children: [
+    { name: 'A', children: [{ name: 'A1', children: values.map((value, i) => ({ name: `a${i}`, value })) }, { name: 'A2', children: [{ name: 'b0', value: 5 }, { name: 'b1', value: 5 }] }] },
+    { name: 'B', children: [{ name: 'B1', value: 7 }, { name: 'B2', value: 4 }, { name: 'B3', value: 9 }] },
+  ],
+});
 /** A root, one branch, and `count` leaves of value 1 below it, which share the branch's paint. */
 const many = (count: number) => ({ name: 'root', children: [{ name: 'branch', children: Array.from({ length: count }, (_, i) => ({ name: `n${i}`, value: 1 })) }] });
 /** A root and `count` branches of `leaves` leaves each. */
@@ -40,6 +48,12 @@ describe('Voronoi treemap', () => {
   // The cells come from a generator of their own, seeded alike for every chart.
   it('places the cells alike whatever the chart seed', () => {
     expect(placesOf(layoutChart(treemap(TREE, {}, { seed: 1 })), 'A1')).toEqual(placesOf(layoutChart(treemap(TREE, {}, { seed: 'another' })), 'A1'));
+  });
+
+  // Each parent's sites come from a generator of its own. Drawn from one generator for the whole
+  // tree, A1's third leaf would take more of its numbers and move every site of branch B.
+  it('keeps other branches in place when one changes inside, its total unchanged', () => {
+    expect(placesOf(layoutChart(treemap(branchesOf([5, 5]))), 'B3')).toEqual(placesOf(layoutChart(treemap(branchesOf([4, 3, 3]))), 'B3'));
   });
 
   it('draws different strokes for a different chart seed', () => {
