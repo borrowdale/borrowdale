@@ -43,6 +43,9 @@ const leftOver = (sites: Site[]) => {
   fixOverweighted(sites);
   return overweighted(sites);
 };
+// Weighted 5,000,000.1, as in a region about 10,000 units across, the heavier site's weight rounds
+// away a margin of 1e-10.
+const MILLIONS = [{ x: 0, y: 0, weight: 5000000.1, target: 0 }, { x: 1.9235384061671346, y: 0, weight: 0, target: 0 }];
 const LIGHT = { x: 0, y: 0, weight: 0, target: 0 };
 const HEAVY = { x: 1, y: 0, weight: 5, target: 0 };
 
@@ -80,7 +83,7 @@ describe('voronoiMap', () => {
 
   // The whole iteration pinned: moving, weighting, damping, flickering and fixing all change it.
   it('ends 50 rounds of skewed values this far off their shares', () => {
-    expect(error(SKEWED)).toBe(0.0743604951887322);
+    expect(error(SKEWED)).toBe(0.07436049520537495);
   });
 });
 
@@ -91,6 +94,10 @@ describe('overweighted sites', () => {
 
   it('stops a pass at 1,000 fixes', () => {
     expect(leftOver(ONE_FIX_MORE())).toEqual([{ x: 0, y: 4000, weight: 1e6, target: 0 }, { x: 1, y: 4000, weight: 0, target: 0 }, 1]);
+  });
+
+  it('fixes a pair weighted in millions in one pass', () => {
+    expect(leftOver(MILLIONS)).toBeUndefined();
   });
 
   it('names the heavier site of a pair first, whichever comes first', () => {

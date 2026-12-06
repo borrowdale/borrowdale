@@ -22,6 +22,12 @@ const MAX_WEIGHT_CHANGE = 0.1;
 /** The least weight a site may have. */
 const EPSILON = 1e-10;
 /**
+ * The margin a fix leaves, as a share of the heavier weight when that is more than EPSILON. d3 adds
+ * EPSILON alone, which a weight of a million, a region about 8,000 units across, rounds away: the
+ * pair stays overweighted and the pass runs to its cap.
+ */
+const FIX_MARGIN = 1e-12;
+/**
  * The most fixes for overweighted sites in one pass. d3 throws past it; this stops fixing, and a site
  * left outweighed may lie outside its own cell, which can then come out empty: a treemap keeps that
  * node as a mark with its tooltip and no shape.
@@ -112,7 +118,7 @@ export function fixOverweighted(sites: readonly Site[]): void {
     const pair = overweighted(sites);
     if (pair === undefined) return;
     const [heavy, light, squared] = pair;
-    light.weight += heavy.weight - light.weight - squared + EPSILON;
+    light.weight += heavy.weight - light.weight - squared + Math.max(EPSILON, heavy.weight * FIX_MARGIN);
   }
 }
 
