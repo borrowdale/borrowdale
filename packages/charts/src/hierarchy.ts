@@ -12,8 +12,8 @@ import { isNodeLink, type CheckedHierarchyChart, type CheckedNode, type Hierarch
 import { layoutTree, type TreeSeries } from './hierarchy-tree.js';
 import { branches } from './hierarchy-walk.js';
 import { valueLabel } from './named-values.js';
-import { hatched, type Paint } from './palette.js';
-import { HACHURE_GAP, polygonCentroid, spanAt, thickness } from './polygon.js';
+import { hatchable, hatched, type Paint } from './palette.js';
+import { polygonCentroid, spanAt } from './polygon.js';
 import { unhandled } from './statistics/types.js';
 import type { ChartNode } from './types.js';
 import { voronoiTreemap } from './voronoi-treemap.js';
@@ -152,7 +152,7 @@ function drawerOf(drawing: Drawing, series: Hierarchy, rect: Rect, root: LaidNod
         const leaf = node.children.length === 0;
         return {
           shape: { kind: 'polygon', points: cell },
-          filled: leaf && thickness(cell) >= HACHURE_GAP,
+          filled: leaf && hatchable(cell),
           label: leaf ? cellLabel(cell, line) : undefined,
         };
       };

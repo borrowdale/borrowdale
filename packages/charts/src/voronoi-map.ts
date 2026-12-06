@@ -8,14 +8,14 @@ import type { Point } from '@borrowdale/core';
 import { clipHalfPlane, polygonArea, polygonCentroid, polygonContains } from './polygon.js';
 
 /** The map stops once the cells' areas are off by less than this share of the polygon's, all told. */
-export const CONVERGENCE_RATIO = 0.01;
+const CONVERGENCE_RATIO = 0.01;
 /** Or after this many rounds, converged or not. */
-export const MAX_ROUNDS = 50;
+const MAX_ROUNDS = 50;
 /**
  * Each value counts as at least this share of the largest, so every cell keeps room to show and to
  * point at: a smaller value is drawn this large.
  */
-export const MIN_WEIGHT_RATIO = 0.01;
+const MIN_WEIGHT_RATIO = 0.01;
 /** The least weight a site may have. */
 const EPSILON = 1e-10;
 /**
@@ -59,7 +59,7 @@ export function voronoiMap(values: readonly number[], polygon: readonly Point[],
   const flickering = new Flickering(total);
   for (let round = 0; round < MAX_ROUNDS; round++) {
     cells = adapt(sites, cells, polygon, flickering.ratio());
-    const error = cells.reduce((sum, cell, i) => sum + Math.abs(sites[i]!.target - areaOf(cell)), 0);
+    const error = sites.reduce((sum, site, i) => sum + Math.abs(site.target - areaOf(cells[i])), 0);
     flickering.add(error);
     if (error < threshold) break;
   }
@@ -77,9 +77,9 @@ function areaOf(cell: readonly Point[] | undefined): number {
  */
 function adapt(sites: Site[], cells: readonly (Point[] | undefined)[], polygon: readonly Point[], flickering: number): (Point[] | undefined)[] {
   const moved = 1 - 0.5 * flickering;
-  cells.forEach((cell, i) => {
+  sites.forEach((site, i) => {
+    const cell = cells[i];
     if (cell === undefined) return;
-    const site = sites[i]!;
     const [cx, cy] = polygonCentroid(cell);
     site.x += (cx - site.x) * moved;
     site.y += (cy - site.y) * moved;
@@ -88,9 +88,8 @@ function adapt(sites: Site[], cells: readonly (Point[] | undefined)[], polygon: 
   const repositioned = powerCells(sites, polygon);
   const influence = 0.1;
   const damping = influence * flickering;
-  repositioned.forEach((cell, i) => {
-    const site = sites[i]!;
-    const ratio = Math.min(Math.max(site.target / areaOf(cell), 1 - influence + damping), 1 + influence - damping);
+  sites.forEach((site, i) => {
+    const ratio = Math.min(Math.max(site.target / areaOf(repositioned[i]), 1 - influence + damping), 1 + influence - damping);
     site.weight = Math.max(site.weight * ratio, EPSILON);
   });
   fixOverweighted(sites);
@@ -128,7 +127,7 @@ function overweighted(sites: readonly Site[]): [heavy: Site, light: Site, square
  * The power diagram of `sites` in `polygon`: each site's cell is the polygon less the half-plane
  * nearer each other site by power, |p − s|² − weight.
  */
-export function powerCells(sites: readonly Site[], polygon: readonly Point[]): (Point[] | undefined)[] {
+function powerCells(sites: readonly Site[], polygon: readonly Point[]): (Point[] | undefined)[] {
   return sites.map((site, i) => {
     let cell: Point[] | undefined = [...polygon];
     for (let j = 0; j < sites.length && cell !== undefined; j++) {

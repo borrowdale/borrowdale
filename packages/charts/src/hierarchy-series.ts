@@ -155,9 +155,9 @@ export type TreeNode =
 
 /**
  * A tree of named values, `data` its root. `display` picks the drawing: a `treemap` of nested
- * rectangles, a `sunburst` of rings, an `icicle` of bands (a flame graph runs `up`), or circles
- * packed in circles (`pack`), each leaf's area, or its length across its band, in proportion to its
- * value, the root not drawn; or nodes joined by links from the root, as a `tree`, a `radialTree`, an
+ * rectangles, a `sunburst` of rings, an `icicle` of bands (a flame graph runs `up`), circles
+ * packed in circles (`pack`), or convex cells in cells (`voronoi`, at most 100 children to a parent),
+ * each leaf's area, or its length across its band, in proportion to its value, the root not drawn; or nodes joined by links from the root, as a `tree`, a `radialTree`, an
  * `indentedTree` list or a `wordTree`. Each branch below the root takes the next palette colour, and the
  * legend lists them.
  */
@@ -237,16 +237,15 @@ function readSpaceFilling(r: Fields, path: string, reserve: (count: number) => v
       // A layout divides each parent's box by its value, so a total of 0 draws nothing and one under
       // MIN_TOTAL would overflow.
       if (value > 0 && value < MIN_TOTAL) fail(base.path, `has values adding up to ${value}, too little to draw: they must add up to at least ${MIN_TOTAL}`);
+      if (display === 'voronoi' && children.length > MAX_VORONOI_CHILDREN) {
+        fail(`${base.path}.children`, `has ${children.length} children: a Voronoi treemap divides a parent among at most ${MAX_VORONOI_CHILDREN}`);
+      }
       return { ...base, value, children };
     },
   });
   if (!(root.value > 0)) fail(`${path}.data`, 'has no value above 0, so there is nothing to draw');
   if (display === 'pack' && !(largest(root) >= MIN_PACKED)) {
     fail(`${path}.data`, `has no value of at least ${MIN_PACKED}, too small to pack: circles are packed to within 1e-9, so scale the values up`);
-  }
-  const crowded = display === 'voronoi' ? mostChildren(root) : undefined;
-  if (crowded !== undefined && crowded.children.length > MAX_VORONOI_CHILDREN) {
-    fail(`${crowded.path}.children`, `has ${crowded.children.length} children: a Voronoi treemap divides a parent among at most ${MAX_VORONOI_CHILDREN}`);
   }
   // Read in this order, so a spec with several mistakes is told of the same one first as before trees.
   const parents = r.optional('parents', oneOf(PARENTS)) ?? 'hidden';
@@ -362,11 +361,6 @@ export function checkHierarchyChart(r: Fields, base: CheckedChartBase, series: S
   if (r.has('axes')) fail('axes', 'must be left out: a hierarchy has no axes');
   if (series.length > 1) fail('series', `of a hierarchy must be one hierarchy series, got ${series.length}`);
   return { ...base, system: 'hierarchy', series };
-}
-
-/** The node with the most children, the first of them in the order read. */
-function mostChildren(node: CheckedNode): CheckedNode {
-  return node.children.map(mostChildren).reduce((most, child) => (child.children.length > most.children.length ? child : most), node);
 }
 
 /** The largest value of any leaf of `node`. */

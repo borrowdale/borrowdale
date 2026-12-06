@@ -3,9 +3,6 @@
 // setting a convex polygon in from its edges are this package's own. All use + − × ÷ and sqrt only.
 import type { Point } from '@borrowdale/core';
 
-/** The default gap between hachure lines: four widths of the default 1-unit stroke. */
-export const HACHURE_GAP = 4;
-
 /** The signed area: positive when the corners run counter-clockwise on a screen (y down). */
 export function polygonArea(polygon: readonly Point[]): number {
   let area = 0;
@@ -71,16 +68,17 @@ export function clipHalfPlane(polygon: readonly Point[], [ax, ay]: Point, c: num
 /** A convex polygon with each edge moved `distance` inwards: none once nothing is left. */
 export function insetPolygon(polygon: readonly Point[], distance: number): Point[] | undefined {
   if (distance === 0) return [...polygon];
-  const [cx, cy] = polygonCentroid(polygon);
+  const area = polygonArea(polygon);
+  if (area === 0) return undefined;
+  // Turned this way, each edge's normal points out of a polygon whose corners run like this one's.
+  const out = area > 0 ? -1 : 1;
   let inset: Point[] | undefined = [...polygon];
   let p = polygon[polygon.length - 1]!;
   for (const q of polygon) {
     const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
     const length = Math.sqrt(dx * dx + dy * dy);
     if (length > 0) {
-      // The edge's normal, turned away from the centroid: outwards.
-      let [nx, ny] = [dy / length, -dx / length];
-      if (nx * (cx - p[0]) + ny * (cy - p[1]) > 0) [nx, ny] = [-nx, -ny];
+      const [nx, ny] = [(out * dy) / length, (-out * dx) / length];
       inset = clipHalfPlane(inset, [nx, ny], nx * p[0] + ny * p[1] - distance);
       if (inset === undefined) return undefined;
     }
@@ -106,8 +104,8 @@ export function spanAt(polygon: readonly Point[], y: number): [number, number] |
 }
 
 /**
- * How thick the polygon is: twice its area over its perimeter, which is the width of a long thin one
- * and the radius of a circle's inscribed circle doubled.
+ * How thick the polygon is: twice its area over its perimeter, which is the radius of the circle
+ * inscribed in it where there is one, and about the width of a long thin strip.
  */
 export function thickness(polygon: readonly Point[]): number {
   let perimeter = 0;

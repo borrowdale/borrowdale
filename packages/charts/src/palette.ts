@@ -1,4 +1,5 @@
-import type { SketchStyle } from '@borrowdale/core';
+import type { Point, SketchStyle } from '@borrowdale/core';
+import { thickness } from './polygon.js';
 import { fail } from './read.js';
 
 // The Okabe–Ito colours, which stay distinct with the common forms of colour blindness (black left
@@ -40,6 +41,17 @@ export function paints(entries: readonly { color: string | undefined; path: stri
     next++;
     return paint;
   });
+}
+
+/** The default gap between hachure lines: four widths of the default 1-unit stroke. */
+const HACHURE_GAP = 4;
+
+/**
+ * Whether a polygon is thick enough to show its hachure: at least the default gap between the lines.
+ * A style's own `hachureGap` or `strokeWidth` is not considered. A thinner one is outlined instead.
+ */
+export function hatchable(polygon: readonly Point[]): boolean {
+  return thickness(polygon) >= HACHURE_GAP;
 }
 
 /** A shape filled with hachure lines and outlined in the paint's colour. */

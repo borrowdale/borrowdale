@@ -4,7 +4,6 @@
 import { stableKey, toSeed, type Point } from '@borrowdale/core';
 import { Random } from '@borrowdale/core/internal';
 import type { LaidOut } from './hierarchy-geometry.js';
-import { eachBefore } from './hierarchy-walk.js';
 import { insetPolygon } from './polygon.js';
 import { voronoiMap } from './voronoi-map.js';
 
@@ -20,26 +19,22 @@ function generatorOf(names: readonly string[]): () => number {
 
 /**
  * The cell drawn for each node below `root` with a value above 0, in the convex `region`; a node whose
- * cell comes out empty, or which padding leaves no room, has none. Parents are divided each before
- * their children.
+ * cell comes out empty, or which padding leaves no room, has none.
  */
 export function voronoiTreemap<T extends { name: string }>(root: LaidOut<T>, region: readonly Point[], padding: number): Map<LaidOut<T>, Point[]> {
   const cells = new Map<LaidOut<T>, Point[]>();
-  const rooms = new Map<LaidOut<T>, Point[] | undefined>([[root, insetPolygon(region, padding / 2)]]);
-  const paths = new Map<LaidOut<T>, readonly string[]>([[root, []]]);
-  eachBefore(root, (node) => {
-    const room = rooms.get(node);
-    const path = paths.get(node)!;
+  /** Divides `node`'s `room` among its children of value above 0, then each child's cell in turn. */
+  const divide = (node: LaidOut<T>, room: readonly Point[] | undefined, names: readonly string[]): void => {
     const children = node.children.filter((child) => child.value > 0);
     if (room === undefined || children.length === 0) return;
-    const divided = voronoiMap(children.map((child) => child.value), room, generatorOf(path));
+    const divided = voronoiMap(children.map((child) => child.value), room, generatorOf(names));
     children.forEach((child, i) => {
       const part = divided[i];
       const cell = part && insetPolygon(part, padding / 2);
       if (cell) cells.set(child, cell);
-      rooms.set(child, cell && insetPolygon(cell, padding / 2));
-      paths.set(child, [...path, child.item.name]);
+      divide(child, cell && insetPolygon(cell, padding / 2), [...names, child.item.name]);
     });
-  });
+  };
+  divide(root, insetPolygon(region, padding / 2), []);
   return cells;
 }
