@@ -997,6 +997,8 @@ symbol. A bar far longer than it is wide can need more symbols than the
 [drawing budget](#errors-and-limits) allows, or, repeating an image, more than the 10,000 labels and
 images a chart holds.
 
+Weighted categories retain proportional bar widths with equal inner and outer gaps. Equal weights produce the same bands as omitted weights. Categorical line markers and value labels share their series tooltip group.
+
 An `xyLine` can supply `segments`, one entry per adjacent pair of data slots.
 Each entry is `null` or `{ color?, strokeWidth?, dash? }`; an edge touching a null point
 is absent. Segment overrides take precedence over the series and chart style.
@@ -1013,6 +1015,8 @@ Stop colours must be 3, 4, 6 or 8-digit hex codes, so validation can reject
 unsupported paints consistently before SVG or Canvas rendering.
 When combining exported SVG strings in one document, pass a unique `idPrefix` to
 `toSvgChart`. `appendChart` chooses an unused prefix in the destination document.
+
+Automatic `appendChart` resource prefixes are reserved across documents within the loaded module, including detached and template-created charts. Allocation checks the destination root (including shadow roots) and owner document, and skips explicit prefixes already used by this module. Explicit prefixes remain caller-managed: use unique values when combining independently loaded library copies, exported strings, or unrelated SVG content after moving charts.
 
 `widths`, one value from 0 to 100 per point slot, makes a tapered trail, with round
 joins and caps. Increase widths along the route for a comet. Widths are in display
@@ -1079,7 +1083,3 @@ Delaunay triangulation is ported from ISC-licensed delaunator, with the exact or
 robust-predicates, which is in the public domain, the Voronoi cells from ISC-licensed d3-delaunay,
 polygon areas, centroids and containment from ISC-licensed d3-polygon, and the Voronoi treemap's
 rounds from BSD-3-Clause-licensed d3-voronoi-map; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-Weighted categories retain proportional bar widths with equal inner and outer gaps. Equal weights produce the same bands as omitted weights. Categorical line markers and value labels share their series tooltip group.
-
-Automatic `appendChart` resource prefixes are reserved across documents within the loaded module, including detached and template-created charts. Allocation checks the destination root (including shadow roots) and owner document, and skips explicit prefixes already used by this module. Explicit prefixes remain caller-managed: use unique values when combining independently loaded library copies, exported strings, or unrelated SVG content after moving charts.
