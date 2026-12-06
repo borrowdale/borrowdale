@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '@borrowdale/core';
+import { hatchable } from '../src/palette.js';
 import { clipHalfPlane, insetPolygon, polygonArea, polygonCentroid, polygonContains, spanAt, thickness } from '../src/polygon.js';
 
 // The area, centroid and containment below were computed once with d3-polygon 3.0.2 on the same
@@ -9,6 +10,8 @@ const SQUARE: Point[] = [[0, 0], [10, 0], [10, 10], [0, 10]];
 // A right triangle 4e-6 across, 200 units out: its area is 8e-12, which d3's sum from the origin
 // gives as -1.0913936421275139e-11.
 const FAR: Point[] = [[200, 200], [200.000004, 200], [200, 200.000004]];
+/** A square of side `side`, its thickness half its side. */
+const squareOf = (side: number): Point[] => [[0, 0], [side, 0], [side, side], [0, side]];
 
 describe('d3-polygon helpers', () => {
   it('measures a signed area as d3-polygon does', () => {
@@ -55,6 +58,11 @@ describe('clipHalfPlane', () => {
   it('leaves nothing where only an edge touches', () => {
     expect(clipHalfPlane(SQUARE, [1, 0], 0)).toBeUndefined();
   });
+
+  // Three corners lie on the line, so they are kept, but they have no area between them.
+  it('leaves nothing where an edge of three corners touches', () => {
+    expect(clipHalfPlane([[0, 0], [5, 0], [10, 0], [10, 10], [0, 10]], [0, 1], 0)).toBeUndefined();
+  });
 });
 
 describe('insetPolygon', () => {
@@ -89,5 +97,16 @@ describe('spanAt and thickness', () => {
   // Twice the area over the perimeter: about the width of a thin strip.
   it('measures a 10 by 1 strip as 10/11 thick', () => {
     expect(thickness([[0, 0], [10, 0], [10, 1], [0, 1]])).toBe(10 / 11);
+  });
+});
+
+// The default gap between hachure lines is 4 units, and a square of side 8 is 4 thick.
+describe('hatchable', () => {
+  it('hatches a polygon as thick as the gap between hachure lines', () => {
+    expect(hatchable(squareOf(8))).toBe(true);
+  });
+
+  it('outlines a polygon thinner than the gap', () => {
+    expect(hatchable(squareOf(7.9))).toBe(false);
   });
 });
