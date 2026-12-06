@@ -31,6 +31,11 @@ describe('clipHalfPlane', () => {
     expect(clipHalfPlane(SQUARE, [1, 0], 4)).toEqual([[0, 0], [4, 0], [4, 10], [0, 10]]);
   });
 
+  // Two corners lie on the line x + y = 10, each beside one outside it: each is kept once.
+  it('keeps a corner on the line once', () => {
+    expect(clipHalfPlane(SQUARE, [1, 1], 10)).toEqual([[0, 0], [10, 0], [0, 10]]);
+  });
+
   it('keeps a polygon wholly inside', () => {
     expect(clipHalfPlane(SQUARE, [1, 0], 20)).toEqual(SQUARE);
   });

@@ -56,7 +56,8 @@ export function clipHalfPlane(polygon: readonly Point[], [ax, ay]: Point, c: num
   let ds = ax * s[0] + ay * s[1] - c;
   for (const e of polygon) {
     const de = ax * e[0] + ay * e[1] - c;
-    if ((ds > 0) !== (de > 0)) {
+    // Only a strict change of side crosses the line: a corner on it is kept once, below.
+    if ((ds > 0 && de < 0) || (ds < 0 && de > 0)) {
       const t = ds / (ds - de);
       kept.push([s[0] + (e[0] - s[0]) * t, s[1] + (e[1] - s[1]) * t]);
     }
