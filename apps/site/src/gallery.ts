@@ -81,6 +81,8 @@ function hierarchyTag(series: Extract<ChartSpec['series'][number], { type: 'hier
       return series.direction === 'up' ? 'flame graph' : 'icicle';
     case 'pack':
       return 'circle packing';
+    case 'voronoi':
+      return 'voronoi treemap';
     case 'tree':
     case 'radialTree':
       return treeTag(series);

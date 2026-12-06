@@ -101,6 +101,7 @@ describe('gallery coverage and actual rendering', () => {
     ['organisation-chart', 'organisation chart'],
     ['indented-tree', 'indented tree'],
     ['word-tree', 'word tree'],
+    ['voronoi-treemap', 'voronoi treemap'],
     ['voronoi', 'voronoi'],
     ['voronoi-mesh', 'voronoi mesh'],
     ['delaunay', 'delaunay triangulation'],

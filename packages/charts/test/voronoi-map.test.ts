@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import type { Point } from '@borrowdale/core';
+import { Random } from '@borrowdale/core/internal';
+import { polygonArea } from '../src/polygon.js';
+import { CONVERGENCE_RATIO, voronoiMap } from '../src/voronoi-map.js';
+
+// A 400 by 300 plot, and the README's household budget as values.
+const PLOT: Point[] = [[0, 0], [400, 0], [400, 300], [0, 300]];
+const WHOLE = 400 * 300;
+const BUDGET = [1150, 420, 180, 140, 300, 160, 35, 60];
+/** The map of `values` in the plot, from a generator seeded 1. */
+const mapOf = (values: readonly number[]) => {
+  const random = new Random(1);
+  return voronoiMap(values, PLOT, () => random.next());
+};
+const areaOf = (cell: readonly Point[] | undefined) => (cell === undefined ? 0 : Math.abs(polygonArea(cell)));
+/** The cells' areas added up, as a share of the plot. */
+const tiled = (values: readonly number[]) => mapOf(values).reduce((sum, cell) => sum + areaOf(cell), 0) / WHOLE;
+/** How far all the cells' areas are from their values' shares, added up, as a share of the plot. */
+const error = (values: readonly number[]) => {
+  const total = values.reduce((sum, value) => sum + value, 0);
+  return mapOf(values).reduce((sum, cell, i) => sum + Math.abs(areaOf(cell) / WHOLE - values[i]! / total), 0);
+};
+/** The share of the plot cell `i` takes. */
+const shareOf = (values: readonly number[], i: number) => areaOf(mapOf(values)[i]) / WHOLE;
+
+describe('voronoiMap', () => {
+  it('tiles the polygon', () => {
+    expect(tiled(BUDGET)).toBeCloseTo(1, 12);
+  });
+
+  it('brings the cells within 1% of the plot of their shares, all told', () => {
+    expect(error(BUDGET)).toBeLessThan(CONVERGENCE_RATIO);
+  });
+
+  // A value under 1% of the largest counts as 1% of it: 0.01 / 1.01 of the plot, here drawn within
+  // half a percentage point of it.
+  it('draws a value under 1% of the largest at 1% of it', () => {
+    expect(shareOf([1, 1e-4], 1)).toBeCloseTo(0.0099, 2);
+  });
+
+  it('gives one value the whole polygon', () => {
+    expect(mapOf([5])).toEqual([PLOT]);
+  });
+
+  it('gives no values no cells', () => {
+    expect(mapOf([])).toEqual([]);
+  });
+
+  it('draws the same cells from the same seed', () => {
+    expect(mapOf(BUDGET)).toEqual(mapOf(BUDGET));
+  });
+});

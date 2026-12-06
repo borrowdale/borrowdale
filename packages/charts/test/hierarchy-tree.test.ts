@@ -297,7 +297,7 @@ describe('hierarchy specs drawn as nodes and links', () => {
     ['a length on an indented tree', tree(one({ name: 'A', length: 1 }), { display: 'indentedTree' }), "series[0].data.children[0].length must be left out: only a tree or a radialTree given distance: 'length' draws lengths"],
     ['no length above 0', tree(one({ name: 'A', length: 0 }), { distance: 'length' }), 'series[0].data has no length above 0, so every node would lie on the root'],
     ['boxes on a radial tree', tree(one({ name: 'A' }), { display: 'radialTree', shape: 'box' }), 'series[0] has an unknown key, "shape"'],
-    ['the indented tree by an earlier name', tree(one({ name: 'A' }), { display: 'indented' }), 'series[0].display must be one of treemap, sunburst, icicle, pack, tree, radialTree, indentedTree, wordTree, got "indented"'],
+    ['the indented tree by an earlier name', tree(one({ name: 'A' }), { display: 'indented' }), 'series[0].display must be one of treemap, sunburst, icicle, pack, voronoi, tree, radialTree, indentedTree, wordTree, got "indented"'],
     ['a node shape by an earlier key', tree(one({ name: 'A' }), { nodeShape: 'box' }), 'series[0] has an unknown key, "nodeShape"'],
     ['boxes spaced by length', tree(one({ name: 'A', length: 1 }), { shape: 'box', distance: 'length' }), "series[0].shape must be 'dot' with distance: 'length': boxes are spaced a level apart, so they cannot show lengths"],
     ['boxes spaced by length, before a missing length', tree(one({ name: 'A' }), { shape: 'box', distance: 'length' }), "series[0].shape must be 'dot' with distance: 'length': boxes are spaced a level apart, so they cannot show lengths"],

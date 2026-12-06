@@ -1,5 +1,5 @@
-// A hierarchy: a tree of named values, drawn as a treemap, a sunburst, an icicle or packed circles,
-// which fill the plot by value, or as nodes joined by links: a tree, a radial tree, an indented list
+// A hierarchy: a tree of named values, drawn as a treemap, a Voronoi treemap, a sunburst, an icicle or
+// packed circles, which fill the plot by value, or as nodes joined by links: a tree, a radial tree, an indented list
 // or a word tree.
 import { checkSweep, MAX_CORNER_RADIUS, MAX_HOLE, MAX_NAME } from './check-axis.js';
 import { boolean, color, fail, fields, list, MAX_VALUE, number, oneOf, text, unique, type Fields } from './read.js';
@@ -24,6 +24,11 @@ const MIN_TOTAL = 1e-300;
  * radius, the square root of a value, so radii of at least 1e-6 keep that slack a thousandth of them.
  */
 const MIN_PACKED = 1e-12;
+/**
+ * The most children a parent of a Voronoi treemap may have: each round of its map clips every cell
+ * against every other, so the work grows with the square of the count.
+ */
+const MAX_VORONOI_CHILDREN = 100;
 /** The room between nodes when the spec gives none. */
 const DEFAULT_PADDING = 2;
 
@@ -104,6 +109,7 @@ const SPACE_FILLING_DISPLAYS = {
   sunburst: ['startAngle', 'endAngle', 'innerRadius', 'cornerRadius', 'sort', 'dataLabels'],
   icicle: ['direction', 'padding', 'sort', 'dataLabels'],
   pack: ['padding', 'sort', 'dataLabels'],
+  voronoi: ['padding', 'sort', 'dataLabels'],
 } as const satisfies Record<string, readonly (keyof HierarchyOptions)[]>;
 
 /** The options each display that draws nodes joined by links takes: its leaves may have no value. */
@@ -238,6 +244,10 @@ function readSpaceFilling(r: Fields, path: string, reserve: (count: number) => v
   if (display === 'pack' && !(largest(root) >= MIN_PACKED)) {
     fail(`${path}.data`, `has no value of at least ${MIN_PACKED}, too small to pack: circles are packed to within 1e-9, so scale the values up`);
   }
+  const crowded = display === 'voronoi' ? mostChildren(root) : undefined;
+  if (crowded !== undefined && crowded.children.length > MAX_VORONOI_CHILDREN) {
+    fail(`${crowded.path}.children`, `has ${crowded.children.length} children: a Voronoi treemap divides a parent among at most ${MAX_VORONOI_CHILDREN}`);
+  }
   // Read in this order, so a spec with several mistakes is told of the same one first as before trees.
   const parents = r.optional('parents', oneOf(PARENTS)) ?? 'hidden';
   const sweep = checkSweep(r, path);
@@ -355,6 +365,11 @@ export function checkHierarchyChart(r: Fields, base: CheckedChartBase, series: S
 }
 
 /** The largest value of any leaf of `node`. */
+/** The node with the most children, the first of them in the order read. */
+function mostChildren(node: CheckedNode): CheckedNode {
+  return node.children.map(mostChildren).reduce((most, child) => (child.children.length > most.children.length ? child : most), node);
+}
+
 function largest(node: CheckedNode): number {
   return node.children.length === 0 ? node.value : Math.max(...node.children.map(largest));
 }

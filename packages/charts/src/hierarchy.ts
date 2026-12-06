@@ -1,9 +1,9 @@
 // Lays out a hierarchy: the tree placed by its display's layout and scaled to the chart. A tree drawn
 // as nodes and links is laid out by `layoutTree`. Otherwise each node below the root is drawn as a
-// rectangle, a ring segment or a circle in its branch's paint, with its path and value as its tooltip,
-// except a parent in a treemap that is not nested. Its name is written inside it where it fits, except
-// in a packed parent, where it would lie over the children.
-import type { Shape } from '@borrowdale/core';
+// rectangle, a ring segment, a circle or a Voronoi cell in its branch's paint, with its path and value
+// as its tooltip, except a parent in a treemap that is not nested. Its name is written inside it where
+// it fits, except in a packed or Voronoi parent, where it would lie over the children.
+import type { Point, Shape } from '@borrowdale/core';
 import type { Drawing } from './drawing.js';
 import { assertRoom, rectangle, type Rect } from './frame.js';
 import { fitSweep, onCircle, RADIANS, sliceShape } from './geometry.js';
@@ -13,8 +13,10 @@ import { layoutTree, type TreeSeries } from './hierarchy-tree.js';
 import { branches } from './hierarchy-walk.js';
 import { valueLabel } from './named-values.js';
 import { hatched, type Paint } from './palette.js';
+import { HACHURE_GAP, polygonCentroid, spanAt, thickness } from './polygon.js';
 import { unhandled } from './statistics/types.js';
 import type { ChartNode } from './types.js';
+import { voronoiTreemap } from './voronoi-treemap.js';
 
 type Hierarchy = Exclude<CheckedHierarchyChart['series'][number], TreeSeries>;
 type LaidNode = LaidOut<CheckedNode>;
@@ -137,6 +139,24 @@ function drawerOf(drawing: Drawing, series: Hierarchy, rect: Rect, root: LaidNod
         return { shape: { kind: 'circle', cx: x, cy: y, diameter: 2 * r }, filled: leaf, label };
       };
     }
+    case 'voronoi': {
+      const { left, top, right, bottom } = rect;
+      const cells = voronoiTreemap(root, [[left, top], [right, top], [right, bottom], [left, bottom]], series.padding);
+      // A label is a line of text, with INSET above and below it.
+      const line = drawing.lineHeight() + 2 * INSET;
+      return (node) => {
+        const cell = cells.get(node);
+        if (cell === undefined) return { shape: undefined, filled: true, label: undefined };
+        // A parent is outlined, its name left out, as it would lie over its children. A leaf thinner
+        // than the gap between hachure lines would show none, so it is outlined too.
+        const leaf = node.children.length === 0;
+        return {
+          shape: { kind: 'polygon', points: cell },
+          filled: leaf && thickness(cell) >= HACHURE_GAP,
+          label: leaf ? cellLabel(cell, line) : undefined,
+        };
+      };
+    }
     default:
       return unhandled(series.display);
   }
@@ -216,6 +236,21 @@ function levelWidth(inner: number, outer: number, from: number, to: number, heig
     else high = mid;
   }
   return low;
+}
+
+/**
+ * The box a Voronoi cell's name goes in: `height` tall, level across the cell's centroid, as wide as
+ * the cell lets it run both ways from there, less INSET. The cell is convex, so the box's top and
+ * bottom edges bound where its sides may reach. None where the cell is not that tall there.
+ */
+function cellLabel(cell: readonly Point[], height: number): { box: Rect; start: boolean } | undefined {
+  const [x, y] = polygonCentroid(cell);
+  const above = spanAt(cell, y - height / 2);
+  const below = spanAt(cell, y + height / 2);
+  if (above === undefined || below === undefined) return undefined;
+  const half = Math.min(x - Math.max(above[0], below[0]), Math.min(above[1], below[1]) - x) - INSET;
+  if (!(half > 0)) return undefined;
+  return { box: { left: x - half, top: y - height / 2, right: x + half, bottom: y + height / 2 }, start: false };
 }
 
 /** `box`, given from the plot's origin, moved into `rect`. */

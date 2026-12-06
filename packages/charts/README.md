@@ -90,7 +90,7 @@ default branch:
 | `funnel` | `{ name, value, color? }` stages, in order | `display`: `funnel`, `pyramid`, `funnelArea` or `pictorialStacked`; see [funnels](#funnels) |
 | `liquid` | `value`, a level from 0 to 1 | `shape`: `circle` (default) or `rectangle`; `waves`; see [liquid fills](#liquid-fills) |
 | `venn` | `{ sets, value, color? }`: each set, and each overlap of sets | `dataLabels`; see [Venn diagrams](#venn-diagrams) |
-| `hierarchy` | `{ name, value?, color?, children?, length? }`, the root of a tree | `display`: `treemap`, `sunburst`, `icicle`, `pack`, `tree`, `radialTree`, `indentedTree` or `wordTree`; `dataLabels`; see [hierarchies](#hierarchies) |
+| `hierarchy` | `{ name, value?, color?, children?, length? }`, the root of a tree | `display`: `treemap`, `sunburst`, `icicle`, `pack`, `voronoi`, `tree`, `radialTree`, `indentedTree` or `wordTree`; `dataLabels`; see [hierarchies](#hierarchies) |
 
 A slice's `offset` (0 to 0.5 of the radius) pulls it out from the centre. Give every slice of a pie
 a `radius`, or none: each slice then reaches out in proportion to it, the largest to the full
@@ -613,12 +613,13 @@ const spec = {
 | `sunburst` | each node as a ring segment, a level to a ring, its angle in proportion to its value | `startAngle` and `endAngle` (`-90` and `90` make a semicircle), `innerRadius`, `cornerRadius` for rounded segments |
 | `icicle` | each node as a rectangle, a level to a band, its length in proportion to its value | `direction`: `down` (default), `up` (a flame graph), `right` or `left`; `padding` |
 | `pack` | each leaf as a circle whose area is in proportion to its value, inside its parent's circle | `padding` |
+| `voronoi` | each leaf as a Voronoi cell whose area is near its value's share, inside its parent's cell (see below) | `padding` |
 | `tree` | each node as a dot joined to its parent by a link, a level to a line | `direction`: `right` (default), `left`, `down` or `up`; `layout`: `tidy` (default, each level on a line) or `cluster` (a dendrogram, every leaf on the last line); `links`: `curved` (default), `elbow` (at right angles) or `straight`; `shape`: `dot` (default) or `box` (each name in a box, as an organisation chart draws them); `distance`: `depth` (default, the levels evenly spaced) or `length` (a phylogenetic tree, see below) |
 | `radialTree` | the same around a circle, the root at its centre and a level to a ring | `startAngle` and `endAngle`; `layout`, `links` and `distance`, as for `tree` |
 | `indentedTree` | each node in a row of its own, below its parent and set in by its depth, as a file browser lists a folder | |
 | `wordTree` | each node as its word, from the chart's font size for a value of 0 or none to twice it for the largest value, a level to a column | |
 
-The first four displays fill the plot by value; the root is not drawn, every leaf needs a value, 0
+The first five displays fill the plot by value; the root is not drawn, every leaf needs a value, 0
 or more, and they must add up to more than 0. The last four draw the tree as nodes and links: the
 root is drawn too, in ink, and a leaf may leave out its `value`, as an organisation chart's do. A
 parent's value is then missing too, and its tooltip names it without one; a node of 0 or of no value
@@ -648,7 +649,7 @@ const apes = {
 
 Every display takes `sort`: siblings are drawn largest first, a tie in the given order and a missing
 value after every value, unless `sort` is false, which keeps the given order. `padding`, which a
-treemap, an icicle and circle packing take, is the room between nodes, 0 to 50 units, 2 by default.
+treemap, an icicle, circle packing and a Voronoi treemap take, is the room between nodes, 0 to 50 units, 2 by default.
 Every node drawn has a tooltip naming its path below the root and its value, as `Home › Rent:
 1,150`, and a tree's root its own name and value; an empty name keeps its place in a path, as in
 ` › Rent`. `hierarchyPath(['Home', 'Rent'])` writes such a path, for a table or a caption to match,
@@ -658,9 +659,25 @@ leaves only. A node that
 padding leaves no width or height is drawn as a line inside the plot, and one too small for any size
 keeps its tooltip. A name is written inside each leaf, each sunburst and icicle segment and each
 nested treemap parent where it fits, cut short with an ellipsis if need be, and left out where not
-even one character fits; a packed parent's name would lie over its children, so it has none.
+even one character fits; a packed or Voronoi parent's name would lie over its children, so it has none.
 `dataLabels` writes the value after the name. A node of 0 is not drawn by the displays that fill the
 plot.
+
+A Voronoi treemap divides the plot among the branches below the root, and each parent's cell among
+its children, as d3-voronoi-map does: each child is a site whose cell holds the points nearer to it,
+by weighted distance, than to any other, and over at most 50 rounds each site moves towards its
+cell's centre and its weight grows or shrinks until its cell's area matches its share. The rounds
+stop once the cells' areas are off their shares by less than 1% of the parent's area, added up over
+every child. A small cell can be further off its own share than a large one: measured on 20 values
+from 1 to 1/400 in a 400 × 300 rectangle, the cell furthest off was 0.6% of the rectangle's area from
+its target. A value under 1% of its largest sibling's counts as 1% of it, so that every cell keeps
+room to show and to point at: such a node is drawn larger than its share, and its tooltip gives its
+value. Every cell is convex. A parent is outlined, and `padding` sets each cell in from its edges and
+each parent's children in from its cell, so siblings, and a parent's edge, are `padding` apart; a
+cell that padding leaves no room keeps its tooltip. A leaf's name is written level across its cell's
+centre where a line of it fits, and a cell thinner than the gap between hachure lines, 4 units, is
+outlined. The sites start from a generator seeded alike for every chart, so a tree's cells depend on
+its values alone: the chart's `seed` changes the strokes and never moves a cell.
 
 A tree writes each leaf's name beyond it, away from the root, and each parent's just off the line
 through it, on the root's side and away from the link that arrives from its own parent, so clear of
@@ -819,7 +836,8 @@ diagram's area of its size and at no less than a thousandth of its size, or fail
 has at most 1,000 points, whose cells fit the drawing budget on an 800 × 600 and a 1600 × 1200
 chart. A hierarchy has at
 most 2,000 nodes and 10 levels below its root; the limits are checked as each list of children is
-read, before its entries are. Each node's values add up to 0 or to at least 1e-300, and a packed
+read, before its entries are. A Voronoi treemap divides a parent among at most 100 children, as each
+round clips every cell by every other. Each node's values add up to 0 or to at least 1e-300, and a packed
 tree's largest value is at least 1e-12, as circles are packed to within 1e-9: scale smaller values
 up, as only their proportions are drawn. The layouts work to d3-hierarchy's absolute tolerances, so
 values far below 1 are laid out less exactly: packed leaves near 1e-21 can be drawn outside their
@@ -832,7 +850,7 @@ first layout that does not fit, with every node drawn: a sunburst fits 1,061 nod
 chart and 581 on a 1600 × 1200 one, an icicle 941 and 441 running down and 561 and 261 running
 right, and a treemap and circle packing 1,981, 98 leaves a branch, at both sizes. A tree running
 right fits 1,981 nodes on the smaller chart and 1,721 on the larger, a radial tree 1,981 and 1,821,
-and an indented tree and a word tree 1,981 at both sizes: a larger chart draws longer links, of more
+and an indented tree, a word tree and a Voronoi treemap 1,981 at both sizes: a larger chart draws longer links, of more
 strokes. These counts are for the default `roughness`; with `roughness: 0` a tree and a radial tree
 reach the budget sooner, at about 70% to 85% of them, and an indented tree and a word tree still fit
 1,981. A count past the
@@ -1025,10 +1043,10 @@ category names, and horizon charts on a linear and a time axis.
 `node apps/examples/proportion.mjs`: a waffle, a parliament, pictogram rows, a segmented doughnut, a
 pictorial bar, a Marimekko chart, five funnels, a pyramid, a funnel area, a pictorial stack, a pie of
 pie, two liquid fills, two Venn diagrams of two and three sets, and two Euler diagrams, one of nested
-sets and one with a set apart. `apps/examples/hierarchy-cases.json` holds 23 hierarchies, rendered by
+sets and one with a set apart. `apps/examples/hierarchy-cases.json` holds 25 hierarchies, rendered by
 `node apps/examples/hierarchy.mjs`: treemaps tiled each of the five ways, nested and cascaded; a
 sunburst and a rounded half sunburst; an icicle down, an icicle to the right, and a flame graph;
-circle packing; trees running right, down and up; a dendrogram; a radial tree and a half radial
+circle packing; a nested and a flat Voronoi treemap; trees running right, down and up; a dendrogram; a radial tree and a half radial
 dendrogram; a phylogenetic tree; an organisation chart; an indented tree; and a word tree.
 
 | Chart | Preparation and composition |
@@ -1059,8 +1077,8 @@ MIT. The tick steps are adapted from ISC-licensed code of d3-array, and the tree
 circle-packing, tidy tree and cluster layouts are ported from ISC-licensed d3-hierarchy. The
 Delaunay triangulation is ported from ISC-licensed delaunator, with the exact orientation test of
 robust-predicates, which is in the public domain, the Voronoi cells from ISC-licensed d3-delaunay,
-and polygon areas, centroids and containment from ISC-licensed d3-polygon; see
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+polygon areas, centroids and containment from ISC-licensed d3-polygon, and the Voronoi treemap's
+rounds from BSD-3-Clause-licensed d3-voronoi-map; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Weighted categories retain proportional bar widths with equal inner and outer gaps. Equal weights produce the same bands as omitted weights. Categorical line markers and value labels share their series tooltip group.
 
