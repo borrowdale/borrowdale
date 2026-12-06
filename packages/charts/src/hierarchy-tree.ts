@@ -4,14 +4,13 @@
 // beside it, in its box, or as its word, where the name fits without crossing another or leaving the
 // plot.
 import type { Point, Shape } from '@borrowdale/core';
-import type { TextAnchor, TextBaseline } from '@borrowdale/text';
 import { coordinate } from './curves.js';
 import type { Drawing } from './drawing.js';
 import { GAP, rectangle, type Rect } from './frame.js';
 import { alignTowards, fitSweep, polarFrame } from './geometry.js';
 import type { CheckedHierarchyChart, CheckedTreeNode, HierarchyDirection, NodeLinkDisplay, TreeLayout, TreeLinks, TreeNodeShape } from './hierarchy-series.js';
 import { branches, eachBefore } from './hierarchy-walk.js';
-import { boxAt, LabelRoom } from './label-room.js';
+import { LabelRoom, writeName, type Spot } from './label-room.js';
 import { POINT_SIZE, solid } from './marks.js';
 import { valueLabel } from './named-values.js';
 import { INK, type Paint } from './palette.js';
@@ -40,19 +39,6 @@ const ARC_STEP = 5;
 const LAYOUTS = { tidy, cluster } as const satisfies Record<TreeLayout, (root: PlacedTreeNode, separate: Separation, across: number, along: number) => void>;
 /** The view of a tree of each `shape`. */
 const TREE_VIEWS = { dot: dotTreeView, box: boxTreeView } as const satisfies Record<TreeNodeShape, (context: Context) => View>;
-
-/** Where a view writes a node's name, and how it is anchored there. */
-interface Spot {
-  x: number;
-  y: number;
-  anchor: TextAnchor;
-  baseline: TextBaseline;
-  /** How wide it may be: it is cut short to fit. */
-  room: number;
-  fontSize?: number | undefined;
-  /** How tall it may be: it is left out where a line is taller. */
-  height?: number | undefined;
-}
 
 /** How a display draws each node, the link to it from its parent, and where its name goes. */
 interface View {
@@ -110,24 +96,6 @@ export function layoutTree(drawing: Drawing, series: TreeSeries, rect: Rect, pai
     if (written !== undefined) marks.push(written);
     drawing.mark(node.item.value === undefined ? path : valueLabel({ name: path, value: node.item.value }), marks);
   }
-}
-
-/**
- * `text` written at `spot`, cut short to its room, and its box kept in `room`: nothing where no
- * character fits, where a line is taller than the spot allows, or where it would cross a name
- * written before it or leave the plot.
- */
-function writeName(drawing: Drawing, text: string, spot: Spot, plot: Rect, room: LabelRoom): ChartNode | undefined {
-  const fitted = drawing.fittedName(text, spot.room, spot.fontSize);
-  if (fitted === undefined) return undefined;
-  const options = { anchor: spot.anchor, baseline: spot.baseline, fontSize: spot.fontSize };
-  const extent = drawing.extent(fitted, options);
-  if (spot.height !== undefined && extent.up + extent.down > spot.height) return undefined;
-  const box = boxAt(extent, spot.x, spot.y);
-  const inPlot = box.left >= plot.left && box.right <= plot.right && box.top >= plot.top && box.bottom <= plot.bottom;
-  if (!inPlot || !room.clear(box)) return undefined;
-  room.add(box);
-  return drawing.textMark(fitted, { ...options, x: spot.x, y: spot.y });
 }
 
 function viewOf(context: Context): View {
