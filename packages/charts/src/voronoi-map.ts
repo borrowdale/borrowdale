@@ -101,7 +101,7 @@ function adapt(sites: Site[], cells: readonly (Point[] | undefined)[], polygon: 
  * site lies in its own cell (d3-voronoi-map's second variant).
  */
 function fixOverweighted(sites: Site[]): void {
-  for (let fixes = 0; fixes <= MAX_FIXES; fixes++) {
+  for (let fixes = 0; fixes < MAX_FIXES; fixes++) {
     const pair = overweighted(sites);
     if (pair === undefined) return;
     const [heavy, light, squared] = pair;
