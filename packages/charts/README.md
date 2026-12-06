@@ -667,12 +667,14 @@ A Voronoi treemap divides the plot among the branches below the root, and each p
 its children, as d3-voronoi-map does: each child is a site whose cell holds the points nearer to it,
 by weighted distance, than to any other, and over at most 50 rounds each site moves towards its
 cell's centre and its weight grows or shrinks until its cell's area matches its share. The rounds
-stop early once the cells' areas are off their shares by less than 1% of the parent's area, added up
-over every child, which few maps reach. Measured over 100 seeds on 20 values from 1 to 1/400 in a
-400 × 300 rectangle, the total came under 1% in 7 maps, and was 3% at the median and 9.75% at most;
-on 98 values from 1 to 1/9,604 it came under 1% in none of 20 maps, at a median of 12.5%. A small
-cell can be further off its own share than a large one: on the 20 values, the cell furthest off was
-0.74% of the rectangle's area from its target at the median, and 2.1% at most. A value under 1% of its largest sibling's counts as 1% of it, so that every cell keeps
+stop early once the cells' areas are off their targets, each value counted as at least 1% of its
+largest sibling's as below, by less than 1% of the parent's area, added up over every child, which
+few maps reach. Measured over 100 seeds on 20 values from 1 to 1/400 in a 400 × 300 rectangle, the
+total came under 1% in 7 maps, and was 3% at the median and 9.75% at most; on 98 values from 1 to
+1/9,604 in the same rectangle, seeded as a treemap's 20 branches are, it came under 1% in none, at a
+median of 12.9%. A small cell can be further off its target than a large one: on the 20 values, the
+cell furthest off was 0.74% of the rectangle's area from its target at the median, and 2.1% at most.
+A value under 1% of its largest sibling's counts as 1% of it, so that every cell keeps
 room to show and to point at: such a node is drawn larger than its share, and its tooltip gives its
 value. Every cell is convex. A parent is outlined, and `padding` sets each cell in from its edges and
 each parent's children in from its cell, so siblings, and a parent's edge, are `padding` apart; a
@@ -848,9 +850,9 @@ has at most 1,000 points, whose cells fit the drawing budget on an 800 × 600 an
 chart. A hierarchy has at
 most 2,000 nodes and 10 levels below its root; the limits are checked as each list of children is
 read, before its entries are. A Voronoi treemap divides a parent among at most 100 children above 0, as each
-round clips every cell by every other. Its rounds run before the drawing budget below counts a stroke,
-and take about ten times as long as a squarified treemap's layout: 20 branches of 98 leaves took 0.6
-to 0.9 seconds in Node 24, measured at 800 × 600 and at 1600 × 1200. Each node's values add up to 0 or to at least 1e-300, and a packed
+round clips every cell by every other. Its rounds run before the drawing budget below counts a stroke:
+20 branches of 98 leaves took 0.6 to 1.1 seconds in Node 24, measured at 800 × 600 and at
+1600 × 1200. Each node's values add up to 0 or to at least 1e-300, and a packed
 tree's largest value is at least 1e-12, as circles are packed to within 1e-9: scale smaller values
 up, as only their proportions are drawn. The layouts work to d3-hierarchy's absolute tolerances, so
 values far below 1 are laid out less exactly: packed leaves near 1e-21 can be drawn outside their
