@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { layoutChart, type ChartSpec } from '@borrowdale/charts';
 import { laying, placesOf, shapesOf, titles } from './support/layout.js';
 
+/** How many paths the first shape of the mark titled `title` is drawn with: an outline has one, a hatched shape two. */
+const pathsOf = (spec: ChartSpec, title: string) => {
+  const [first] = shapesOf(layoutChart(spec), title);
+  return first?.kind === 'sketch' ? first.sketch.paths.length : 0;
+};
+/** Every text drawn: with no legend, the names written in the cells. */
+const written = (spec: ChartSpec) => layoutChart(spec).labels;
 /** The first path of the first shape of the mark titled `title`. */
 const firstPath = (spec: ChartSpec, title: string) => {
   const [first] = shapesOf(layoutChart(spec), title);
@@ -28,6 +35,8 @@ const branchesOf = (values: readonly number[]) => ({
     { name: 'B', children: [{ name: 'B1', value: 7 }, { name: 'B2', value: 4 }, { name: 'B3', value: 9 }] },
   ],
 });
+const ALONE = { name: 'root', children: [{ name: 'A', value: 2 }, { name: 'B', value: 1 }] };
+const WITH_ZERO = { name: 'root', children: [{ name: 'A', value: 2 }, { name: 'B', value: 1 }, { name: 'Z', value: 0 }] };
 /** A root, one branch, and `count` leaves of value 1 below it, which share the branch's paint. */
 const many = (count: number) => ({ name: 'root', children: [{ name: 'branch', children: Array.from({ length: count }, (_, i) => ({ name: `n${i}`, value: 1 })) }] });
 /** A root and `count` branches of `leaves` leaves each. */
@@ -39,6 +48,20 @@ const branches = (count: number, leaves: number) => ({
 describe('Voronoi treemap', () => {
   it('names each node below the root in a tooltip', () => {
     expect(titles(layoutChart(treemap(TREE)))).toEqual(['A: 83', 'A › A3: 31', 'A › A1: 30', 'A › A2: 22', 'B: 11', 'B › B1: 7', 'B › B2: 4', 'C: 4']);
+  });
+
+  it('outlines a parent and hatches its leaves', () => {
+    expect([pathsOf(treemap(TREE), 'A: 83'), pathsOf(treemap(TREE), 'A › A3: 31')]).toEqual([1, 2]);
+  });
+
+  it('writes no name over a parent', () => {
+    expect(written(treemap(TREE))).not.toContain('A');
+  });
+
+  // A leaf of 0 has no tooltip and takes no room: its sibling is drawn as if it were alone.
+  it('draws nothing for a leaf of 0, and gives it no room', () => {
+    expect(titles(layoutChart(treemap(WITH_ZERO)))).toEqual(['A: 2', 'B: 1']);
+    expect(placesOf(layoutChart(treemap(WITH_ZERO)), 'A')).toEqual(placesOf(layoutChart(treemap(ALONE)), 'A'));
   });
 
   it('keeps every tooltip when padding leaves the cells no room', () => {

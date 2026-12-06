@@ -43,8 +43,9 @@ describe('point symbols', () => {
     expect(toSvgChart(layoutChart(explicit))).toBe(toSvgChart(layoutChart(spec)));
   });
 
-  it('reads symbols on bubbles and polar points', () => {
+  it('reads symbols on bubbles, Voronoi points and polar points', () => {
     expect(() => layoutChart({ ...spec, series: [{ type: 'bubble', name: 'B', data: [[0, 0, 1]], symbol: 'star' }] })).not.toThrow();
+    expect(() => layoutChart({ ...spec, series: [{ type: 'voronoi', name: 'V', data: [[0, 0], [1, 1]], symbol: 'star' }] })).not.toThrow();
     expect(() => layoutChart({
       width: 300, height: 300, axes: { angle: { type: 'linear' }, radius: { type: 'linear' } },
       series: [{ type: 'polarScatter', name: 'P', data: [[0, 1]], symbol: 'diamond' }],

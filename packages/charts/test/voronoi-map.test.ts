@@ -21,6 +21,14 @@ const error = (values: readonly number[]) => {
   const total = values.reduce((sum, value) => sum + value, 0);
   return mapOf(values).reduce((sum, cell, i) => sum + Math.abs(areaOf(cell) / WHOLE - values[i]! / total), 0);
 };
+// A sliver whose bounding box is two million times its area: random points in the box miss it, so
+// each site falls back to a point between the centroid and a corner.
+const SLIVER: Point[] = [[0, 0], [1000, 1000], [1000, 1000.001]];
+/** How many of the cells of `values` in `polygon` are drawn. */
+const drawnIn = (values: readonly number[], polygon: readonly Point[]) => {
+  const random = new Random(1);
+  return voronoiMap(values, polygon, () => random.next()).filter((cell) => cell !== undefined).length;
+};
 /** The share of the plot cell `i` takes. */
 const shareOf = (values: readonly number[], i: number) => areaOf(mapOf(values)[i]) / WHOLE;
 
@@ -38,6 +46,10 @@ describe('voronoiMap', () => {
   // this map draws at 1.23% of it, within its convergence; with a floor of 0.1% it would draw 0.54%.
   it('draws a value under 1% of the largest at 1% of it', () => {
     expect(shareOf([1, 1e-4], 1)).toBeCloseTo(0.0123, 4);
+  });
+
+  it('places the sites inside a polygon too thin to hit at random', () => {
+    expect(drawnIn([1, 1], SLIVER)).toBe(2);
   });
 
   it('gives one value the whole polygon', () => {

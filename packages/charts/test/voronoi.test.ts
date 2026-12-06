@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutChart, type ChartSpec } from '@borrowdale/charts';
+import { layoutChart, type ChartSpec, type VoronoiDisplay, type VoronoiSeries } from '@borrowdale/charts';
 import { legendEntries } from '../src/layout.js';
 import { checkChart } from '../src/validate.js';
 import { laying, shapesOf, titles } from './support/layout.js';
@@ -16,6 +16,11 @@ const CROWDED = [[49.9, 30], [50, 30], [50.1, 30]] as const;
 const pathCounts = (spec: ChartSpec, title: string) =>
   shapesOf(layoutChart(spec), title).map((node) => (node.kind === 'sketch' ? node.sketch.paths.length : 0));
 const legendLines = (spec: ChartSpec) => legendEntries(checkChart(spec)).map((entry) => entry.line);
+// Typed by the public names, so the check fails without their exports.
+const HULL: VoronoiDisplay = 'hull';
+const HULLS: VoronoiSeries = { type: 'voronoi', name: 'B', display: HULL, data: THREE };
+// 1,000 points spread over the axes, none on another: x steps through every tenth, y through 600 spots.
+const THOUSAND = Array.from({ length: 1000 }, (_, i) => [((i * 7919) % 1000) / 10, ((i * 104729) % 600) / 10] as const);
 
 describe('voronoi series', () => {
   it('draws each point with its cell, as one mark', () => {
@@ -47,7 +52,7 @@ describe('voronoi series', () => {
   });
 
   it('shows filled cells as a box in the legend, and edges as a line', () => {
-    expect(legendLines({ ...voronoi(THREE), series: [{ type: 'voronoi', name: 'A', data: THREE }, { type: 'voronoi', name: 'B', display: 'hull', data: THREE }] } as ChartSpec)).toEqual([false, true]);
+    expect(legendLines({ ...voronoi(THREE), series: [{ type: 'voronoi', name: 'A', data: THREE }, HULLS] } as ChartSpec)).toEqual([false, true]);
   });
 
   it('rejects two points drawn at the same spot', () => {
@@ -57,6 +62,11 @@ describe('voronoi series', () => {
 
   it('rejects a display it does not draw', () => {
     expect(laying(voronoi(THREE, { display: 'web' }))).toThrow('Invalid chart: series[0].display must be one of cells, mesh, delaunay, hull, got "web"');
+  });
+
+  // The README's measure: 1,000 points' cells fit the drawing budget.
+  it('draws the cells of 1,000 points on an 800 × 600 chart', () => {
+    expect(laying({ ...voronoi(THOUSAND), width: 800, height: 600 })).not.toThrow();
   });
 
   it('rejects more than 1,000 points', () => {
