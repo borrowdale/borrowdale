@@ -16,6 +16,8 @@ const MAX_ROUNDS = 50;
  * point at: a smaller value is drawn this large.
  */
 const MIN_WEIGHT_RATIO = 0.01;
+/** A round changes a site's weight by at most this share of it, and less while the error flickers. */
+const MAX_WEIGHT_CHANGE = 0.1;
 /** The least weight a site may have. */
 const EPSILON = 1e-10;
 /**
@@ -86,10 +88,9 @@ function adapt(sites: Site[], cells: readonly (Point[] | undefined)[], polygon: 
   });
   fixOverweighted(sites);
   const repositioned = powerCells(sites, polygon);
-  const influence = 0.1;
-  const damping = influence * flickering;
+  const damping = MAX_WEIGHT_CHANGE * flickering;
   sites.forEach((site, i) => {
-    const ratio = Math.min(Math.max(site.target / areaOf(repositioned[i]), 1 - influence + damping), 1 + influence - damping);
+    const ratio = Math.min(Math.max(site.target / areaOf(repositioned[i]), 1 - MAX_WEIGHT_CHANGE + damping), 1 + MAX_WEIGHT_CHANGE - damping);
     site.weight = Math.max(site.weight * ratio, EPSILON);
   });
   fixOverweighted(sites);
@@ -115,9 +116,8 @@ function overweighted(sites: readonly Site[]): [heavy: Site, light: Site, square
     const a = sites[i]!;
     for (let j = i + 1; j < sites.length; j++) {
       const b = sites[j]!;
-      const [heavy, light] = a.weight > b.weight ? [a, b] : [b, a];
       const squared = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
-      if (squared < heavy.weight - light.weight) return [heavy, light, squared];
+      if (squared < Math.abs(a.weight - b.weight)) return a.weight > b.weight ? [a, b, squared] : [b, a, squared];
     }
   }
   return undefined;
