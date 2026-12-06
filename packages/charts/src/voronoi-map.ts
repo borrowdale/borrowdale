@@ -31,7 +31,7 @@ const MAX_FIXES = 1000;
 const MAX_TRIES = 100;
 
 /** A site of the map, moved and weighted round by round. */
-interface Site extends PowerSite {
+export interface Site extends PowerSite {
   x: number;
   y: number;
   weight: number;
@@ -107,7 +107,7 @@ function cellsOf(sites: readonly Site[], polygon: readonly Point[]): (readonly P
  * Raises light weights until no site outweighs another by more than their squared distance, so each
  * site lies in its own cell (d3-voronoi-map's second variant).
  */
-function fixOverweighted(sites: readonly Site[]): void {
+export function fixOverweighted(sites: readonly Site[]): void {
   for (let fixes = 0; fixes < MAX_FIXES; fixes++) {
     const pair = overweighted(sites);
     if (pair === undefined) return;
@@ -117,7 +117,7 @@ function fixOverweighted(sites: readonly Site[]): void {
 }
 
 /** The first pair whose heavier site outweighs the lighter by more than their squared distance. */
-function overweighted(sites: readonly Site[]): [heavy: Site, light: Site, squared: number] | undefined {
+export function overweighted(sites: readonly Site[]): [heavy: Site, light: Site, squared: number] | undefined {
   for (let i = 0; i < sites.length; i++) {
     const a = sites[i]!;
     for (let j = i + 1; j < sites.length; j++) {

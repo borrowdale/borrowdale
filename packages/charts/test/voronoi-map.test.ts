@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Point } from '@borrowdale/core';
 import { Random } from '@borrowdale/core/internal';
 import { polygonArea } from '../src/polygon.js';
-import { voronoiMap } from '../src/voronoi-map.js';
+import { fixOverweighted, overweighted, voronoiMap, type Site } from '../src/voronoi-map.js';
 
 // A 400 by 300 plot, and the README's household budget as values.
 const PLOT: Point[] = [[0, 0], [400, 0], [400, 300], [0, 300]];
@@ -28,6 +28,23 @@ const SLIVER: Point[] = [[0, 0], [1000, 1000], [1000, 1000.001]];
 const drawnIn = (values: readonly number[], polygon: readonly Point[]) => mapOf(values, polygon).filter((cell) => cell !== undefined).length;
 /** The share of the plot cell `i` takes. */
 const shareOf = (values: readonly number[], i: number) => areaOf(mapOf(values)[i]) / WHOLE;
+// 20 values from 1 to 1/400, which take all 50 rounds and fix overweighted sites on the way.
+const SKEWED = Array.from({ length: 20 }, (_, i) => 1 / (i + 1) ** 2);
+/**
+ * `count` sites in a row, 1 apart, at height `y`, the first weighted 1e6: fixing them takes
+ * count × (count − 1) / 2 fixes, each lifting the next site to just below its neighbour.
+ */
+const row = (count: number, y: number): Site[] => Array.from({ length: count }, (_, i) => ({ x: i, y, weight: i === 0 ? 1e6 : 0, target: 0 }));
+// Rows 2,000 apart never meet, so their fixes add up: 990 + 10, and then 1 more.
+const THOUSAND_FIXES = () => [...row(45, 0), ...row(5, 2000)];
+const ONE_FIX_MORE = () => [...row(45, 0), ...row(5, 2000), ...row(2, 4000)];
+/** The first overweighted pair left after one pass of fixes. */
+const leftOver = (sites: Site[]) => {
+  fixOverweighted(sites);
+  return overweighted(sites);
+};
+const LIGHT = { x: 0, y: 0, weight: 0, target: 0 };
+const HEAVY = { x: 1, y: 0, weight: 5, target: 0 };
 
 describe('voronoiMap', () => {
   it('tiles the polygon', () => {
@@ -58,5 +75,24 @@ describe('voronoiMap', () => {
 
   it('draws the same cells from the same seed', () => {
     expect(mapOf(BUDGET)).toEqual(mapOf(BUDGET));
+  });
+
+  // The whole iteration pinned: moving, weighting, damping, flickering and fixing all change it.
+  it('ends 50 rounds of skewed values this far off their shares', () => {
+    expect(error(SKEWED)).toBe(0.07436049518877585);
+  });
+});
+
+describe('overweighted sites', () => {
+  it('fixes 1,000 overweighted sites in a pass', () => {
+    expect(leftOver(THOUSAND_FIXES())).toBeUndefined();
+  });
+
+  it('stops a pass at 1,000 fixes', () => {
+    expect(leftOver(ONE_FIX_MORE())).toEqual([{ x: 0, y: 4000, weight: 1e6, target: 0 }, { x: 1, y: 4000, weight: 0, target: 0 }, 1]);
+  });
+
+  it('names the heavier site of a pair first, whichever comes first', () => {
+    expect(overweighted([LIGHT, HEAVY])).toEqual([HEAVY, LIGHT, 1]);
   });
 });
