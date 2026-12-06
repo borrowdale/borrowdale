@@ -1,8 +1,8 @@
 // Power diagrams in a convex polygon. Each site's cell is the polygon less the half-plane nearer each
 // other site by power, |p − s|² − weight, so with equal weights the diagram is the Voronoi diagram.
 // Clipping by every other site needs no circumcentres, which points nearly on one line or very close
-// together throw far off. This is the package's own code, and it uses + − × ÷ and Math's exact max
-// only, so every engine draws the same cells.
+// together throw far off. This is the package's own code, and it uses + − × ÷ and Math's exact abs,
+// min and max only, so every engine draws the same cells.
 import type { Point } from '@borrowdale/core';
 import { clipSided, type Segment, type SidedPolygon } from './polygon.js';
 
@@ -61,10 +61,18 @@ function reachOf(corners: readonly Point[], { x, y }: PowerSite): number {
   return reach;
 }
 
-/** Each edge between two cells once, from the cell of the site that comes first. */
-export function edgesBetween(cells: readonly (PowerCell | undefined)[]): Segment[] {
+/**
+ * Each edge between two cells once, from the cell of the site that comes first. Where four or more
+ * cells meet at a point, rounding leaves edges a few units in the last place long between the cells
+ * that only touch there; an edge shorter than a billionth of the polygon's width and height added
+ * up is one of those, and is left out.
+ */
+export function edgesBetween(cells: readonly (PowerCell | undefined)[], polygon: readonly Point[]): Segment[] {
+  const xs = polygon.map(([x]) => x);
+  const ys = polygon.map(([, y]) => y);
+  const shortest = 1e-9 * (Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys));
   return cells.flatMap((cell, i) => (cell === undefined ? [] : cell.corners.flatMap(([x1, y1], k): Segment[] => {
     const [x0, y0] = cell.corners[(k + cell.corners.length - 1) % cell.corners.length]!;
-    return cell.sides[k]! > i && (x0 !== x1 || y0 !== y1) ? [[x0, y0, x1, y1]] : [];
+    return cell.sides[k]! > i && Math.abs(x1 - x0) + Math.abs(y1 - y0) > shortest ? [[x0, y0, x1, y1]] : [];
   })));
 }

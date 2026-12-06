@@ -30,8 +30,8 @@ export function drawVoronoi({ drawing, x, xAxis, frame }: Context, { entry, scal
   apart(points, entry.path);
   const { plot } = frame;
   // The cells and the edges between them, worked out only for the displays that draw them.
-  const voronoiCells = () => powerDiagram(points.map(([px, py]) => ({ x: px, y: py, weight: 0 })),
-    [[plot.left, plot.top], [plot.right, plot.top], [plot.right, plot.bottom], [plot.left, plot.bottom]]);
+  const box: Point[] = [[plot.left, plot.top], [plot.right, plot.top], [plot.right, plot.bottom], [plot.left, plot.bottom]];
+  const voronoiCells = () => powerDiagram(points.map(([px, py]) => ({ x: px, y: py, weight: 0 })), box);
   const cells = entry.display === 'cells' ? voronoiCells() : [];
   const edge = ([x1, y1, x2, y2]: Segment, i: number): ChartNode =>
     drawing.outline({ kind: 'line', x1, y1, x2, y2 }, { stroke: paint.color }, [entry.name, 'edge', i], entry.style);
@@ -62,7 +62,7 @@ export function drawVoronoi({ drawing, x, xAxis, frame }: Context, { entry, scal
       case 'cells':
         return [];
       case 'mesh':
-        return edgesBetween(voronoiCells()).map(edge);
+        return edgesBetween(voronoiCells(), box).map(edge);
       case 'delaunay': {
         const delaunay = new Delaunay(new Float64Array(points.flat()));
         return [...delaunay.innerEdges().map(edge), hull(delaunay)];

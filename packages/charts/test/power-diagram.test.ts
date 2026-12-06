@@ -12,6 +12,8 @@ const cellsOf = (points: Points, box: readonly Point[] = BOX) => powerDiagram(si
 const areasOf = (points: Points, box: readonly Point[]) => cellsOf(points, box).map((cell) => Math.abs(polygonArea(cell!)));
 /** The corners and the edges' numbers of each cell of `sites` in the box. */
 const cornersOf = (sites: readonly PowerSite[]) => powerDiagram(sites, BOX).map((cell) => cell?.corners);
+/** The edges between the cells of points of equal weight in `box`. */
+const meshOf = (points: Points, box: readonly Point[] = BOX) => edgesBetween(powerDiagram(sitesOf(points), box), box);
 const sidesOf = (sites: readonly PowerSite[]) => powerDiagram(sites, BOX).map((cell) => cell?.sides);
 /** Corners rounded to 1e-9 and sorted, so cells cut in another order, from another corner, compare. */
 const rounded = (value: number) => Math.round(value * 1e9) / 1e9;
@@ -66,6 +68,10 @@ const CLOSE: Points = [[7.75, 40.5], [8.1, 40.5], [8.45, 40.5]];
 // the line through the others, and a right triangle 4e-6 across.
 const OFF_LINE: Points = [[40, 40], [200, 200.0000000000003], [360, 360]];
 const SMALL: Points = [[200, 200], [200.000004, 200], [200, 200.000004]];
+const SQUARE: Point[] = [[0, 0], [100, 0], [100, 100], [0, 100]];
+// Four cells meet at each of the four corners inside this grid, where rounding leaves an edge a few
+// units in the last place long between two cells that only touch.
+const GRID: Points = [[20, 20], [20, 50.3], [20, 80.6], [50.3, 20], [50.3, 50.3], [50.3, 80.6], [80.6, 20], [80.6, 50.3], [80.6, 80.6]];
 
 describe('Voronoi diagram', () => {
   it.each(CELL_CASES)('cuts the cell of point %i as d3-delaunay does, to 1e-9', (i, cell) => {
@@ -73,7 +79,7 @@ describe('Voronoi diagram', () => {
   });
 
   it('draws each edge between two cells once, as d3-delaunay does, to 1e-9', () => {
-    expect(segmentSet(edgesBetween(powerDiagram(sitesOf(POINTS), BOX)))).toEqual(segmentSet(SEGMENTS));
+    expect(segmentSet(meshOf(POINTS))).toEqual(segmentSet(SEGMENTS));
   });
 
   it('gives a single point the whole box', () => {
@@ -109,12 +115,16 @@ describe('Voronoi diagram', () => {
   });
 
   it('draws the bisectors between points on one line as the edges between their cells', () => {
-    expect(edgesBetween(powerDiagram(sitesOf(LINE), BOX))).toEqual([[30, 0, 0, 30], [50, 0, 0, 50], [70, 0, 10, 60]]);
+    expect(meshOf(LINE)).toEqual([[30, 0, 0, 30], [50, 0, 0, 50], [70, 0, 10, 60]]);
   });
 
   // On a level line each bisector is upright, parallel to the box's sides.
   it('draws upright bisectors between points on a level line', () => {
-    expect(edgesBetween(powerDiagram(sitesOf([[10, 30], [50, 30], [90, 30]]), BOX))).toEqual([[30, 0, 30, 60], [70, 0, 70, 60]]);
+    expect(meshOf([[10, 30], [50, 30], [90, 30]])).toEqual([[30, 0, 30, 60], [70, 0, 70, 60]]);
+  });
+
+  it('draws the 12 edges of a 3 by 3 grid, and none a rounding error long', () => {
+    expect(meshOf(GRID, SQUARE)).toHaveLength(12);
   });
 
   it('gives a second copy of a point no cell', () => {
