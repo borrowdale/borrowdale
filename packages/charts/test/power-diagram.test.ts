@@ -72,6 +72,9 @@ const SQUARE: Point[] = [[0, 0], [100, 0], [100, 100], [0, 100]];
 // Four cells meet at each of the four corners inside this grid, where rounding leaves an edge a few
 // units in the last place long between two cells that only touch.
 const GRID: Points = [[20, 20], [20, 50.3], [20, 80.6], [50.3, 20], [50.3, 50.3], [50.3, 80.6], [80.6, 20], [80.6, 50.3], [80.6, 80.6]];
+// The two nearer points' cells meet along an edge (a² − b²) / a long, a = 10 and b = 9.99992: about
+// 1.6e-4, a millionth of the box's width and height added up, and real.
+const RHOMBUS: Points = [[40, 30], [60, 30], [50, 20.00008], [50, 39.99992]];
 
 describe('Voronoi diagram', () => {
   it.each(CELL_CASES)('cuts the cell of point %i as d3-delaunay does, to 1e-9', (i, cell) => {
@@ -131,6 +134,10 @@ describe('Voronoi diagram', () => {
 
   it('draws the 12 edges of a 3 by 3 grid, and none a rounding error long', () => {
     expect(meshOf(GRID, SQUARE)).toHaveLength(12);
+  });
+
+  it('keeps an edge a millionth of the box\'s width and height long', () => {
+    expect(meshOf(RHOMBUS)).toHaveLength(5);
   });
 
   it('gives a second copy of a point no cell', () => {

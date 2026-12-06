@@ -24,6 +24,9 @@ const TWIN_TITLE = { log: 'S: 1, 30', time: 'S: 1, 30' };
 const THOUSAND = Array.from({ length: 1000 }, (_, i) => [((i * 7919) % 1000) / 10, ((i * 104729) % 600) / 10] as const);
 // The first point's cell runs from the plot's edge to the bisector at 0.75, under 4 units wide.
 const BY_THE_EDGE = [[0.5, 30], [1, 30], [60, 30]] as const;
+// A 3 by 3 grid: four cells meet at each corner inside it, where rounding leaves edges a few units in
+// the last place long.
+const GRID = [[20, 12], [20, 30], [20, 48], [50, 12], [50, 30], [50, 48], [80, 12], [80, 30], [80, 48]] as const;
 // Four points whose triangulation has one edge inside its hull.
 const FOUR = [[10, 10], [50, 50], [90, 20], [50, 5]] as const;
 // Nearly on one line, and a few millionths apart: each once gave a cell of 2 corners.
@@ -70,6 +73,10 @@ describe('voronoi series', () => {
   it('draws a mesh edge for each pair of cells that meet, and no cells', () => {
     expect(pathCounts(layoutChart(voronoi(FOUR, { display: 'mesh' })), 'S')).toEqual([1, 1, 1, 1, 1]);
     expect(pathCounts(layoutChart(voronoi(FOUR, { display: 'mesh' })), 'S: 50, 50')).toEqual([2]);
+  });
+
+  it('draws the 12 edges of a 3 by 3 grid\'s mesh', () => {
+    expect(pathCounts(layoutChart(voronoi(GRID, { display: 'mesh' })), 'S')).toHaveLength(12);
   });
 
   it('draws the edges inside the hull, then the hull, and no cells', () => {
