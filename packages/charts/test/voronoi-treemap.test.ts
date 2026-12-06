@@ -15,6 +15,7 @@ const branchesOf = (values: readonly number[]) => ({
     { name: 'B', children: [{ name: 'B1', value: 7 }, { name: 'B2', value: 4 }, { name: 'B3', value: 9 }] },
   ],
 });
+const ZEROS_AND_THREE = { name: 'root', children: [{ name: 'branch', children: [...Array.from({ length: 101 }, (_, i) => ({ name: `z${i}`, value: 0 })), { name: 'a', value: 1 }, { name: 'b', value: 2 }, { name: 'c', value: 3 }] }] };
 const ALONE = { name: 'root', children: [{ name: 'A', value: 2 }, { name: 'B', value: 1 }] };
 const WITH_ZERO = { name: 'root', children: [{ name: 'A', value: 2 }, { name: 'B', value: 1 }, { name: 'Z', value: 0 }] };
 
@@ -66,8 +67,13 @@ describe('Voronoi treemap', () => {
     expect(laying(treemap(many(100)))).not.toThrow();
   });
 
+  // Children of 0 take no cell, so they do not count.
+  it('divides a parent of 101 children of 0 and 3 above', () => {
+    expect(laying(treemap(ZEROS_AND_THREE))).not.toThrow();
+  });
+
   it('rejects a parent of 101 children', () => {
-    expect(laying(treemap(many(101)))).toThrow('Invalid chart: series[0].data.children[0].children has 101 children: a Voronoi treemap divides a parent among at most 100');
+    expect(laying(treemap(many(101)))).toThrow('Invalid chart: series[0].data.children[0].children has 101 children above 0: a Voronoi treemap divides a parent among at most 100');
   });
 
   // The README's measure: 20 branches of 98 leaves, the most nodes a hierarchy holds in branches of

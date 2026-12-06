@@ -25,8 +25,8 @@ const MIN_TOTAL = 1e-300;
  */
 const MIN_PACKED = 1e-12;
 /**
- * The most children a parent of a Voronoi treemap may have: each round of its map clips every cell
- * against every other, so the work grows with the square of the count.
+ * The most children above 0 a parent of a Voronoi treemap may have: each round of its map clips
+ * every cell against every other, so the work grows with the square of the count.
  */
 const MAX_VORONOI_CHILDREN = 100;
 /** The room between nodes when the spec gives none. */
@@ -156,7 +156,7 @@ export type TreeNode =
 /**
  * A tree of named values, `data` its root. `display` picks the drawing: a `treemap` of nested
  * rectangles, a `sunburst` of rings, an `icicle` of bands (a flame graph runs `up`), circles
- * packed in circles (`pack`), or convex cells in cells (`voronoi`, at most 100 children to a parent),
+ * packed in circles (`pack`), or convex cells in cells (`voronoi`, at most 100 children above 0 to a parent),
  * each leaf's area, or its length across its band, in proportion to its value, the root not drawn; or nodes joined by links from the root, as a `tree`, a `radialTree`, an
  * `indentedTree` list or a `wordTree`. Each branch below the root takes the next palette colour, and the
  * legend lists them.
@@ -237,8 +237,10 @@ function readSpaceFilling(r: Fields, path: string, reserve: (count: number) => v
       // A layout divides each parent's box by its value, so a total of 0 draws nothing and one under
       // MIN_TOTAL would overflow.
       if (value > 0 && value < MIN_TOTAL) fail(base.path, `has values adding up to ${value}, too little to draw: they must add up to at least ${MIN_TOTAL}`);
-      if (display === 'voronoi' && children.length > MAX_VORONOI_CHILDREN) {
-        fail(`${base.path}.children`, `has ${children.length} children: a Voronoi treemap divides a parent among at most ${MAX_VORONOI_CHILDREN}`);
+      // Children of 0 take no cell, so only those above 0 count.
+      const divided = display === 'voronoi' ? children.filter((child) => child.value > 0).length : 0;
+      if (divided > MAX_VORONOI_CHILDREN) {
+        fail(`${base.path}.children`, `has ${divided} children above 0: a Voronoi treemap divides a parent among at most ${MAX_VORONOI_CHILDREN}`);
       }
       return { ...base, value, children };
     },

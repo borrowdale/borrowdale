@@ -839,7 +839,7 @@ diagram's area of its size and at no less than a thousandth of its size, or fail
 has at most 1,000 points, whose cells fit the drawing budget on an 800 × 600 and a 1600 × 1200
 chart. A hierarchy has at
 most 2,000 nodes and 10 levels below its root; the limits are checked as each list of children is
-read, before its entries are. A Voronoi treemap divides a parent among at most 100 children, as each
+read, before its entries are. A Voronoi treemap divides a parent among at most 100 children above 0, as each
 round clips every cell by every other. Each node's values add up to 0 or to at least 1e-300, and a packed
 tree's largest value is at least 1e-12, as circles are packed to within 1e-9: scale smaller values
 up, as only their proportions are drawn. The layouts work to d3-hierarchy's absolute tolerances, so
