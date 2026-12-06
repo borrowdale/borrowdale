@@ -7,8 +7,8 @@ import { clipHalfPlane, insetPolygon, polygonArea, polygonCentroid, polygonConta
 // pentagon, and pinned as literals.
 const PENTAGON: Point[] = [[0, 0], [10, 0], [10, 5], [4, 8], [0, 5]];
 const SQUARE: Point[] = [[0, 0], [10, 0], [10, 10], [0, 10]];
-// A right triangle 4e-6 across, 200 units out: its area is 8e-12, which d3's sum from the origin
-// gives as -1.0913936421275139e-11.
+// A right triangle 4e-6 across, 200 units out: its area is 8e-12 and its centroid a third of the way
+// along its legs, where d3's sums from the origin give -1.0913936421275139e-11 and (182.2, 182.2).
 const FAR: Point[] = [[200, 200], [200.000004, 200], [200, 200.000004]];
 /** A square of side `side`, its thickness half its side. */
 const squareOf = (side: number): Point[] => [[0, 0], [side, 0], [side, side], [0, side]];
@@ -20,6 +20,10 @@ describe('d3-polygon helpers', () => {
 
   it('keeps the area of a small polygon far from the origin', () => {
     expect(polygonArea(FAR)).toBe(-7.999999959603883e-12);
+  });
+
+  it('finds the centroid of a small polygon far from the origin', () => {
+    expect(polygonCentroid(FAR)).toEqual([200.00000133333333, 200.00000133333333]);
   });
 
   it('finds the centroid d3-polygon finds', () => {

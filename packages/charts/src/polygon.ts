@@ -6,8 +6,9 @@ import type { Point } from '@borrowdale/core';
 
 /**
  * The signed area: positive when the corners run counter-clockwise on a screen (y down). Measured
- * from the first corner, where d3 measures from the origin: a polygon a millionth of a unit across,
- * 200 units out, then keeps its area, which the sum from the origin cancels to 0.
+ * from the first corner, where d3 measures from the origin, so that a polygon's size and not its
+ * distance from the origin sets the precision: summed from the origin, a polygon a millionth of a
+ * unit across, 200 units out, cancels to 0.
  */
 export function polygonArea(polygon: readonly Point[]): number {
   const [x0, y0] = polygon[0] ?? [0, 0];
@@ -20,21 +21,23 @@ export function polygonArea(polygon: readonly Point[]): number {
   return area / 2;
 }
 
-/** The centre of mass of the polygon's area. */
+/** The centre of mass of the polygon's area, measured from the first corner as the area is. */
 export function polygonCentroid(polygon: readonly Point[]): Point {
+  const [x0, y0] = polygon[0] ?? [0, 0];
   let x = 0;
   let y = 0;
   let k = 0;
-  let b = polygon[polygon.length - 1]!;
-  for (const a of polygon) {
-    const c = b[0] * a[1] - a[0] * b[1];
+  let [bx, by] = [polygon[polygon.length - 1]![0] - x0, polygon[polygon.length - 1]![1] - y0];
+  for (const [px, py] of polygon) {
+    const [ax, ay] = [px - x0, py - y0];
+    const c = bx * ay - ax * by;
     k += c;
-    x += (b[0] + a[0]) * c;
-    y += (b[1] + a[1]) * c;
-    b = a;
+    x += (bx + ax) * c;
+    y += (by + ay) * c;
+    [bx, by] = [ax, ay];
   }
   k *= 3;
-  return [x / k, y / k];
+  return [x0 + x / k, y0 + y / k];
 }
 
 /** Whether `point` lies inside the polygon, by the even–odd rule. */

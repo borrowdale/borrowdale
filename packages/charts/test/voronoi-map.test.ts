@@ -79,7 +79,7 @@ describe('voronoiMap', () => {
 
   // The whole iteration pinned: moving, weighting, damping, flickering and fixing all change it.
   it('ends 50 rounds of skewed values this far off their shares', () => {
-    expect(error(SKEWED)).toBe(0.07436049518877585);
+    expect(error(SKEWED)).toBe(0.0743604951887322);
   });
 });
 
