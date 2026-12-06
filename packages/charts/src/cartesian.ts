@@ -25,7 +25,7 @@ import { loneDot, piecesOf, POINT_SIZE, runsOf, solid } from './marks.js';
 import { countDensity, hatched, LINE_WIDTH, roleFill, roleStroke, type Paint } from './palette.js';
 import { fail } from './read.js';
 import { stackGroup, stackSpans, type Span } from './stack.js';
-import { bandScale, emptyExtent, formatAxisValue, formatShare, formatValue, place, scaleOf, type BandScale, type PlacedScale } from './scale.js';
+import { bandScale, emptyExtent, formatAxisValue, formatShare, formatValue, place, pointTitle, scaleOf, type BandScale, type PlacedScale } from './scale.js';
 import { markerNode } from './symbols.js';
 import type { ChartNode, ChartValue, Curve, Marker } from './types.js';
 import type { CheckedPlace } from './cell-series.js';
@@ -932,7 +932,7 @@ function drawPoints(
     }
     const style: SketchStyle = size === undefined ? solid(paint.color) : hatched(paint);
     const sizeText = size === undefined ? '' : `, size ${formatValue(size)}`;
-    drawing.mark(`${entry.name}: ${formatAxisValue(px, xAxis)}, ${formatAxisValue(py, placed.axis)}${sizeText}`, [
+    drawing.mark(`${pointTitle(entry.name, px, py, xAxis, placed.axis)}${sizeText}`, [
       markerNode(drawing, entry.symbol, [x.at(px), y.at(py)], diameter, style, [entry.name, i], entry.style),
       ...(entry.dataLabels ? [drawing.label(formatAxisValue(py, placed.axis), x.at(px), y.at(py), frame.plot,
         `${entry.path}.dataLabels`)] : []),

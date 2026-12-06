@@ -576,6 +576,11 @@ export function formatAxisValue(value: number, axis: CheckedLinearAxis): string 
   return axis.kind === 'time' ? formatTime(value) : formatValue(value, { ...axis.format, suffix: axis.percent ? '' : axis.format.suffix });
 }
 
+/** A point's tooltip: its series' name, then its x and y as their axes write them. */
+export function pointTitle(name: string, x: number, y: number, xAxis: CheckedLinearAxis, yAxis: CheckedLinearAxis): string {
+  return `${name}: ${formatAxisValue(x, xAxis)}, ${formatAxisValue(y, yAxis)}`;
+}
+
 /**
  * Fails at `path` unless `axis` writes the boundary `at` as it is: a label that states where a class
  * or bin starts must state the value it starts at. A fixed `format.decimals` must write it without
