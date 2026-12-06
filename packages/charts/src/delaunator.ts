@@ -1,7 +1,8 @@
 // The Delaunay triangulation of a set of points, by a sweep from the centre outward. A port of
 // delaunator 5.1.0 (Copyright 2026 Mapbox, ISC; see THIRD_PARTY_NOTICES.md), computed once rather than
-// updated in place. It uses + − × ÷, abs and sqrt only, with `orient2d` deciding which side of an
-// edge a point lies on exactly, so every JavaScript engine joins the same triangles.
+// updated in place. It uses + − × ÷ and Math's exact abs, ceil, floor, max and sqrt only, with
+// `orient2d` deciding which side of an edge a point lies on exactly, so every JavaScript engine joins
+// the same triangles.
 import { orient2d } from './orient.js';
 
 /** 2^-52: points closer than this on both axes count as one. */
@@ -17,14 +18,14 @@ const EDGE_STACK = new Uint32Array(512);
 export class Delaunator {
   readonly coords: Float64Array;
   /** Point indices, three per triangle, each triangle counter-clockwise on screen. */
-  triangles: Uint32Array;
+  readonly triangles: Uint32Array;
   /**
    * For half-edge `i` (from `triangles[i]` to the next vertex of its triangle), its twin in the
    * neighbouring triangle, or -1 on the hull.
    */
-  halfedges: Int32Array;
+  readonly halfedges: Int32Array;
   /** Point indices on the convex hull, counter-clockwise on screen. */
-  hull: Uint32Array;
+  readonly hull: Uint32Array;
 
   #triangles: Uint32Array;
   #halfedges: Int32Array;
@@ -49,13 +50,11 @@ export class Delaunator {
     this.#hullNext = new Uint32Array(n);
     this.#hullTri = new Uint32Array(n);
     this.#hullHash = new Int32Array(this.#hashSize);
-    this.triangles = this.#triangles;
-    this.halfedges = this.#halfedges;
-    this.hull = this.#triangles;
-    this.#triangulate();
+    ({ triangles: this.triangles, halfedges: this.halfedges, hull: this.hull } = this.#triangulate());
   }
 
-  #triangulate(): void {
+  /** Triangulates the points: the triangles, their half-edges' twins and the hull. */
+  #triangulate(): { triangles: Uint32Array; halfedges: Int32Array; hull: Uint32Array } {
     const coords = this.coords;
     const hullPrev = this.#hullPrev;
     const hullNext = this.#hullNext;
@@ -131,10 +130,7 @@ export class Delaunator {
           d0 = d;
         }
       }
-      this.hull = hull.subarray(0, j);
-      this.triangles = new Uint32Array(0);
-      this.halfedges = new Int32Array(0);
-      return;
+      return { triangles: new Uint32Array(0), halfedges: new Int32Array(0), hull: hull.subarray(0, j) };
     }
 
     // The seed triangle runs counter-clockwise on screen.
@@ -233,13 +229,12 @@ export class Delaunator {
       hullHash[this.#hashKey(x(e), y(e))] = e;
     }
 
-    this.hull = new Uint32Array(hullSize);
+    const hull = new Uint32Array(hullSize);
     for (let i = 0, e = this.#hullStart; i < hullSize; i++) {
-      this.hull[i] = e;
+      hull[i] = e;
       e = hullNext[e]!;
     }
-    this.triangles = this.#triangles.subarray(0, this.#trianglesLength);
-    this.halfedges = this.#halfedges.subarray(0, this.#trianglesLength);
+    return { triangles: this.#triangles.subarray(0, this.#trianglesLength), halfedges: this.#halfedges.subarray(0, this.#trianglesLength), hull };
   }
 
   /** A key for an edge's angle around the seed circumcentre, without trigonometry. */

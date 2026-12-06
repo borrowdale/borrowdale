@@ -119,9 +119,9 @@ function readBar(r: Fields, path: string, reserve: ReservePoints) {
 const readDash = (r: Fields) => r.optional('dash', checkDash);
 const readValues = (r: Fields, reserve: ReservePoints) => r.required('data', categoryValues(reserve));
 const readPoints =
-  <const N extends readonly [string, string]>(names: N) =>
+  <const N extends readonly [string, string]>(names: N, max = MAX_POINTS) =>
   (r: Fields, reserve: ReservePoints) =>
-    r.required('data', list(0, MAX_POINTS, coordinates(names), reserve));
+    r.required('data', list(0, max, coordinates(names), reserve));
 // A polar chart has no time axis, so its points are numbers.
 const readPolarPoints = (r: Fields, reserve: ReservePoints) => r.required('data', list(0, MAX_POINTS, tuple(['angle', 'radius']), reserve));
 
@@ -285,7 +285,7 @@ const SERIES_RULES = {
     read: (r: Fields, _path: string, reserve: ReservePoints) => ({
       display: r.optional('display', oneOf(VORONOI_DISPLAYS)) ?? 'cells',
       symbol: readSymbol(r),
-      data: r.required('data', list(0, MAX_VORONOI_POINTS, coordinates(['x', 'y']), reserve)),
+      data: readPoints(['x', 'y'], MAX_VORONOI_POINTS)(r, reserve),
     }),
   },
   bubble: {

@@ -3,8 +3,8 @@
 // and Voronoi classes, returning arrays rather than drawing to a context. Points all on one line are
 // this package's own case: d3 moves them off the line by a hundred-millionth of its length, which
 // leaves points under a pixel apart with overlapping cells, so here each takes the strip between the
-// bisectors with its neighbours along the line, exactly. Only + − × ÷ and sqrt are used, so every
-// JavaScript engine draws the same cells.
+// bisectors with its neighbours along the line, exactly. Only + − × ÷ and Math's exact abs, floor,
+// sign, min and max are used, so every JavaScript engine draws the same cells.
 import type { Point } from '@borrowdale/core';
 import { Delaunator } from './delaunator.js';
 import { clipHalfPlane } from './polygon.js';
@@ -40,7 +40,11 @@ function alongLine(coords: Float64Array): number[] {
     .sort((i, j) => coords[2 * i + major]! - coords[2 * j + major]! || coords[2 * i + minor]! - coords[2 * j + minor]! || i - j);
 }
 
-/** The Delaunay triangulation of points, with what a Voronoi diagram needs to walk it. */
+/**
+ * The Delaunay triangulation of points, with what a Voronoi diagram needs to walk it. The points must
+ * be distinct, as a chart's Voronoi series checks before: a second copy has no cell off a line, and on
+ * one it would share a strip.
+ */
 export class Delaunay {
   readonly points: Float64Array;
   readonly halfedges: Int32Array;
