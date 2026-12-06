@@ -243,7 +243,7 @@ function levelWidth(inner: number, outer: number, from: number, to: number, heig
  * the cell lets it run both ways from there, less INSET. The cell is convex, so the box's top and
  * bottom edges bound where its sides may reach. None where the cell is not that tall there.
  */
-function cellLabel(cell: readonly Point[], height: number): { box: Rect; start: boolean } | undefined {
+export function cellLabel(cell: readonly Point[], height: number): { box: Rect; start: boolean } | undefined {
   const [x, y] = polygonCentroid(cell);
   const above = spanAt(cell, y - height / 2);
   const below = spanAt(cell, y + height / 2);

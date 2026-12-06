@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { layoutChart, type ChartSpec } from '@borrowdale/charts';
+import type { Point } from '@borrowdale/core';
+import { cellLabel } from '../src/hierarchy.js';
+import { placed, type LaidOut } from '../src/hierarchy-geometry.js';
+import { voronoiTreemap } from '../src/voronoi-treemap.js';
 import { branches, many, TREE, written } from './support/hierarchy.js';
 import { firstPath, laying, pathCounts, placesOf, titles } from './support/layout.js';
 
@@ -17,6 +21,23 @@ const branchesOf = (values: readonly number[]) => ({
 });
 const ZEROS_AND_THREE = { name: 'root', children: [{ name: 'branch', children: [...Array.from({ length: 101 }, (_, i) => ({ name: `z${i}`, value: 0 })), { name: 'a', value: 1 }, { name: 'b', value: 2 }, { name: 'c', value: 3 }] }] };
 const ALONE = { name: 'root', children: [{ name: 'A', value: 2 }, { name: 'B', value: 1 }] };
+/** One leaf, A, in a chart `height` tall. */
+const lone = (height: number) => treemap({ name: 'root', children: [{ name: 'A', value: 1 }] }, {}, { height });
+
+interface Item { name: string; value: number; children: Item[] }
+const node = (name: string, value: number, children: Item[] = []): Item => ({ name, value, children });
+const RECT: Point[] = [[0, 0], [100, 0], [100, 60], [0, 60]];
+/** The cells of `root` in RECT, by name. */
+const cellsByName = (root: Item, padding = 0) => new Map([...voronoiTreemap(placed(root, false), RECT, padding)]
+  .map(([laid, cell]: [LaidOut<Item>, readonly Point[]]) => [laid.item.name, cell]));
+/** The smallest box around a cell: left, top, right, bottom. */
+const boundsOf = (cell: readonly Point[] | undefined) => [
+  Math.min(...cell!.map(([x]) => x)), Math.min(...cell!.map(([, y]) => y)), Math.max(...cell!.map(([x]) => x)), Math.max(...cell!.map(([, y]) => y)),
+];
+// A parent with one leaf: each cell is its room, so only padding sets them in.
+const NESTED = node('root', 1, [node('A', 1, [node('a', 1)])]);
+/** A branch named `name` of three leaves, beside a branch Q. */
+const namedBranch = (name: string) => node('root', 12, [node(name, 6, [node('x', 1), node('y', 2), node('z', 3)]), node('Q', 6)]);
 const WITH_ZERO = { name: 'root', children: [{ name: 'A', value: 2 }, { name: 'B', value: 1 }, { name: 'Z', value: 0 }] };
 
 describe('Voronoi treemap', () => {
@@ -59,6 +80,36 @@ describe('Voronoi treemap', () => {
     expect(placesOf(layoutChart(treemap(branchesOf([5, 5]))), 'B3')).toEqual(placesOf(layoutChart(treemap(branchesOf([4, 3, 3]))), 'B3'));
   });
 
+  // The README: siblings, and a parent's edge and its children, are `padding` apart.
+  it('sets a parent padding in from the plot, and its children padding in from it', () => {
+    expect(boundsOf(cellsByName(NESTED, 10).get('A'))).toEqual([10, 10, 90, 50]);
+    expect(boundsOf(cellsByName(NESTED, 10).get('a'))).toEqual([20, 20, 80, 40]);
+  });
+
+  // The names on the path seed a parent's sites, so a renamed parent's children move.
+  it('places a renamed parent\'s children afresh', () => {
+    expect(boundsOf(cellsByName(namedBranch('P')).get('x'))).not.toEqual(boundsOf(cellsByName(namedBranch('R')).get('x')));
+  });
+
+  it('outlines a leaf too thin for hachure lines, and hatches one that is not', () => {
+    expect(pathCounts(layoutChart(lone(24)), 'A: 1')).toEqual([1]);
+    expect(pathCounts(layoutChart(lone(60)), 'A: 1')).toEqual([2, 0]);
+  });
+
+  // A name needs a line of text and INSET above and below it: 39 units tall is a unit short.
+  it('writes a leaf\'s name only where a line of it fits', () => {
+    expect(placesOf(layoutChart(lone(39)), 'A')).toEqual([]);
+    expect(placesOf(layoutChart(lone(40)), 'A')).toHaveLength(1);
+  });
+
+  it.each([
+    ['a rectangle, INSET in from its sides', [[0, 0], [100, 0], [100, 30], [0, 30]], { box: { left: 2, top: 5, right: 98, bottom: 25 }, start: false }],
+    ['a triangle, as wide as its narrower edge', [[0, 0], [100, 0], [50, 60]], { box: { left: 27, top: 10, right: 73, bottom: 30 }, start: false }],
+    ['no box in a cell less than a line tall', [[0, 0], [100, 0], [100, 19], [0, 19]], undefined],
+  ] as const)('gives a label %s', (_, cell, label) => {
+    expect(cellLabel(cell, 20)).toEqual(label);
+  });
+
   it('draws different strokes for a different chart seed', () => {
     expect(firstPath(layoutChart(treemap(TREE, {}, { seed: 1 })), 'A › A1: 30')).not.toBe(firstPath(layoutChart(treemap(TREE, {}, { seed: 'another' })), 'A › A1: 30'));
   });
@@ -77,9 +128,9 @@ describe('Voronoi treemap', () => {
   });
 
   // The README's measure: 20 branches of 98 leaves, the most nodes 20 equal branches hold, fit an
-  // 800 × 600 chart.
-  it('draws 20 branches of 98 leaves on an 800 × 600 chart', () => {
-    expect(laying(treemap(branches(20, 98), {}, { width: 800, height: 600 }))).not.toThrow();
+  // 800 × 600 and a 1600 × 1200 chart.
+  it.each([[800, 600], [1600, 1200]])('draws 20 branches of 98 leaves on a %i × %i chart', (width, height) => {
+    expect(laying(treemap(branches(20, 98), {}, { width, height }))).not.toThrow();
   });
 
   it('rejects an option of another display', () => {
