@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Point } from '@borrowdale/core';
 import { Random } from '@borrowdale/core/internal';
 import { polygonArea } from '../src/polygon.js';
-import { CONVERGENCE_RATIO, voronoiMap } from '../src/voronoi-map.js';
+import { voronoiMap } from '../src/voronoi-map.js';
 
 // A 400 by 300 plot, and the README's household budget as values.
 const PLOT: Point[] = [[0, 0], [400, 0], [400, 300], [0, 300]];
@@ -29,14 +29,15 @@ describe('voronoiMap', () => {
     expect(tiled(BUDGET)).toBeCloseTo(1, 12);
   });
 
+  // The README's 1%, as a literal: a changed ratio in the source must turn this red.
   it('brings the cells within 1% of the plot of their shares, all told', () => {
-    expect(error(BUDGET)).toBeLessThan(CONVERGENCE_RATIO);
+    expect(error(BUDGET)).toBeLessThan(0.01);
   });
 
-  // A value under 1% of the largest counts as 1% of it: 0.01 / 1.01 of the plot, here drawn within
-  // half a percentage point of it.
+  // A value under 1% of the largest counts as 1% of it, a target of 0.01 / 1.01 of the plot, which
+  // this map draws at 1.23% of it, within its convergence; with a floor of 0.1% it would draw 0.54%.
   it('draws a value under 1% of the largest at 1% of it', () => {
-    expect(shareOf([1, 1e-4], 1)).toBeCloseTo(0.0099, 2);
+    expect(shareOf([1, 1e-4], 1)).toBeCloseTo(0.0123, 4);
   });
 
   it('gives one value the whole polygon', () => {
