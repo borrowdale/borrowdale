@@ -2,6 +2,7 @@ import { placeSwarm } from './statistics/swarm.js';
 import { labelOf, type Glyph } from './statistics/geometry.js';
 import { unhandled } from './statistics/types.js';
 import { drawXYLine, drawXYArea } from './cartesian-paths.js';
+import { drawVoronoi } from './voronoi-marks.js';
 import { drawHeatmap, drawHorizon, type PlaceName } from './cells.js';
 import type { ColorScale } from './color-scale.js';
 import { barShape } from './bar-shape.js';
@@ -137,6 +138,11 @@ const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = 
     points: ({ data }) => present(data).flatMap(([x, y, base]) => [[x, y], [x, base]] as const),
   },
   scatter: { zero: false, slot: false, legend: marked(false), points: ({ data }) => data, reach: () => POINT_SIZE / 2, draw: drawPoints },
+  // Filled cells show a box; edges and hulls a line, with the points' symbol.
+  voronoi: {
+    zero: false, slot: false, legend: (entry) => (entry.display === 'cells' ? BOX : marked(true)(entry)), points: ({ data }) => data,
+    reach: () => POINT_SIZE / 2, draw: drawVoronoi,
+  },
   bubble: {
     zero: false, slot: false, legend: marked(false), points: ({ data }) => data,
     reach: (size) => bubbleDiameter(size) / 2, draw: drawPoints,

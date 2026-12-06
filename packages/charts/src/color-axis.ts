@@ -63,6 +63,7 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
   xyLine: undefined,
   xyArea: undefined,
   scatter: undefined,
+  voronoi: undefined,
   bubble: undefined,
   timeline: undefined,
   pie: undefined,

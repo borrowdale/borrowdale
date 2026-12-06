@@ -68,6 +68,7 @@ import type { ColorScale } from './color-scale.js';
 import {
   CURVES,
   LEGEND_POSITIONS,
+  VORONOI_DISPLAYS,
   type ChartSpec,
   type LegendPosition,
   type SeriesType,
@@ -78,6 +79,8 @@ import {
 const MAX_SIZE = 10_000;
 const MAX_SERIES = 100;
 const MAX_FONT_SIZE = 200;
+/** The most points of one Voronoi series: each draws a cell, so the drawing budget runs out soon after. */
+const MAX_VORONOI_POINTS = 1000;
 // Every mark's seed starts with the chart seed, and hashing it is work the budget does not see.
 const MAX_SEED = 100;
 // A browser's work to paint a stroke grows with its width, and the budget does not see it.
@@ -274,6 +277,16 @@ const SERIES_RULES = {
     axes: 'continuous',
     keys: ['dataLabels', 'data', 'symbol'],
     read: (r: Fields, _path: string, reserve: ReservePoints) => ({ symbol: readSymbol(r), data: readPoints(['x', 'y'])(r, reserve) }),
+  },
+  voronoi: {
+    system: 'cartesian',
+    axes: 'continuous',
+    keys: ['data', 'display', 'symbol'],
+    read: (r: Fields, _path: string, reserve: ReservePoints) => ({
+      display: r.optional('display', oneOf(VORONOI_DISPLAYS)) ?? 'cells',
+      symbol: readSymbol(r),
+      data: r.required('data', list(0, MAX_VORONOI_POINTS, coordinates(['x', 'y']), reserve)),
+    }),
   },
   bubble: {
     system: 'cartesian',

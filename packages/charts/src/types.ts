@@ -355,6 +355,10 @@ export const CURVES = ['linear', 'monotone', 'step', 'step-before', 'step-after'
  */
 export type Curve = (typeof CURVES)[number];
 
+/** What a Voronoi series draws of its points' diagram. */
+export const VORONOI_DISPLAYS = ['cells', 'mesh', 'delaunay', 'hull'] as const;
+export type VoronoiDisplay = (typeof VORONOI_DISPLAYS)[number];
+
 export const SYMBOL_NAMES = ['circle', 'square', 'diamond', 'triangle', 'cross', 'star', 'wye', 'tick'] as const;
 
 /** A point's shape, fitted inside its diameter. */
@@ -574,6 +578,22 @@ export interface BubbleSeries extends SeriesBase {
   symbol?: Marker | undefined;
   /** The size sets each bubble's area and must not be negative. Needs both axes continuous: linear, log, square-root or time. */
   data: readonly (readonly [x: ChartValue, y: ChartValue, size: number])[];
+}
+
+/** Points drawn with their Voronoi diagram, their Delaunay triangulation or their convex hull. */
+export interface VoronoiSeries extends SeriesBase {
+  type: 'voronoi';
+  /**
+   * `cells` (the default) fills each point's cell, the part of the plot nearer to it than to any
+   * other point; `mesh` draws the edges between the cells; `delaunay` draws the triangles that join
+   * each point to its neighbours; `hull` draws the smallest convex polygon around the points. Each
+   * draws the points too. The diagram is worked out where the points are drawn, so it follows the
+   * axes as they place them, on a log or time axis too.
+   */
+  display?: VoronoiDisplay | undefined;
+  symbol?: Marker | undefined;
+  /** 0 to 1,000 points, no two drawn at the same spot. Needs both axes continuous: linear, log, square-root or time. */
+  data: readonly (readonly [x: ChartValue, y: ChartValue])[];
 }
 
 export interface PieSlice {
@@ -843,6 +863,7 @@ export type Series =
   | XYAreaSeries
   | ScatterSeries
   | BubbleSeries
+  | VoronoiSeries
   | PieSeries
   | RadarSeries
   | RoseSeries

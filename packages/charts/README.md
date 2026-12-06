@@ -45,7 +45,7 @@ default branch:
 | Series types | Axes |
 |---|---|
 | `bar`, `line`, `area`, `rangeArea`, `interval`, `xRange`, in any mix | `x` and `y`, one of them `band` |
-| `scatter`, `bubble`, `xyLine`, `xyArea`, in any mix | `x` and `y`, both continuous: `linear`, `time`, `log` or `sqrt` |
+| `scatter`, `bubble`, `voronoi`, `xyLine`, `xyArea`, in any mix | `x` and `y`, both continuous: `linear`, `time`, `log` or `sqrt` |
 | `histogram`, `distribution`, `relationship`, `market`, in any mix, and with the series of the row above | `x` and `y`, both `linear` |
 | `radar`, `rose`, `polarLine`, `polarArea`, in any mix | `angle` (`band`), and optionally `radius` (`linear`) |
 | `radialBar` | `angle` (`linear`) and `radius` (`band`) |
@@ -76,6 +76,7 @@ default branch:
 | `xyArea` | `[x, low, high]` intervals or `null` between runs, x increasing within each run | `difference` permits crossing boundaries; see [widths and colours](#widths-crossings-and-colours) |
 | `scatter` | `[x, y]` points | |
 | `bubble` | `[x, y, size]` points: the size sets the area, and is not negative | |
+| `voronoi` | `[x, y]` points, at most 1,000, no two drawn at the same spot | `display`: `cells` (default), `mesh`, `delaunay` or `hull`; `symbol`; see [Voronoi diagrams](#voronoi-diagrams) |
 | `pie` | `{ name, value, color?, offset?, radius? }` slices | `innerRadius` (0 to 0.95: 0.5 is a donut) and `outerRadius` (0.05 to 1), `startAngle` and `endAngle`, `padAngle` (0 to 10 degrees between slices), `cornerRadius` (0 to 1,000 units), `breakout` (a pie of pie). Values must not be negative, and one must be above 0 |
 | `radar` | a value per spoke, none negative; or a `[low, high]` pair per spoke, for a range radar | |
 | `rose` | a value or `null` per category of the angle axis, none negative | `stack`: wedges with the same stack name stack outwards (a wind rose); others share each category's wedge side by side |
@@ -680,6 +681,43 @@ overlaps; and no larger than the level's longest name and a line need. An indent
 names where its rows are shorter than a line of text. The layouts are d3-hierarchy's, computed with
 the same arithmetic in every JavaScript engine.
 
+## Voronoi diagrams
+
+A `voronoi` series draws `[x, y]` points, as a scatter does, with what lies between them, on two
+continuous axes. `display` picks the drawing:
+
+```js
+const spec = {
+  width: 640,
+  height: 400,
+  axes: { x: { type: 'linear', min: 0, max: 100 }, y: { type: 'linear', min: 0, max: 60 } },
+  series: [{
+    type: 'voronoi',
+    name: 'Weather stations',
+    display: 'cells',
+    data: [[12, 8], [25, 41], [33, 17], [47, 52], [52, 29], [61, 9], [68, 44], [74, 24]],
+  }],
+};
+```
+
+| `display` | Draws |
+|---|---|
+| `cells` | each point's cell, the part of the plot nearer to it than to any other point of the series, hatched in the series' colour |
+| `mesh` | the edges between the cells |
+| `delaunay` | the Delaunay triangulation: each point joined to its neighbours, the points whose cells touch its own |
+| `hull` | the convex hull, the smallest convex polygon around the points |
+
+Each display draws the points too, with `symbol` as a scatter takes it, and a cell's tooltip is its
+point's. The diagram is worked out from the points where they are drawn, after the axes have placed
+them, so on a log or time axis too it is the diagram a reader sees, and each series has its own. Cells
+are clipped to the plot. A single point's cell is the whole plot, and points that all lie on one line
+each take the strip between the perpendicular bisectors with their neighbours along it; their hull is
+the line from end to end. Two points drawn at the same spot are an error, as the second would have no
+cell. A cell thinner than the gap between hachure lines, 4 units, is outlined rather than hatched. The
+legend shows cells as a box, and edges and hulls as a line with the symbol. The triangulation is
+delaunator's and the cells d3-delaunay's, with exact orientation tests, worked out with the same
+arithmetic in every JavaScript engine.
+
 ## Chart options
 
 | Option | Default | |
@@ -777,7 +815,9 @@ count reached so far, not a count of unread data. A pie holds at most 1,000 slic
 at most 10 nested pies. A unit chart draws at most 2,000 units, and a parliament has at most 50 rows
 of seats. A funnel's silhouette is at most 10,000 characters of path data. A Venn diagram shows 2 or 3 sets,
 each more than a billionth of the largest, and draws a region of 3 sets within 5% of the whole
-diagram's area of its size and at no less than a thousandth of its size, or fails. A hierarchy has at
+diagram's area of its size and at no less than a thousandth of its size, or fails. A Voronoi series
+has at most 1,000 points, whose cells fit the drawing budget on an 800 × 600 and a 1600 × 1200
+chart. A hierarchy has at
 most 2,000 nodes and 10 levels below its root; the limits are checked as each list of children is
 read, before its entries are. Each node's values add up to 0 or to at least 1e-300, and a packed
 tree's largest value is at least 1e-12, as circles are packed to within 1e-9: scale smaller values
@@ -969,8 +1009,9 @@ lines and range areas retain their existing curve options.
 
 ### Chart compositions
 
-The repository's `apps/examples/cartesian-cases.json` contains 33 complete specs;
-run `node apps/examples/cartesian.mjs` after building to render each one. Its
+The repository's `apps/examples/cartesian-cases.json` contains 37 complete specs, the last four a
+Voronoi diagram's cells, its mesh, a Delaunay triangulation and two convex hulls; run
+`node apps/examples/cartesian.mjs` after building to render each one. Its
 `apps/examples/time-cases.json` holds 12 more, rendered by `node apps/examples/time.mjs`: a time axis,
 range bars, a Gantt chart, an x-range chart, an annotation chart, a cycle plot, a Marey chart, log and
 square-root axes, and serpentine, spiral and polyline timelines. `apps/examples/statistical-cases.json`
