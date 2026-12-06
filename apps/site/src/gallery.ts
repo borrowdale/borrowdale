@@ -6,7 +6,7 @@ import chartCases from '../../../packages/charts/test/golden/corpus.json';
 import textCases from '../../../packages/text/test/golden/corpus.json';
 import fillCases from '../../../packages/fills/test/golden/corpus.json';
 import type { Shape, SketchOptions } from '@borrowdale/core';
-import type { ChartSpec } from '@borrowdale/charts';
+import type { ChartSpec, VoronoiDisplay } from '@borrowdale/charts';
 import type { LayoutTextOptions } from '@borrowdale/text';
 import type { PatternOptions } from '@borrowdale/fills';
 import { examplePath } from './routing';
@@ -37,7 +37,7 @@ export const chartExamples = [...chartCases, ...presentationExamples, ...statist
  * What a series is called in the gallery: a statistical, unit or funnel series by its display, a
  * heatmap by its shape, prefixed `correlation` when it is one, a pictorial bar and a pie of pie by
  * name, a hierarchy by its display, a pack as circle packing and an upward icicle as a flame graph,
- * a tree by the chart it makes, else its type.
+ * a tree by the chart it makes, a Voronoi series by what it draws, else its type.
  */
 export function seriesTag(series: ChartSpec['series'][number]): string {
   switch (series.type) {
@@ -57,10 +57,19 @@ export function seriesTag(series: ChartSpec['series'][number]): string {
       return series.display;
     case 'hierarchy':
       return hierarchyTag(series);
+    case 'voronoi':
+      return voronoiTags[series.display ?? 'cells'];
     default:
       return untagged(series);
   }
 }
+// A Voronoi series by what it draws of its points; a new display fails to compile until it has a tag.
+const voronoiTags: Record<VoronoiDisplay, string> = {
+  cells: 'voronoi',
+  mesh: 'voronoi mesh',
+  delaunay: 'delaunay triangulation',
+  hull: 'convex hull',
+};
 // A hierarchy by its display: a pack as circle packing, an upward icicle as a flame graph, and a tree
 // by the chart it makes.
 function hierarchyTag(series: Extract<ChartSpec['series'][number], { type: 'hierarchy' }>): string {
@@ -72,6 +81,8 @@ function hierarchyTag(series: Extract<ChartSpec['series'][number], { type: 'hier
       return series.direction === 'up' ? 'flame graph' : 'icicle';
     case 'pack':
       return 'circle packing';
+    case 'voronoi':
+      return 'voronoi treemap';
     case 'tree':
     case 'radialTree':
       return treeTag(series);

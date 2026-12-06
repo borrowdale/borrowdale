@@ -63,6 +63,17 @@ export function unmarkedSketches(layout: ChartLayout): Extract<ChartNode, { kind
   return layout.nodes.flatMap((node) => (node.kind === 'sketch' ? [node] : []));
 }
 
+/** How many paths each shape of the mark titled `title` is drawn with: an outline has one, a hatched shape two. */
+export function pathCounts(layout: ChartLayout, title: string): number[] {
+  return shapesOf(layout, title).map((node) => (node.kind === 'sketch' ? node.sketch.paths.length : 0));
+}
+
+/** The path data of the first path of the first shape of the mark titled `title`. */
+export function firstPath(layout: ChartLayout, title: string): string {
+  const [first] = shapesOf(layout, title);
+  return first?.kind === 'sketch' ? first.sketch.paths[0]!.d : '';
+}
+
 export function titles(layout: ChartLayout): string[] {
   return layout.nodes.flatMap((node) => (node.kind === 'mark' ? [node.title] : []));
 }

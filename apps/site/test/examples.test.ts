@@ -71,7 +71,8 @@ describe('gallery coverage and actual rendering', () => {
   // A heatmap is tagged by the shape of its cells, and as a correlation when it is one, so the hexagon and
   // correlation views can be found by name. A unit or funnel chart is tagged by its display, and a
   // pictorial bar and a pie of pie by name. A hierarchy is tagged by its display, except that a pack is
-  // circle packing and an upward icicle a flame graph, and a tree by the chart it makes.
+  // circle packing and an upward icicle a flame graph, and a tree by the chart it makes. A Voronoi series
+  // is tagged by what it draws.
   it.each([
     ['heatmap', 'heatmap'],
     ['punch-card', 'circle heatmap'],
@@ -100,6 +101,11 @@ describe('gallery coverage and actual rendering', () => {
     ['organisation-chart', 'organisation chart'],
     ['indented-tree', 'indented tree'],
     ['word-tree', 'word tree'],
+    ['voronoi-treemap', 'voronoi treemap'],
+    ['voronoi', 'voronoi'],
+    ['voronoi-mesh', 'voronoi mesh'],
+    ['delaunay', 'delaunay triangulation'],
+    ['convex-hull', 'convex hull'],
   ])('tags the example %s as %s', (name, tag) => {
     expect(galleryTag(name)).toBe(tag);
   });
@@ -195,6 +201,7 @@ describe('gallery coverage and actual rendering', () => {
         'rangeArea',
         'rose',
         'scatter',
+        'voronoi',
         'timeline',
         'xRange',
         'units',

@@ -1,6 +1,6 @@
-// A hierarchy: a tree of named values, drawn as a treemap, a sunburst, an icicle or packed circles,
-// which fill the plot by value, or as nodes joined by links: a tree, a radial tree, an indented list
-// or a word tree.
+// A hierarchy: a tree of named values, drawn as a treemap, a Voronoi treemap, a sunburst, an icicle
+// or packed circles, which fill the plot by value, or as nodes joined by links: a tree, a radial tree,
+// an indented list or a word tree.
 import { checkSweep, MAX_CORNER_RADIUS, MAX_HOLE, MAX_NAME } from './check-axis.js';
 import { boolean, color, fail, fields, list, MAX_VALUE, number, oneOf, text, unique, type Fields } from './read.js';
 import { readDisplay, type Choices } from './statistics/types.js';
@@ -24,6 +24,11 @@ const MIN_TOTAL = 1e-300;
  * radius, the square root of a value, so radii of at least 1e-6 keep that slack a thousandth of them.
  */
 const MIN_PACKED = 1e-12;
+/**
+ * The most children above 0 a parent of a Voronoi treemap may have: each round of its map clips
+ * every cell against every other, so the work grows with the square of the count.
+ */
+const MAX_VORONOI_CHILDREN = 100;
 /** The room between nodes when the spec gives none. */
 const DEFAULT_PADDING = 2;
 
@@ -104,6 +109,7 @@ const SPACE_FILLING_DISPLAYS = {
   sunburst: ['startAngle', 'endAngle', 'innerRadius', 'cornerRadius', 'sort', 'dataLabels'],
   icicle: ['direction', 'padding', 'sort', 'dataLabels'],
   pack: ['padding', 'sort', 'dataLabels'],
+  voronoi: ['padding', 'sort', 'dataLabels'],
 } as const satisfies Record<string, readonly (keyof HierarchyOptions)[]>;
 
 /** The options each display that draws nodes joined by links takes: its leaves may have no value. */
@@ -149,11 +155,12 @@ export type TreeNode =
 
 /**
  * A tree of named values, `data` its root. `display` picks the drawing: a `treemap` of nested
- * rectangles, a `sunburst` of rings, an `icicle` of bands (a flame graph runs `up`), or circles
- * packed in circles (`pack`), each leaf's area, or its length across its band, in proportion to its
- * value, the root not drawn; or nodes joined by links from the root, as a `tree`, a `radialTree`, an
- * `indentedTree` list or a `wordTree`. Each branch below the root takes the next palette colour, and the
- * legend lists them.
+ * rectangles, a `sunburst` of rings, an `icicle` of bands (a flame graph runs `up`), circles packed
+ * in circles (`pack`), or convex cells in cells (`voronoi`, at most 100 children above 0 to a
+ * parent), each leaf's area, or its length across its band, in proportion to its value (near it for
+ * `voronoi`, where a value under 1% of its largest sibling's is drawn at 1%), the root not drawn; or
+ * nodes joined by links from the root, as a `tree`, a `radialTree`, an `indentedTree` list or a
+ * `wordTree`. Each branch below the root takes the next palette colour, and the legend lists them.
  */
 export type HierarchySeries = SeriesBase & { type: 'hierarchy' } & (
     | (Choices<'display', HierarchyOptions, typeof SPACE_FILLING_DISPLAYS> & { data: HierarchyNode })
@@ -231,6 +238,11 @@ function readSpaceFilling(r: Fields, path: string, reserve: (count: number) => v
       // A layout divides each parent's box by its value, so a total of 0 draws nothing and one under
       // MIN_TOTAL would overflow.
       if (value > 0 && value < MIN_TOTAL) fail(base.path, `has values adding up to ${value}, too little to draw: they must add up to at least ${MIN_TOTAL}`);
+      // Children of 0 take no cell, so only those above 0 count.
+      const divided = display === 'voronoi' ? children.filter((child) => child.value > 0).length : 0;
+      if (divided > MAX_VORONOI_CHILDREN) {
+        fail(`${base.path}.children`, `has ${divided} children above 0: a Voronoi treemap divides a parent among at most ${MAX_VORONOI_CHILDREN}`);
+      }
       return { ...base, value, children };
     },
   });

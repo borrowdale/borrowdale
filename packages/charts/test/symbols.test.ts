@@ -12,6 +12,9 @@ const spec: ChartSpec = {
   series: [{ type: 'scatter', name: 'S', data: [[0, 0], [1, 1]] }],
 };
 
+/** A Voronoi series of two points drawn with `symbol`, on the scatter spec's axes. */
+const voronoiWith = (symbol: SymbolName): ChartSpec => ({ ...spec, series: [{ type: 'voronoi', name: 'V', data: [[0, 0], [1, 1]], symbol }] });
+
 describe('point symbols', () => {
   it.each(examples)('$name uses only portable drawing math', ({ spec }) => {
     expect(toSvgChart(layoutChart(spec as unknown as ChartSpec))).toContain('<svg');
@@ -41,6 +44,10 @@ describe('point symbols', () => {
   it('preserves default circle output', () => {
     const explicit: ChartSpec = { ...spec, series: [{ type: 'scatter', name: 'S', data: [[0, 0], [1, 1]], symbol: 'circle' }] };
     expect(toSvgChart(layoutChart(explicit))).toBe(toSvgChart(layoutChart(spec)));
+  });
+
+  it('draws a Voronoi series\' points with their symbol', () => {
+    expect(toSvgChart(layoutChart(voronoiWith('star')))).not.toBe(toSvgChart(layoutChart(voronoiWith('circle'))));
   });
 
   it('reads symbols on bubbles and polar points', () => {

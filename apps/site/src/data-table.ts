@@ -97,6 +97,7 @@ function seriesRows(series: ChartSpec['series'][number], categories: readonly st
     case 'xyLine':
     case 'xyArea':
     case 'scatter':
+    case 'voronoi':
     case 'bubble':
     case 'radar':
     case 'rose':

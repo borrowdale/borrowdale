@@ -3,6 +3,7 @@ import { hierarchyPath, layoutChart, type ChartSpec } from '@borrowdale/charts';
 import { Drawing } from '../src/drawing.js';
 import { legendEntries } from '../src/layout.js';
 import { checkChart } from '../src/validate.js';
+import { branches, many, TREE, written } from './support/hierarchy.js';
 import { laying, placedTexts, placesOf, pointsOnCurves, pointsOutside, shapesOf, titles, unmarkedSketches } from './support/layout.js';
 
 // Every chart `hierarchy` makes is 400 by 300, its legend left out unless a test asks for it.
@@ -13,25 +14,10 @@ function hierarchy(data: object, options: object = {}, chart: object = {}): Char
     ...chart,
   } as ChartSpec;
 }
-const TREE = {
-  name: 'root',
-  children: [
-    { name: 'A', children: [{ name: 'A1', value: 30 }, { name: 'A2', value: 22 }, { name: 'A3', value: 31 }] },
-    { name: 'B', children: [{ name: 'B1', value: 7 }, { name: 'B2', value: 4 }] },
-    { name: 'C', value: 4 },
-  ],
-};
 /** A chain of `levels` parents below the root, ending in one leaf. */
 function chain(levels: number): object {
   return levels === 0 ? { name: 'leaf', value: 1 } : { name: `level ${levels}`, children: [chain(levels - 1)] };
 }
-/** A root and `count` branches of `leaves` leaves each: 1 + `count` × (`leaves` + 1) nodes. */
-const branches = (count: number, leaves: number) => ({
-  name: 'root',
-  children: Array.from({ length: count }, (_, branch) => ({ name: `b${branch}`, children: Array.from({ length: leaves }, (_, leaf) => ({ name: `leaf ${branch}-${leaf}`, value: 1 })) })),
-});
-/** A root, one branch, and `count` leaves below it: `count` + 2 nodes. */
-const many = (count: number) => ({ name: 'root', children: [{ name: 'branch', children: Array.from({ length: count }, (_, i) => ({ name: `n${i}`, value: 1 })) }] });
 // Four parents with room for their names, which a nested treemap writes in a strip along each top.
 const PARENTS = ['Alpha', 'Beta', 'Gamma', 'Delta'];
 const NESTED = { name: 'r', children: PARENTS.map((name) => ({ name, children: [1, 2, 3].map((i) => ({ name: `${name[0]}${i}`, value: 10 * i })) })) };
@@ -39,8 +25,6 @@ const NESTED = { name: 'r', children: PARENTS.map((name) => ({ name, children: [
 const writtenAt = (fontSize: number) =>
   layoutChart({ width: 600, height: 400, fontSize, legend: 'none', series: [{ type: 'hierarchy', name: 'H', display: 'treemap', parents: 'nested', data: NESTED }] } as ChartSpec)
     .labels.filter((label) => PARENTS.includes(label));
-/** Every text drawn, in the order first drawn: with no legend, the names written in the marks. */
-const written = (spec: ChartSpec) => layoutChart(spec).labels;
 /** The stroke colour of the fill drawn for the mark titled `title`, and its number of paths. */
 function fillOf(spec: ChartSpec, title: string): string {
   const [first] = shapesOf(layoutChart(spec), title);
@@ -321,6 +305,7 @@ describe('hierarchies', () => {
     ['sunburst', { startAngle: -90, endAngle: 90, cornerRadius: 4 }],
     ['icicle', { direction: 'left' }],
     ['pack', { padding: 6 }],
+    ['voronoi', { padding: 6 }],
     ['tree', { direction: 'left', shape: 'box', links: 'elbow' }],
     ['radialTree', { startAngle: -90, endAngle: 90, links: 'elbow' }],
     ['indentedTree', {}],
@@ -361,6 +346,7 @@ describe('hierarchies', () => {
     ['treemap', { padding: 2 }],
     ['icicle', { padding: 2 }],
     ['pack', { padding: 2 }],
+    ['voronoi', { padding: 2 }],
     ['sunburst', { innerRadius: 0, startAngle: 0, endAngle: 360, cornerRadius: 0 }],
     ['tree', { direction: 'right', layout: 'tidy', links: 'curved', shape: 'dot', distance: 'depth' }],
     ['radialTree', { startAngle: 0, endAngle: 360, layout: 'tidy', links: 'curved', distance: 'depth' }],

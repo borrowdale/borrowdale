@@ -2,6 +2,7 @@ import { placeSwarm } from './statistics/swarm.js';
 import { labelOf, type Glyph } from './statistics/geometry.js';
 import { unhandled } from './statistics/types.js';
 import { drawXYLine, drawXYArea } from './cartesian-paths.js';
+import { drawVoronoi } from './voronoi-marks.js';
 import { drawHeatmap, drawHorizon, type PlaceName } from './cells.js';
 import type { ColorScale } from './color-scale.js';
 import { barShape } from './bar-shape.js';
@@ -24,7 +25,7 @@ import { loneDot, piecesOf, POINT_SIZE, runsOf, solid } from './marks.js';
 import { countDensity, hatched, LINE_WIDTH, roleFill, roleStroke, type Paint } from './palette.js';
 import { fail } from './read.js';
 import { stackGroup, stackSpans, type Span } from './stack.js';
-import { bandScale, emptyExtent, formatAxisValue, formatShare, formatValue, place, scaleOf, type BandScale, type PlacedScale } from './scale.js';
+import { bandScale, emptyExtent, formatAxisValue, formatShare, formatValue, place, pointTitle, scaleOf, type BandScale, type PlacedScale } from './scale.js';
 import { markerNode } from './symbols.js';
 import type { ChartNode, ChartValue, Curve, Marker } from './types.js';
 import type { CheckedPlace } from './cell-series.js';
@@ -137,6 +138,11 @@ const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = 
     points: ({ data }) => present(data).flatMap(([x, y, base]) => [[x, y], [x, base]] as const),
   },
   scatter: { zero: false, slot: false, legend: marked(false), points: ({ data }) => data, reach: () => POINT_SIZE / 2, draw: drawPoints },
+  // Filled cells show a box; edges and hulls a line, with the points' symbol.
+  voronoi: {
+    zero: false, slot: false, legend: (entry) => (entry.display === 'cells' ? BOX : marked(true)(entry)), points: ({ data }) => data,
+    reach: () => POINT_SIZE / 2, draw: drawVoronoi,
+  },
   bubble: {
     zero: false, slot: false, legend: marked(false), points: ({ data }) => data,
     reach: (size) => bubbleDiameter(size) / 2, draw: drawPoints,
@@ -926,7 +932,7 @@ function drawPoints(
     }
     const style: SketchStyle = size === undefined ? solid(paint.color) : hatched(paint);
     const sizeText = size === undefined ? '' : `, size ${formatValue(size)}`;
-    drawing.mark(`${entry.name}: ${formatAxisValue(px, xAxis)}, ${formatAxisValue(py, placed.axis)}${sizeText}`, [
+    drawing.mark(`${pointTitle(entry.name, px, py, xAxis, placed.axis)}${sizeText}`, [
       markerNode(drawing, entry.symbol, [x.at(px), y.at(py)], diameter, style, [entry.name, i], entry.style),
       ...(entry.dataLabels ? [drawing.label(formatAxisValue(py, placed.axis), x.at(px), y.at(py), frame.plot,
         `${entry.path}.dataLabels`)] : []),

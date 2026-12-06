@@ -68,6 +68,8 @@ export type {
   TimelinePath,
   TimelineSeries,
   TimeUnit,
+  VoronoiDisplay,
+  VoronoiSeries,
 } from './types.js';
 
 export type { ChartImage, ChartRenderOptions } from './images.js';

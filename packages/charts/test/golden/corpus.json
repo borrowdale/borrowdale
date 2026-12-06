@@ -5660,6 +5660,378 @@
   }
  },
  {
+  "name": "voronoi",
+  "spec": {
+   "width": 640,
+   "height": 400,
+   "title": "The area nearest each weather station",
+   "axes": {
+    "x": {
+     "type": "linear",
+     "min": 0,
+     "max": 100,
+     "title": "km east"
+    },
+    "y": {
+     "type": "linear",
+     "min": 0,
+     "max": 60,
+     "title": "km north"
+    }
+   },
+   "series": [
+    {
+     "type": "voronoi",
+     "name": "Weather stations",
+     "display": "cells",
+     "data": [
+      [
+       12,
+       8
+      ],
+      [
+       25,
+       41
+      ],
+      [
+       33,
+       17
+      ],
+      [
+       47,
+       52
+      ],
+      [
+       52,
+       29
+      ],
+      [
+       61,
+       9
+      ],
+      [
+       68,
+       44
+      ],
+      [
+       74,
+       24
+      ],
+      [
+       86,
+       55
+      ],
+      [
+       91,
+       13
+      ],
+      [
+       18,
+       30
+      ],
+      [
+       40,
+       36
+      ],
+      [
+       57,
+       47
+      ],
+      [
+       80,
+       38
+      ],
+      [
+       95,
+       30
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "voronoi-mesh",
+  "spec": {
+   "width": 640,
+   "height": 400,
+   "title": "Where the areas nearest each station meet",
+   "axes": {
+    "x": {
+     "type": "linear",
+     "min": 0,
+     "max": 100,
+     "title": "km east"
+    },
+    "y": {
+     "type": "linear",
+     "min": 0,
+     "max": 60,
+     "title": "km north"
+    }
+   },
+   "series": [
+    {
+     "type": "voronoi",
+     "name": "Weather stations",
+     "display": "mesh",
+     "data": [
+      [
+       12,
+       8
+      ],
+      [
+       25,
+       41
+      ],
+      [
+       33,
+       17
+      ],
+      [
+       47,
+       52
+      ],
+      [
+       52,
+       29
+      ],
+      [
+       61,
+       9
+      ],
+      [
+       68,
+       44
+      ],
+      [
+       74,
+       24
+      ],
+      [
+       86,
+       55
+      ],
+      [
+       91,
+       13
+      ],
+      [
+       18,
+       30
+      ],
+      [
+       40,
+       36
+      ],
+      [
+       57,
+       47
+      ],
+      [
+       80,
+       38
+      ],
+      [
+       95,
+       30
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "delaunay",
+  "spec": {
+   "width": 640,
+   "height": 400,
+   "title": "Each weather station joined to its neighbours",
+   "axes": {
+    "x": {
+     "type": "linear",
+     "min": 0,
+     "max": 100,
+     "title": "km east"
+    },
+    "y": {
+     "type": "linear",
+     "min": 0,
+     "max": 60,
+     "title": "km north"
+    }
+   },
+   "series": [
+    {
+     "type": "voronoi",
+     "name": "Weather stations",
+     "display": "delaunay",
+     "data": [
+      [
+       12,
+       8
+      ],
+      [
+       25,
+       41
+      ],
+      [
+       33,
+       17
+      ],
+      [
+       47,
+       52
+      ],
+      [
+       52,
+       29
+      ],
+      [
+       61,
+       9
+      ],
+      [
+       68,
+       44
+      ],
+      [
+       74,
+       24
+      ],
+      [
+       86,
+       55
+      ],
+      [
+       91,
+       13
+      ],
+      [
+       18,
+       30
+      ],
+      [
+       40,
+       36
+      ],
+      [
+       57,
+       47
+      ],
+      [
+       80,
+       38
+      ],
+      [
+       95,
+       30
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "convex-hull",
+  "spec": {
+   "width": 640,
+   "height": 400,
+   "title": "The ground each survey covered",
+   "axes": {
+    "x": {
+     "type": "linear",
+     "min": 0,
+     "max": 100,
+     "title": "km east"
+    },
+    "y": {
+     "type": "linear",
+     "min": 0,
+     "max": 60,
+     "title": "km north"
+    }
+   },
+   "series": [
+    {
+     "type": "voronoi",
+     "name": "Spring survey",
+     "display": "hull",
+     "data": [
+      [
+       10,
+       20
+      ],
+      [
+       14,
+       35
+      ],
+      [
+       22,
+       28
+      ],
+      [
+       18,
+       12
+      ],
+      [
+       26,
+       40
+      ],
+      [
+       30,
+       22
+      ],
+      [
+       12,
+       26
+      ]
+     ]
+    },
+    {
+     "type": "voronoi",
+     "name": "Autumn survey",
+     "display": "hull",
+     "symbol": "square",
+     "data": [
+      [
+       55,
+       45
+      ],
+      [
+       62,
+       58
+      ],
+      [
+       70,
+       50
+      ],
+      [
+       66,
+       40
+      ],
+      [
+       78,
+       55
+      ],
+      [
+       74,
+       44
+      ],
+      [
+       60,
+       52
+      ],
+      [
+       84,
+       48
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ {
   "name": "gauge-clock-hours",
   "spec": {
    "width": 260,
@@ -16245,6 +16617,139 @@
        {
         "name": "Wren",
         "value": 11
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "voronoi-treemap",
+  "spec": {
+   "width": 480,
+   "height": 360,
+   "title": "Garden birds counted, in Voronoi cells",
+   "series": [
+    {
+     "type": "hierarchy",
+     "name": "Garden birds counted",
+     "display": "voronoi",
+     "data": {
+      "name": "Garden birds",
+      "children": [
+       {
+        "name": "Finches",
+        "children": [
+         {
+          "name": "Chaffinch",
+          "value": 34
+         },
+         {
+          "name": "Goldfinch",
+          "value": 21
+         },
+         {
+          "name": "Greenfinch",
+          "value": 8
+         }
+        ]
+       },
+       {
+        "name": "Tits",
+        "children": [
+         {
+          "name": "Blue tit",
+          "value": 41
+         },
+         {
+          "name": "Great tit",
+          "value": 27
+         },
+         {
+          "name": "Coal tit",
+          "value": 9
+         },
+         {
+          "name": "Long-tailed tit",
+          "value": 14
+         }
+        ]
+       },
+       {
+        "name": "Thrushes",
+        "children": [
+         {
+          "name": "Blackbird",
+          "value": 30
+         },
+         {
+          "name": "Song thrush",
+          "value": 6
+         }
+        ]
+       },
+       {
+        "name": "Robin",
+        "value": 19
+       },
+       {
+        "name": "Wren",
+        "value": 11
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "name": "voronoi-treemap-flat",
+  "spec": {
+   "width": 480,
+   "height": 360,
+   "title": "Household budget, per month, in Voronoi cells",
+   "series": [
+    {
+     "type": "hierarchy",
+     "name": "Household budget",
+     "display": "voronoi",
+     "dataLabels": true,
+     "padding": 3,
+     "data": {
+      "name": "Household budget",
+      "children": [
+       {
+        "name": "Rent",
+        "value": 1150
+       },
+       {
+        "name": "Food",
+        "value": 420
+       },
+       {
+        "name": "Transport",
+        "value": 180
+       },
+       {
+        "name": "Energy",
+        "value": 140
+       },
+       {
+        "name": "Savings",
+        "value": 300
+       },
+       {
+        "name": "Leisure",
+        "value": 160
+       },
+       {
+        "name": "Phone",
+        "value": 35
+       },
+       {
+        "name": "Insurance",
+        "value": 60
        }
       ]
      }
