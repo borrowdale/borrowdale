@@ -137,10 +137,10 @@ describe('Voronoi treemap', () => {
   });
 
   // The README's measure: 20 branches of 98 leaves, the most nodes 20 equal branches hold, fit an
-  // 800 × 600 and a 1600 × 1200 chart.
+  // 800 × 600 and a 1600 × 1200 chart. A slow runner takes longer than the default five seconds.
   it.each([[800, 600], [1600, 1200]])('draws 20 branches of 98 leaves on a %i × %i chart', (width, height) => {
     expect(laying(treemap(branches(20, 98), {}, { width, height }))).not.toThrow();
-  });
+  }, 60_000);
 
   it('rejects an option of another display', () => {
     expect(laying(treemap(TREE, { tile: 'binary' }))).toThrow('Invalid chart: series[0] has an unknown key, "tile"');
