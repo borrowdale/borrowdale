@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutChart, type ChartSpec, type VoronoiDisplay, type VoronoiSeries } from '@borrowdale/charts';
+import { layoutChart, type ChartLayout, type ChartSpec, type VoronoiDisplay, type VoronoiSeries } from '@borrowdale/charts';
 import { legendEntries } from '../src/layout.js';
 import { checkChart } from '../src/validate.js';
 import { firstPath, laying, pathCounts, shapesOf, titles } from './support/layout.js';
@@ -27,9 +27,16 @@ const BY_THE_EDGE = [[0.5, 30], [1, 30], [60, 30]] as const;
 // Four points whose triangulation has one edge inside its hull.
 const FOUR = [[10, 10], [50, 50], [90, 20], [50, 5]] as const;
 // Nearly on one line, and a few millionths apart: each once gave a cell of 2 corners.
-const AXES_100 = { x: { type: 'linear', min: 0, max: 100 }, y: { type: 'linear', min: 0, max: 100 } };
+const AXES_100 = { x: { type: 'linear', min: 0, max: 100 }, y: { type: 'linear', min: 0, max: 100 } } as const;
 const ALMOST_IN_LINE = [[10, 10], [20, 20], [30, 30.0000000000003], [55, 55]] as const;
 const HUDDLED = [[50, 50], [50.000001, 50], [50.000002, 50], [50.000001, 50.000001], [10, 10]] as const;
+/** How many points are drawn with a cell: their marks hold the cell and the point. */
+const withCells = (layout: ChartLayout) => layout.nodes.filter((node) => node.kind === 'mark' && node.nodes.length === 2).length;
+/** The path data of the last shape of the mark titled `title`. */
+const lastPath = (layout: ChartLayout, title: string) => {
+  const last = shapesOf(layout, title).at(-1);
+  return last?.kind === 'sketch' ? last.sketch.paths[0]!.d : '';
+};
 
 describe('voronoi series', () => {
   it('draws each point with its cell, as one mark', () => {
@@ -53,7 +60,7 @@ describe('voronoi series', () => {
     ['nearly on one line', ALMOST_IN_LINE],
     ['a few millionths apart', HUDDLED],
   ])('draws the cells of points %s', (_, data) => {
-    expect(laying({ ...voronoi(data), height: 400, axes: AXES_100 })).not.toThrow();
+    expect(withCells(layoutChart({ ...voronoi(data), height: 400, axes: AXES_100 }))).toBe(data.length);
   });
 
   it('draws the mesh as one mark, before the points', () => {
@@ -67,7 +74,12 @@ describe('voronoi series', () => {
 
   it('draws the edges inside the hull, then the hull, and no cells', () => {
     expect(pathCounts(layoutChart(voronoi(FOUR, { display: 'delaunay' })), 'S')).toEqual([1, 1]);
+    expect(lastPath(layoutChart(voronoi(FOUR, { display: 'delaunay' })), 'S')).toBe(firstPath(layoutChart(voronoi(FOUR, { display: 'hull' })), 'S'));
     expect(pathCounts(layoutChart(voronoi(FOUR, { display: 'delaunay' })), 'S: 50, 50')).toEqual([2]);
+  });
+
+  it('triangulates two points as the line between them', () => {
+    expect(pathCounts(layoutChart(voronoi([[10, 10], [90, 50]], { display: 'delaunay' })), 'S')).toEqual([1]);
   });
 
   it('draws no hull for one point', () => {

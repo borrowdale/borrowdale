@@ -59,6 +59,7 @@ describe('voronoiMap', () => {
   // A value under 1% of the largest counts as 1% of it, so it is drawn exactly as a value of 1% is.
   it('draws a value under 1% of the largest at 1% of it', () => {
     expect(shareOf([1, 1e-4], 1)).toBe(shareOf([1, 0.01], 1));
+    expect(shareOf([1, 1e-4], 1)).not.toBe(shareOf([1, 0.015], 1));
   });
 
   it('draws both cells of a polygon too thin to hit at random', () => {

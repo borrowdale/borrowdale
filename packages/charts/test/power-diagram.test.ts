@@ -106,11 +106,11 @@ describe('Voronoi diagram', () => {
 
   // The bisectors x = 200.000002, y = 200.000002 and y = x: a quarter of the plot and two halves of
   // the rest.
-  it('gives a triangle a few millionths across its exact cells', () => {
+  it('gives a triangle a few millionths across its cells', () => {
     expect(areasOf(SMALL, PLOT)).toEqual([40000.0008, 59999.999599999996, 59999.999599999996]);
   });
 
-  it('cuts exact strips on a box 10,000 across', () => {
+  it('cuts strips on a box 10,000 across', () => {
     expect(areasOf([[0, 0], [5000, 5000.000000000001], [10000, 10000]], [[0, 0], [10000, 0], [10000, 10000], [0, 10000]])).toEqual([12500000.000000002, 75000000, 12499999.999999998]);
   });
 
@@ -121,6 +121,12 @@ describe('Voronoi diagram', () => {
   // On a level line each bisector is upright, parallel to the box's sides.
   it('draws upright bisectors between points on a level line', () => {
     expect(meshOf([[10, 30], [50, 30], [90, 30]])).toEqual([[30, 0, 30, 60], [70, 0, 70, 60]]);
+  });
+
+  // The bisector runs through two corners of the square: the edge between them lies on it, reached
+  // from outside the half-plane without a crossing.
+  it('draws the edge along a bisector through two corners', () => {
+    expect(meshOf([[25, 75], [75, 25]], SQUARE)).toEqual([[0, 0, 100, 100]]);
   });
 
   it('draws the 12 edges of a 3 by 3 grid, and none a rounding error long', () => {
@@ -136,6 +142,14 @@ describe('power diagram', () => {
   // Weighted 1,000, the first site's bisector moves 1,000 / (2 × 50) = 10 towards the second.
   it('gives the heavier site more of the space between two', () => {
     expect(cornersOf([{ x: 25, y: 30, weight: 1000 }, { x: 75, y: 30, weight: 0 }])).toEqual([[[0, 0], [60, 0], [60, 60], [0, 60]], [[60, 0], [100, 0], [100, 60], [60, 60]]]);
+  });
+
+  it('gives a site outweighed everywhere no cell', () => {
+    expect(cornersOf([{ x: 25, y: 30, weight: 0 }, { x: 75, y: 30, weight: 1e6 }])).toEqual([undefined, BOX]);
+  });
+
+  it('gives the lighter of two sites in one place no cell', () => {
+    expect(cornersOf([{ x: 25, y: 30, weight: 5 }, { x: 25, y: 30, weight: 0 }])).toEqual([BOX, undefined]);
   });
 
   it('numbers each edge by the site across it, and the box edges -1', () => {

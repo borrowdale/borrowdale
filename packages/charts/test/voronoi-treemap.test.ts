@@ -38,6 +38,8 @@ const boundsOf = (cell: readonly Point[] | undefined) => [
 const NESTED = node('root', 1, [node('A', 1, [node('a', 1)])]);
 /** A branch named `name` of three leaves, beside a branch Q. */
 const namedBranch = (name: string) => node('root', 12, [node(name, 6, [node('x', 1), node('y', 2), node('z', 3)]), node('Q', 6)]);
+/** A branch named `name` whose one child M holds three leaves, beside a branch Q. */
+const namedGrandparent = (name: string) => node('root', 12, [node(name, 6, [node('M', 6, [node('x', 1), node('y', 2), node('z', 3)])]), node('Q', 6)]);
 const WITH_ZERO = { name: 'root', children: [{ name: 'A', value: 2 }, { name: 'B', value: 1 }, { name: 'Z', value: 0 }] };
 
 describe('Voronoi treemap', () => {
@@ -91,6 +93,11 @@ describe('Voronoi treemap', () => {
     expect(boundsOf(cellsByName(namedBranch('P')).get('x'))).not.toEqual(boundsOf(cellsByName(namedBranch('R')).get('x')));
   });
 
+  // Every name on the path counts, not only the parent's own.
+  it('places a renamed grandparent\'s grandchildren afresh', () => {
+    expect(boundsOf(cellsByName(namedGrandparent('P')).get('x'))).not.toEqual(boundsOf(cellsByName(namedGrandparent('R')).get('x')));
+  });
+
   it('outlines a leaf too thin for hachure lines, and hatches one that is not', () => {
     expect(pathCounts(layoutChart(lone(24)), 'A: 1')).toEqual([1]);
     expect(pathCounts(layoutChart(lone(60)), 'A: 1')).toEqual([2, 0]);
@@ -105,6 +112,8 @@ describe('Voronoi treemap', () => {
   it.each([
     ['a rectangle, INSET in from its sides', [[0, 0], [100, 0], [100, 30], [0, 30]], { box: { left: 2, top: 5, right: 98, bottom: 25 }, start: false }],
     ['a triangle, as wide as its narrower edge', [[0, 0], [100, 0], [50, 60]], { box: { left: 27, top: 10, right: 73, bottom: 30 }, start: false }],
+    ['a right triangle, its sloping side on the left', [[100, 0], [100, 60], [0, 60]], { box: { left: 52, top: 30, right: 81.33333333333331, bottom: 50 }, start: false }],
+    ['a right triangle, its sloping side on the right', [[0, 0], [100, 60], [0, 60]], { box: { left: 18.66666666666667, top: 30, right: 48, bottom: 50 }, start: false }],
     ['no box in a cell less than a line tall', [[0, 0], [100, 0], [100, 19], [0, 19]], undefined],
   ] as const)('gives a label %s', (_, cell, label) => {
     expect(cellLabel(cell, 20)).toEqual(label);

@@ -13,6 +13,10 @@ const LINE: Points = [[10, 10], [20, 20], [30, 30], [40, 40]];
 const OFF_LINE: Points = [[40, 40], [200, 200.0000000000003], [360, 360]];
 // A right triangle 4e-6 across: small, but not flat.
 const SMALL: Points = [[200, 200], [200.000004, 200], [200, 200.000004]];
+// The middle point 1e-6 off the line, three billionths of the distance from the first: not flat.
+const JUST_OFF: Points = [[40, 40], [200, 200.000001], [360, 360]];
+// Rounding puts the middle point a hair to the right; ordered by x, it would come last.
+const NEAR_VERTICAL: Points = [[10, 0], [10.00000000000001, 100], [10, 200]];
 const flat = (points: Points) => new Float64Array(points.flat());
 const triangulation = new Delaunator(flat(POINTS));
 const delaunayOf = (points: Points) => new Delaunay(flat(points));
@@ -55,12 +59,20 @@ describe('points on one line', () => {
     expect(delaunayOf(LINE).hullPolygon()).toEqual([[10, 10], [40, 40]]);
   });
 
+  it('joins points on a nearly vertical line in order along it', () => {
+    expect(delaunayOf(NEAR_VERTICAL).innerEdges()).toEqual([[10, 0, 10.00000000000001, 100], [10.00000000000001, 100, 10, 200]]);
+  });
+
   it('joins points a hair off a line each to the next', () => {
     expect(delaunayOf(OFF_LINE).innerEdges()).toEqual([[40, 40, 200, 200.0000000000003], [200, 200.0000000000003, 360, 360]]);
   });
 
   it('gives points a hair off a line the ends of the line as their hull', () => {
     expect(delaunayOf(OFF_LINE).hullPolygon()).toEqual([[40, 40], [360, 360]]);
+  });
+
+  it('keeps points just over a ten-billionth off a line a triangle', () => {
+    expect(delaunayOf(JUST_OFF).hullPolygon()).toEqual([[200, 200.000001], [360, 360], [40, 40]]);
   });
 
   // d3's absolute test takes a triangle this small for a flat one.
