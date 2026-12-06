@@ -364,12 +364,12 @@ export function checkHierarchyChart(r: Fields, base: CheckedChartBase, series: S
   return { ...base, system: 'hierarchy', series };
 }
 
-/** The largest value of any leaf of `node`. */
 /** The node with the most children, the first of them in the order read. */
 function mostChildren(node: CheckedNode): CheckedNode {
   return node.children.map(mostChildren).reduce((most, child) => (child.children.length > most.children.length ? child : most), node);
 }
 
+/** The largest value of any leaf of `node`. */
 function largest(node: CheckedNode): number {
   return node.children.length === 0 ? node.value : Math.max(...node.children.map(largest));
 }

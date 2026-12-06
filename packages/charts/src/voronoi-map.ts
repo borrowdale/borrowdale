@@ -18,7 +18,11 @@ export const MAX_ROUNDS = 50;
 export const MIN_WEIGHT_RATIO = 0.01;
 /** The least weight a site may have. */
 const EPSILON = 1e-10;
-/** The most fixes for overweighted sites in one pass; d3 throws past it, this stops fixing. */
+/**
+ * The most fixes for overweighted sites in one pass. d3 throws past it; this stops fixing, and a site
+ * left outweighed may lie outside its own cell, which can then come out empty: a treemap keeps that
+ * node as a mark with its tooltip and no shape.
+ */
 const MAX_FIXES = 1000;
 /** Tries for a random starting position inside the polygon before falling back to a point on it. */
 const MAX_TRIES = 100;
