@@ -56,6 +56,11 @@ describe('insetPolygon', () => {
     expect(insetPolygon(SQUARE, 1)).toEqual([[1, 9], [1, 1], [9, 1], [9, 9]]);
   });
 
+  // The corners run the other way round, so the edges' outward side flips with them.
+  it('moves each edge of a polygon turning the other way in by the distance', () => {
+    expect(insetPolygon([[0, 0], [0, 10], [10, 10], [10, 0]], 1)).toEqual([[9, 1], [1, 1], [1, 9], [9, 9]]);
+  });
+
   it('leaves nothing once the edges meet', () => {
     expect(insetPolygon(SQUARE, 5)).toBeUndefined();
   });

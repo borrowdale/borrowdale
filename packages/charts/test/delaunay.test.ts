@@ -106,20 +106,25 @@ describe('Voronoi diagram', () => {
     expect(cellsOf(LINE)).toEqual([[[30, 0], [0, 30], [0, 0]], [[30, 0], [50, 0], [0, 50], [0, 30]], [[50, 0], [70, 0], [10, 60], [0, 60], [0, 50]], [[70, 0], [100, 0], [100, 60], [10, 60]]]);
   });
 
-  // d3's nudge leaves these, a third of a unit apart, with the middle cell over the whole box. The
+  // d3's nudge leaves these, 0.35 units apart, with the middle cell over the whole box. The
   // bisectors fall at 7.925 and 8.275, to the rounding of the doubles.
   it('gives points under a unit apart on one line a strip each', () => {
     expect(cellsOf([[7.75, 40.5], [8.1, 40.5], [8.45, 40.5]])).toEqual([[[7.925, 0], [7.925000000000011, 60], [0, 60], [0, 0]], [[7.925, 0], [8.274999999999999, 0], [8.274999999999991, 60], [7.925000000000011, 60]], [[8.274999999999999, 0], [100, 0], [100, 60], [8.275000000000006, 60]]]);
   });
 
-  // Rounding puts the middle point a hair to the right; ordered by x, it came last and its strip
-  // overlapped the first point's. Along the line they run by y.
+  // Rounding puts the middle point a hair to the right; ordered by x, it would come last and its strip
+  // would overlap the first point's. Along the line they run by y.
   it('orders points on a nearly vertical line along it', () => {
     expect(cellsOf([[50, 0], [50.00000000000001, 30], [50, 60]])).toEqual(NEAR_VERTICAL);
   });
 
   it('draws the bisectors between points on one line as the edges between their cells', () => {
     expect(diagramOf(LINE).edges()).toEqual([[30, 0, 0, 30], [50, 0, 0, 50], [70, 0, 10, 60]]);
+  });
+
+  // On a level line each bisector is upright, parallel to the box's sides.
+  it('draws upright bisectors between points on a level line', () => {
+    expect(diagramOf([[10, 30], [50, 30], [90, 30]]).edges()).toEqual([[30, 0, 30, 60], [70, 0, 70, 60]]);
   });
 
   it('joins points on one line each to the next', () => {
