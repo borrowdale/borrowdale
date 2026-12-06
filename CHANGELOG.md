@@ -8,6 +8,29 @@ The four packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.9.0
+
+Published on 6 December 2026:
+
+- **`@borrowdale/charts`:** Voronoi diagrams. A `voronoi` series draws up to 1,000 `[x, y]` points on
+  two continuous axes with each point's cell, the part of the plot nearer to it than to any other point
+  (`display: 'cells'`, the default), the edges between the cells (`'mesh'`), their Delaunay
+  triangulation (`'delaunay'`) or their convex hull (`'hull'`). The diagram is worked out where the
+  points are drawn, so it follows log and time axes, and the cells cover the plot without gaps or
+  overlaps beyond rounding, however close together or nearly in line the points are. Two points drawn
+  at the same spot are an error.
+- **`@borrowdale/charts`:** the Voronoi treemap. A `hierarchy` series with `display: 'voronoi'` divides
+  the plot among its branches, and each parent's cell among its children, in convex cells whose areas
+  come near their values' shares; a parent divides among at most 100 children above 0. Its cells
+  depend on the names, values and sibling order alone: the chart's `seed` changes the strokes, never
+  the cells.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes for
+  their public API. `@borrowdale/core` also shares a seeded generator with the other packages through
+  its internal subpath, which is not public API.
+
+Everything else 0.8.0 offered works as before. The website's playground has six new examples: Voronoi
+cells, their mesh, a Delaunay triangulation, a convex hull, and a nested and a flat Voronoi treemap.
+
 ## 0.8.0
 
 Published on 17 November 2026:
