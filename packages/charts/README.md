@@ -678,8 +678,9 @@ cell that padding leaves no room keeps its tooltip. A leaf's name is written lev
 centre where a line of it fits, and a cell thinner than the gap between hachure lines, 4 units, is
 outlined. Each parent's sites start from a generator seeded by the names on the path to it, so a
 tree's cells depend on its names and values alone: the chart's `seed` changes the strokes and never
-moves a cell, and a change inside one branch that keeps its total leaves every other branch's cells
-where they were.
+moves a cell, and a change inside one branch that keeps its total exactly leaves every other branch's
+cells where they were. As the rounds stop at a threshold, a tiny change to a value can still move
+every cell a little.
 
 A tree writes each leaf's name beyond it, away from the root, and each parent's just off the line
 through it, on the root's side and away from the link that arrives from its own parent, so clear of
