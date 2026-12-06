@@ -22,6 +22,10 @@ const TWIN = { log: [[0, 10], [1, 30], [2, 50]], time: [[0, 10], [1, 30], [2, 50
 const TWIN_TITLE = { log: 'S: 1, 30', time: 'S: 1, 30' };
 // 1,000 points spread over the axes, none on another: x steps through every tenth, y through 600 spots.
 const THOUSAND = Array.from({ length: 1000 }, (_, i) => [((i * 7919) % 1000) / 10, ((i * 104729) % 600) / 10] as const);
+// Nearly on one line, and a few millionths apart: each once gave a cell of 2 corners.
+const AXES_100 = { x: { type: 'linear', min: 0, max: 100 }, y: { type: 'linear', min: 0, max: 100 } };
+const ALMOST_IN_LINE = [[10, 10], [20, 20], [30, 30.0000000000003], [55, 55]] as const;
+const HUDDLED = [[50, 50], [50.000001, 50], [50.000002, 50], [50.000001, 50.000001], [10, 10]] as const;
 
 describe('voronoi series', () => {
   it('draws each point with its cell, as one mark', () => {
@@ -34,6 +38,13 @@ describe('voronoi series', () => {
 
   it('outlines a cell thinner than the gap between hachure lines', () => {
     expect(pathCounts(layoutChart(voronoi(CROWDED)), 'S: 50, 30')).toEqual([1, 2]);
+  });
+
+  it.each([
+    ['nearly on one line', ALMOST_IN_LINE],
+    ['a few millionths apart', HUDDLED],
+  ])('draws the cells of points %s', (_, data) => {
+    expect(laying({ ...voronoi(data), height: 400, axes: AXES_100 })).not.toThrow();
   });
 
   it('draws the mesh as one mark, before the points', () => {

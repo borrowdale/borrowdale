@@ -21,8 +21,8 @@ function generatorOf(names: readonly string[]): () => number {
  * The cell drawn for each node below `root` with a value above 0, in the convex `region`; a node whose
  * cell comes out empty, or which padding leaves no room, has none.
  */
-export function voronoiTreemap<T extends { name: string }>(root: LaidOut<T>, region: readonly Point[], padding: number): Map<LaidOut<T>, Point[]> {
-  const cells = new Map<LaidOut<T>, Point[]>();
+export function voronoiTreemap<T extends { name: string }>(root: LaidOut<T>, region: readonly Point[], padding: number): Map<LaidOut<T>, readonly Point[]> {
+  const cells = new Map<LaidOut<T>, readonly Point[]>();
   /** Divides `node`'s `room` among its children of value above 0, then each child's cell in turn. */
   const divide = (node: LaidOut<T>, room: readonly Point[] | undefined, names: readonly string[]): void => {
     const children = node.children.filter((child) => child.value > 0);

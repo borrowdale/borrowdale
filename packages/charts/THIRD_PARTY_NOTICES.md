@@ -110,9 +110,8 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <http://unlicense.org>
 ```
 
-The Delaunay and Voronoi classes in `src/delaunay.ts` (each point's first neighbour, the cells'
-corners at the triangles' circumcentres, their rays from the hull, and their clipping to a
-rectangle) are ported from the following package. Its notice:
+The Delaunay class in `src/delaunay.ts` (the walk over the triangulation's inner edges, the hull
+polygon and the test for points on one line) is ported from the following package. Its notice:
 
 ## d3-delaunay 6.0.6
 

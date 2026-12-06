@@ -730,14 +730,17 @@ const spec = {
 
 Each display draws the points too, with `symbol` as a scatter takes it, and a cell's tooltip is its
 point's. The diagram is worked out from the points where they are drawn, after the axes have placed
-them, so on a log or time axis too it is the diagram a reader sees, and each series has its own. Cells
-are clipped to the plot. A single point's cell is the whole plot, and points that all lie on one line
-each take the strip between the perpendicular bisectors with their neighbours along it; their hull is
-the line from end to end. Two points drawn at the same spot are an error, as the second would have no
-cell. A cell too thin to show hachure lines is outlined rather than hatched: twice its area over its
-perimeter, a strip's width and half a square's, is under the 4 units between them. The
-legend shows cells as a box, and edges and hulls as a line with the symbol. The triangulation is
-delaunator's and the cells d3-delaunay's, with exact orientation tests, worked out with the same
+them, so on a log or time axis too it is the diagram a reader sees, and each series has its own. Each
+cell is the plot cut by the perpendicular bisector with every other point, so the cells cover the plot
+exactly, without gaps or overlaps, however close together the points are or however nearly in line. A
+single point's cell is the whole plot, and points on one line each take the strip between the
+bisectors with their neighbours. Points on one line, or off it by at most a ten-billionth of their
+distance along it, are triangulated by joining each to the next, and their hull is the line from end
+to end. Two points drawn at the same spot are an error, as the second would have no cell. A cell too
+thin to show hachure lines is outlined rather than hatched: twice its area over its perimeter, a
+strip's width and half a square's, is under the 4 units between them. The legend shows cells as a
+box, and edges and hulls as a line with the symbol. The triangulation is delaunator's, with exact
+orientation tests, and the cells are this package's own; both are worked out with the same
 arithmetic in every JavaScript engine.
 
 ## Chart options
@@ -1085,6 +1088,6 @@ sequentially rather than independently from zero.
 MIT. The tick steps are adapted from ISC-licensed code of d3-array, and the treemap, partition,
 circle-packing, tidy tree and cluster layouts are ported from ISC-licensed d3-hierarchy. The
 Delaunay triangulation is ported from ISC-licensed delaunator, with the exact orientation test of
-robust-predicates, which is in the public domain, the Voronoi cells from ISC-licensed d3-delaunay,
+robust-predicates, which is in the public domain, its edges and hull from ISC-licensed d3-delaunay,
 polygon areas, centroids and containment from ISC-licensed d3-polygon, and the Voronoi treemap's
 rounds from BSD-3-Clause-licensed d3-voronoi-map; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -5,7 +5,8 @@
 // this package clips the polygon by the half-plane each other site leaves a cell, which needs no
 // trigonometry. Positions come from the caller's seeded generator, so every engine draws the same map.
 import type { Point } from '@borrowdale/core';
-import { clipHalfPlane, polygonArea, polygonCentroid, polygonContains } from './polygon.js';
+import { polygonArea, polygonCentroid, polygonContains } from './polygon.js';
+import { powerDiagram, type PowerSite } from './power-diagram.js';
 
 /** The map stops once the cells' areas are off by less than this share of the polygon's, all told. */
 const CONVERGENCE_RATIO = 0.01;
@@ -29,8 +30,8 @@ const MAX_FIXES = 1000;
 /** Tries for a random starting position inside the polygon before falling back to a point between its centroid and a corner. */
 const MAX_TRIES = 100;
 
-/** A site of a power diagram: its cell holds the points nearer it than any other site, by power. */
-interface Site {
+/** A site of the map, moved and weighted round by round. */
+interface Site extends PowerSite {
   x: number;
   y: number;
   weight: number;
@@ -42,7 +43,7 @@ interface Site {
  * The cells of `values` in the convex `polygon`, in order: each a polygon, or none where a cell came
  * out empty. `random` gives numbers in [0, 1).
  */
-export function voronoiMap(values: readonly number[], polygon: readonly Point[], random: () => number): (Point[] | undefined)[] {
+export function voronoiMap(values: readonly number[], polygon: readonly Point[], random: () => number): (readonly Point[] | undefined)[] {
   const n = values.length;
   if (n === 0) return [];
   if (n === 1) return [[...polygon]];
@@ -57,7 +58,7 @@ export function voronoiMap(values: readonly number[], polygon: readonly Point[],
     return { x, y, weight: initialWeight, target: (total * weight) / weightSum };
   });
   fixOverweighted(sites);
-  let cells = powerCells(sites, polygon);
+  let cells = cellsOf(sites, polygon);
   const flickering = new Flickering(total);
   for (let round = 0; round < MAX_ROUNDS; round++) {
     cells = adapt(sites, cells, polygon, flickering.ratio());
@@ -77,7 +78,7 @@ function areaOf(cell: readonly Point[] | undefined): number {
  * One round: each site moves towards its cell's centroid, then each weight grows or shrinks by its
  * cell's area against its target, each change damped while the error flickers.
  */
-function adapt(sites: Site[], cells: readonly (Point[] | undefined)[], polygon: readonly Point[], flickering: number): (Point[] | undefined)[] {
+function adapt(sites: Site[], cells: readonly (readonly Point[] | undefined)[], polygon: readonly Point[], flickering: number): (readonly Point[] | undefined)[] {
   const moved = 1 - 0.5 * flickering;
   sites.forEach((site, i) => {
     const cell = cells[i];
@@ -87,21 +88,26 @@ function adapt(sites: Site[], cells: readonly (Point[] | undefined)[], polygon: 
     site.y += (cy - site.y) * moved;
   });
   fixOverweighted(sites);
-  const repositioned = powerCells(sites, polygon);
+  const repositioned = cellsOf(sites, polygon);
   const damping = MAX_WEIGHT_CHANGE * flickering;
   sites.forEach((site, i) => {
     const ratio = Math.min(Math.max(site.target / areaOf(repositioned[i]), 1 - MAX_WEIGHT_CHANGE + damping), 1 + MAX_WEIGHT_CHANGE - damping);
     site.weight = Math.max(site.weight * ratio, EPSILON);
   });
   fixOverweighted(sites);
-  return powerCells(sites, polygon);
+  return cellsOf(sites, polygon);
+}
+
+/** The sites' cells in the polygon: their power diagram's corners. */
+function cellsOf(sites: readonly Site[], polygon: readonly Point[]): (readonly Point[] | undefined)[] {
+  return powerDiagram(sites, polygon).map((cell) => cell?.corners);
 }
 
 /**
  * Raises light weights until no site outweighs another by more than their squared distance, so each
  * site lies in its own cell (d3-voronoi-map's second variant).
  */
-function fixOverweighted(sites: Site[]): void {
+function fixOverweighted(sites: readonly Site[]): void {
   for (let fixes = 0; fixes < MAX_FIXES; fixes++) {
     const pair = overweighted(sites);
     if (pair === undefined) return;
@@ -121,29 +127,6 @@ function overweighted(sites: readonly Site[]): [heavy: Site, light: Site, square
     }
   }
   return undefined;
-}
-
-/**
- * The power diagram of `sites` in `polygon`: each site's cell is the polygon less the half-plane
- * nearer each other site by power, |p − s|² − weight.
- */
-function powerCells(sites: readonly Site[], polygon: readonly Point[]): (Point[] | undefined)[] {
-  return sites.map((site, i) => {
-    let cell: Point[] | undefined = [...polygon];
-    for (let j = 0; j < sites.length && cell !== undefined; j++) {
-      if (j === i) continue;
-      const other = sites[j]!;
-      const normal: Point = [2 * (other.x - site.x), 2 * (other.y - site.y)];
-      const c = other.x * other.x + other.y * other.y - site.x * site.x - site.y * site.y - other.weight + site.weight;
-      // Two sites in one place with equal weights: the earlier one keeps the cell.
-      if (normal[0] === 0 && normal[1] === 0) {
-        if (c < 0 || (c === 0 && j < i)) cell = undefined;
-        continue;
-      }
-      cell = clipHalfPlane(cell, normal, c);
-    }
-    return cell;
-  });
 }
 
 /** A random point inside the polygon, tried within its bounding box, as d3 places sites. */

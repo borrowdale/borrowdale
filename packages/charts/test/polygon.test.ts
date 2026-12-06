@@ -6,10 +6,17 @@ import { clipHalfPlane, insetPolygon, polygonArea, polygonCentroid, polygonConta
 // pentagon, and pinned as literals.
 const PENTAGON: Point[] = [[0, 0], [10, 0], [10, 5], [4, 8], [0, 5]];
 const SQUARE: Point[] = [[0, 0], [10, 0], [10, 10], [0, 10]];
+// A right triangle 4e-6 across, 200 units out: its area is 8e-12, which d3's sum from the origin
+// gives as -1.0913936421275139e-11.
+const FAR: Point[] = [[200, 200], [200.000004, 200], [200, 200.000004]];
 
 describe('d3-polygon helpers', () => {
   it('measures a signed area as d3-polygon does', () => {
     expect(polygonArea(PENTAGON)).toBe(-65);
+  });
+
+  it('keeps the area of a small polygon far from the origin', () => {
+    expect(polygonArea(FAR)).toBe(-7.999999959603883e-12);
   });
 
   it('finds the centroid d3-polygon finds', () => {
