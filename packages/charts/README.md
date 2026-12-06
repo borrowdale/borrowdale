@@ -734,11 +734,12 @@ Each display draws the points too, with `symbol` as a scatter takes it, and a ce
 point's. The diagram is worked out from the points where they are drawn, after the axes have placed
 them, so on a log or time axis too it is the diagram a reader sees, and each series has its own. Each
 cell is the plot cut by the perpendicular bisector with every other point, so the cells cover the plot
-exactly, without gaps or overlaps, however close together the points are or however nearly in line. A
-single point's cell is the whole plot, and points on one line each take the strip between the
+without gaps or overlaps beyond rounding, however close together the points are or however nearly in
+line. A single point's cell is the whole plot, and points on one line each take the strip between the
 bisectors with their neighbours. Points on one line, or off it by at most a ten-billionth of their
 distance along it, are triangulated by joining each to the next, and their hull is the line from end
-to end. Two points drawn at the same spot are an error, as the second would have no cell. A cell too
+to end. Two points drawn at the same spot are an error, as the second would have no cell, and points
+only a few rounding errors apart are drawn but can be left without a cell too. A cell too
 thin to show hachure lines is outlined rather than hatched: twice its area over its perimeter, a
 strip's width and half a square's, is under the 4 units between them. The legend shows cells as a
 box, and edges and hulls as a line with the symbol. The triangulation is delaunator's, with exact

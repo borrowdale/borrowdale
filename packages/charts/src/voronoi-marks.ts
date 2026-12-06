@@ -1,7 +1,7 @@
 // A Voronoi series: points with the cells, edges or hull of their diagram. The diagram is worked out
 // from the points where they are drawn, after the scales, so it is the one a reader sees on any axis.
-// Each cell is the plot clipped by the bisector with every other point, so cells tile the plot
-// exactly however close the points or however nearly on one line.
+// Each cell is the plot clipped by the bisector with every other point, so cells tile the plot,
+// to rounding, however close the points or however nearly on one line.
 import type { Point } from '@borrowdale/core';
 import type { CheckedLinearAxis } from './check-axis.js';
 import { Delaunay } from './delaunay.js';
