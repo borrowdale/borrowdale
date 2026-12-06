@@ -22,6 +22,10 @@ const TWIN = { log: [[0, 10], [1, 30], [2, 50]], time: [[0, 10], [1, 30], [2, 50
 const TWIN_TITLE = { log: 'S: 1, 30', time: 'S: 1, 30' };
 // 1,000 points spread over the axes, none on another: x steps through every tenth, y through 600 spots.
 const THOUSAND = Array.from({ length: 1000 }, (_, i) => [((i * 7919) % 1000) / 10, ((i * 104729) % 600) / 10] as const);
+// The first point's cell runs from the plot's edge to the bisector at 0.75, under 4 units wide.
+const BY_THE_EDGE = [[0.5, 30], [1, 30], [60, 30]] as const;
+// Four points whose triangulation has one edge inside its hull.
+const FOUR = [[10, 10], [50, 50], [90, 20], [50, 5]] as const;
 // Nearly on one line, and a few millionths apart: each once gave a cell of 2 corners.
 const AXES_100 = { x: { type: 'linear', min: 0, max: 100 }, y: { type: 'linear', min: 0, max: 100 } };
 const ALMOST_IN_LINE = [[10, 10], [20, 20], [30, 30.0000000000003], [55, 55]] as const;
@@ -40,6 +44,11 @@ describe('voronoi series', () => {
     expect(pathCounts(layoutChart(voronoi(CROWDED)), 'S: 50, 30')).toEqual([1, 2]);
   });
 
+  it('draws each point with its own cell', () => {
+    expect(pathCounts(layoutChart(voronoi(BY_THE_EDGE)), 'S: 0.5, 30')).toEqual([1, 2]);
+    expect(pathCounts(layoutChart(voronoi(BY_THE_EDGE)), 'S: 60, 30')).toEqual([2, 2]);
+  });
+
   it.each([
     ['nearly on one line', ALMOST_IN_LINE],
     ['a few millionths apart', HUDDLED],
@@ -49,6 +58,20 @@ describe('voronoi series', () => {
 
   it('draws the mesh as one mark, before the points', () => {
     expect(titles(layoutChart(voronoi(THREE, { display: 'mesh' })))).toEqual(['S', 'S: 10, 10', 'S: 50, 50', 'S: 90, 20']);
+  });
+
+  it('draws a mesh edge for each pair of cells that meet, and no cells', () => {
+    expect(pathCounts(layoutChart(voronoi(FOUR, { display: 'mesh' })), 'S')).toEqual([1, 1, 1, 1, 1]);
+    expect(pathCounts(layoutChart(voronoi(FOUR, { display: 'mesh' })), 'S: 50, 50')).toEqual([2]);
+  });
+
+  it('draws the edges inside the hull, then the hull, and no cells', () => {
+    expect(pathCounts(layoutChart(voronoi(FOUR, { display: 'delaunay' })), 'S')).toEqual([1, 1]);
+    expect(pathCounts(layoutChart(voronoi(FOUR, { display: 'delaunay' })), 'S: 50, 50')).toEqual([2]);
+  });
+
+  it('draws no hull for one point', () => {
+    expect(titles(layoutChart(voronoi([[30, 30]], { display: 'hull' })))).toEqual(['S: 30, 30']);
   });
 
   it('draws the hull of two points as a line', () => {
@@ -72,13 +95,19 @@ describe('voronoi series', () => {
       'Invalid chart: series[0].data[2] is drawn at the same spot as data[0]: a Voronoi diagram needs its points apart');
   });
 
+  // Neither copy comes first across the plot.
+  it('rejects two points drawn at the same spot after another', () => {
+    expect(laying(voronoi([[5, 5], [1, 1], [5, 5]]))).toThrow(
+      'Invalid chart: series[0].data[2] is drawn at the same spot as data[0]: a Voronoi diagram needs its points apart');
+  });
+
   it('rejects a display it does not draw', () => {
     expect(laying(voronoi(THREE, { display: 'web' }))).toThrow('Invalid chart: series[0].display must be one of cells, mesh, delaunay, hull, got "web"');
   });
 
   // The README's measure: 1,000 points' cells fit the drawing budget.
-  it('draws the cells of 1,000 points on an 800 × 600 chart', () => {
-    expect(laying({ ...voronoi(THOUSAND), width: 800, height: 600 })).not.toThrow();
+  it.each([[800, 600], [1600, 1200]])('draws the cells of 1,000 points on a %i × %i chart', (width, height) => {
+    expect(laying({ ...voronoi(THOUSAND), width, height })).not.toThrow();
   });
 
   // A log axis places 1, 10 and 100 where a linear one places 0, 1 and 2, and a time axis three days
