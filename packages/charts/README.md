@@ -1015,7 +1015,10 @@ sequentially rather than independently from zero.
 ## License
 
 MIT. The tick steps are adapted from ISC-licensed code of d3-array, and the treemap, partition,
-circle-packing, tidy tree and cluster layouts are ported from ISC-licensed d3-hierarchy; see
+circle-packing, tidy tree and cluster layouts are ported from ISC-licensed d3-hierarchy. The
+Delaunay triangulation is ported from ISC-licensed delaunator, with the exact orientation test of
+robust-predicates, which is in the public domain, the Voronoi cells from ISC-licensed d3-delaunay,
+and polygon areas, centroids and containment from ISC-licensed d3-polygon; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Weighted categories retain proportional bar widths with equal inner and outer gaps. Equal weights produce the same bands as omitted weights. Categorical line markers and value labels share their series tooltip group.
