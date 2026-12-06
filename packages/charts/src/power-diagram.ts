@@ -64,8 +64,8 @@ function reachOf(corners: readonly Point[], { x, y }: PowerSite): number {
 /**
  * Each edge between two cells once, from the cell of the site that comes first. Where four or more
  * cells meet at a point, rounding leaves edges a few units in the last place long between the cells
- * that only touch there; an edge shorter than a billionth of the polygon's width and height added
- * up is one of those, and is left out.
+ * that only touch there. An edge whose run across and up add up to no more than a billionth of the
+ * polygon's width and height is left out: one of those, or a real edge far below a unit.
  */
 export function edgesBetween(cells: readonly (PowerCell | undefined)[], polygon: readonly Point[]): Segment[] {
   const xs = polygon.map(([x]) => x);
