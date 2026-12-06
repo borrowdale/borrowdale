@@ -24,6 +24,22 @@ function collinear(triangles: Uint32Array, coords: Float64Array): boolean {
   return true;
 }
 
+/**
+ * The points in order along the line they lie on: by the axis they spread further along, then the
+ * other. d3 orders by x first, which puts points on a nearly vertical line out of order wherever
+ * rounding moves one a hair across.
+ */
+function alongLine(coords: Float64Array): number[] {
+  const spread = (axis: number) => {
+    let [low, high] = [Infinity, -Infinity];
+    for (let i = axis; i < coords.length; i += 2) [low, high] = [Math.min(low, coords[i]!), Math.max(high, coords[i]!)];
+    return high - low;
+  };
+  const [major, minor] = spread(0) >= spread(1) ? [0, 1] : [1, 0];
+  return Array.from({ length: coords.length / 2 }, (_, i) => i)
+    .sort((i, j) => coords[2 * i + major]! - coords[2 * j + major]! || coords[2 * i + minor]! - coords[2 * j + minor]! || i - j);
+}
+
 /** The Delaunay triangulation of points, with what a Voronoi diagram needs to walk it. */
 export class Delaunay {
   readonly points: Float64Array;
@@ -32,10 +48,7 @@ export class Delaunay {
   readonly triangles: Uint32Array | Int32Array;
   /** For each point, a half-edge arriving at it, a hull edge where it has one; -1 for a duplicate. */
   readonly inedges: Int32Array;
-  /**
-   * When three or more points lie on one line, every point in order along it (by x, then y), as d3
-   * finds them; undefined otherwise.
-   */
+  /** When three or more points lie on one line, as d3 finds them, every point in order along it; undefined otherwise. */
   readonly collinear: readonly number[] | undefined;
   readonly #hullIndex: Int32Array;
 
@@ -46,10 +59,7 @@ export class Delaunay {
     this.#hullIndex = new Int32Array(points.length / 2);
     this.points = delaunator.coords;
     const coords = this.points;
-    this.collinear = delaunator.hull.length > 2 && collinear(delaunator.triangles, coords)
-      ? Array.from({ length: coords.length / 2 }, (_, i) => i)
-        .sort((i, j) => coords[2 * i]! - coords[2 * j]! || coords[2 * i + 1]! - coords[2 * j + 1]! || i - j)
-      : undefined;
+    this.collinear = delaunator.hull.length > 2 && collinear(delaunator.triangles, coords) ? alongLine(coords) : undefined;
     let halfedges = delaunator.halfedges;
     const hull = delaunator.hull;
     let triangles: Uint32Array | Int32Array = delaunator.triangles;

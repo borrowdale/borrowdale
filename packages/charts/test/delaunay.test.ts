@@ -10,6 +10,7 @@ type Points = readonly (readonly [number, number])[];
 const POINTS: Points = [[12, 8], [25, 41], [33, 17], [47, 52], [52, 29], [61, 9], [68, 44], [74, 24], [86, 55], [91, 13]];
 const BOUNDS = [0, 0, 100, 60] as const;
 const LINE: Points = [[10, 10], [20, 20], [30, 30], [40, 40]];
+const NEAR_VERTICAL = [[[100, 0], [100, 14.999999999999988], [0, 15.000000000000014], [0, 0]], [[100, 14.999999999999988], [100, 45.00000000000001], [0, 44.999999999999986], [0, 15.000000000000014]], [[100, 45.00000000000001], [100, 60], [0, 60], [0, 44.999999999999986]]];
 const flat = (points: Points) => new Float64Array(points.flat());
 const triangulation = new Delaunator(flat(POINTS));
 const diagramOf = (points: Points) => new Voronoi(new Delaunay(flat(points)), BOUNDS);
@@ -96,6 +97,12 @@ describe('Voronoi diagram', () => {
   // bisectors fall at 7.925 and 8.275, to the rounding of the doubles.
   it('gives points under a unit apart on one line a strip each', () => {
     expect(cellsOf([[7.75, 40.5], [8.1, 40.5], [8.45, 40.5]])).toEqual([[[7.925, 0], [7.925000000000011, 60], [0, 60], [0, 0]], [[7.925, 0], [8.274999999999999, 0], [8.274999999999991, 60], [7.925000000000011, 60]], [[8.274999999999999, 0], [100, 0], [100, 60], [8.275000000000006, 60]]]);
+  });
+
+  // Rounding puts the middle point a hair to the right; ordered by x, it came last and its strip
+  // overlapped the first point's. Along the line they run by y.
+  it('orders points on a nearly vertical line along it', () => {
+    expect(cellsOf([[50, 0], [50.00000000000001, 30], [50, 60]])).toEqual(NEAR_VERTICAL);
   });
 
   it('draws the bisectors between points on one line as the edges between their cells', () => {
