@@ -8,15 +8,15 @@ import { coordinate } from './curves.js';
 import type { Drawing } from './drawing.js';
 import { GAP, rectangle, type Rect } from './frame.js';
 import { alignTowards, fitSweep, polarFrame } from './geometry.js';
-import type { CheckedHierarchyChart, CheckedTreeNode, HierarchyDirection, NodeLinkDisplay, TreeLayout, TreeLinks, TreeNodeShape } from './hierarchy-series.js';
+import { axesOf, runsForward, toward, type Direction } from './direction.js';
+import type { CheckedHierarchyChart, CheckedTreeNode, NodeLinkDisplay, TreeLayout, TreeLinks, TreeNodeShape } from './hierarchy-series.js';
 import { branches, eachBefore } from './hierarchy-walk.js';
-import { LabelRoom, writeName, type Spot } from './label-room.js';
+import { LabelRoom, markNode, MOST_NAME_ROOM, widest, type Spot } from './label-room.js';
 import { POINT_SIZE, solid } from './marks.js';
 import { valueLabel } from './named-values.js';
 import { INK, type Paint } from './palette.js';
 import { unhandled } from './statistics/types.js';
 import { cluster, placedTree, radialSeparation, separation, tidy, type PlacedNode, type Separation } from './tree-geometry.js';
-import type { ChartNode } from './types.js';
 
 export type TreeSeries = Extract<CheckedHierarchyChart['series'][number], { display: NodeLinkDisplay }>;
 type PlacedTreeNode = PlacedNode<CheckedTreeNode>;
@@ -25,8 +25,6 @@ type PlacedTreeNode = PlacedNode<CheckedTreeNode>;
 const INSET = 2;
 /** How far a name is written from its node's centre: past the dot, and a little more. */
 const OFFSET = POINT_SIZE / 2 + INSET;
-/** The most of the plot a tree keeps for the names beyond its leaves, or before its root. */
-const MOST_ROOM = 1 / 4;
 /** How far each level of an indented tree is set in, at most, in units. */
 const INDENT = 14;
 /** How many times the chart's font size a word tree writes its largest value at. */
@@ -86,15 +84,11 @@ export function layoutTree(drawing: Drawing, series: TreeSeries, rect: Rect, pai
   const drawn = [{ node: root, color: INK, path: root.item.name }, ...below.map(({ node, paint, path }) => ({ node, color: paint.color, path }))];
   const room = new LabelRoom(drawing.lineHeight());
   for (const { node, color, path } of drawn) {
-    const marks: ChartNode[] = [];
     const mark = view.mark(node);
-    if (mark !== undefined) {
-      const key = [series.name, node.item.path];
-      marks.push(mark.filled ? drawing.shape(mark.shape, solid(color), key, series.style) : drawing.outline(mark.shape, { stroke: color }, key, series.style));
-    }
-    const written = [view.spot(node)].flat().reduce<ChartNode | undefined>((found, spot) => found ?? writeName(drawing, name(node), spot, rect, room), undefined);
-    if (written !== undefined) marks.push(written);
-    drawing.mark(node.item.value === undefined ? path : valueLabel({ name: path, value: node.item.value }), marks);
+    const key = [series.name, node.item.path];
+    const shape = mark === undefined ? undefined : mark.filled ? drawing.shape(mark.shape, solid(color), key, series.style) : drawing.outline(mark.shape, { stroke: color }, key, series.style);
+    const title = node.item.value === undefined ? path : valueLabel({ name: path, value: node.item.value });
+    markNode(drawing, title, shape, name(node), view.spot(node), rect, room);
   }
 }
 
@@ -141,41 +135,14 @@ function spread(series: TreeSeries, root: PlacedTreeNode, separate: Separation, 
 }
 
 /** How wide the widest of `texts` is written at the chart's font size. */
-function widest(drawing: Drawing, texts: readonly string[]): number {
-  return Math.max(0, ...texts.map((text) => drawing.width(text)));
-}
-
 function isLeaf(node: PlacedTreeNode): boolean {
   return node.children.length === 0;
 }
 
-/** How far a tree running `direction` reaches across its levels and along them; `horizontal` when the levels run across the chart. */
-function treeAxes(direction: HierarchyDirection, rect: Rect): { horizontal: boolean; across: number; along: number } {
-  const horizontal = direction === 'right' || direction === 'left';
-  const [width, height] = [rect.right - rect.left, rect.bottom - rect.top];
-  return { horizontal, across: horizontal ? height : width, along: horizontal ? width : height };
-}
-
 /** The frame of a tree running `direction`, its root `start` in from the plot's edge. Lines across the levels are straight. */
-function towardFrame(direction: HierarchyDirection, rect: Rect, start: number): Frame {
+function towardFrame(direction: Direction, rect: Rect, start: number): Frame {
   const project = (across: number, along: number) => toward(direction, rect, across, start + along);
   return { project, run: (from, to, along) => [project(from, along), project(to, along)] };
-}
-
-/** The point `along` the levels from the root and `across` them, for a tree running `direction`. */
-function toward(direction: HierarchyDirection, rect: Rect, across: number, along: number): Point {
-  switch (direction) {
-    case 'right':
-      return [rect.left + along, rect.top + across];
-    case 'left':
-      return [rect.right - along, rect.top + across];
-    case 'down':
-      return [rect.left + across, rect.top + along];
-    case 'up':
-      return [rect.left + across, rect.bottom - along];
-    default:
-      return unhandled(direction);
-  }
 }
 
 /** The frame of a tree laid straight onto the chart, its levels running right: along is x, across is y. */
@@ -183,14 +150,14 @@ const RIGHTWARD: Frame = { project: (across, along) => [along, across], run: (fr
 
 /**
  * A tree running `direction`, a dot at each node. A leaf's name goes beyond it and a parent's before
- * it, the leaves' and the root's in room kept at each end, at most MOST_ROOM of the plot.
+ * it, the leaves' and the root's in room kept at each end, at most MOST_NAME_ROOM of the plot.
  */
 function dotTreeView({ drawing, series, rect, root, nodes, name }: Context): View {
   const { direction, links } = series;
-  const { horizontal, across, along } = treeAxes(direction, rect);
-  const forward = direction === 'right' || direction === 'down' ? 1 : -1;
+  const { horizontal, across, along } = axesOf(direction, rect);
+  const forward = runsForward(direction) ? 1 : -1;
   const line = drawing.lineHeight();
-  const room = (named: readonly PlacedTreeNode[]) => Math.min(along * MOST_ROOM, OFFSET + INSET + (horizontal ? widest(drawing, named.map(name)) : line));
+  const room = (named: readonly PlacedTreeNode[]) => Math.min(along * MOST_NAME_ROOM, OFFSET + INSET + (horizontal ? widest(drawing, named.map(name)) : line));
   const start = room([root]);
   spread(series, root, separation, across, along - start - room(nodes.filter(isLeaf)));
   const frame = towardFrame(direction, rect, start);
@@ -247,7 +214,7 @@ function dotTreeView({ drawing, series, rect, root, nodes, name }: Context): Vie
  */
 function boxTreeView({ drawing, series, rect, root, nodes, name }: Context): View {
   const { direction, links } = series;
-  const { horizontal, across, along } = treeAxes(direction, rect);
+  const { horizontal, across, along } = axesOf(direction, rect);
   const line = lineOf(drawing);
   // Half a level at each end, for the first and the last boxes.
   const half = along / (2 * (Math.max(...nodes.map((node) => node.depth)) + 1));
@@ -353,8 +320,8 @@ function radialView({ drawing, series, rect, root, nodes, name }: Context): View
   const { startAngle, endAngle, links } = series;
   const { center, radius } = fitSweep(rect, startAngle, endAngle, 0);
   // Room at the rim for the leaves' names: as wide as the widest, or a line tall for one at the top or
-  // the bottom, at most MOST_ROOM of the radius.
-  const kept = Math.min(radius * MOST_ROOM - OFFSET, Math.max(widest(drawing, nodes.filter(isLeaf).map(name)), lineOf(drawing)));
+  // the bottom, at most MOST_NAME_ROOM of the radius.
+  const kept = Math.min(radius * MOST_NAME_ROOM - OFFSET, Math.max(widest(drawing, nodes.filter(isLeaf).map(name)), lineOf(drawing)));
   const rim = radius - OFFSET - kept;
   spread(series, root, radialSeparation, 1, rim);
   const { point } = polarFrame(center, radius, 0);

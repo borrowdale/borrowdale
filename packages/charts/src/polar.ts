@@ -18,6 +18,7 @@ import {
   RIM_SHARE,
   rimTicks,
   sliceShape,
+  splitArc,
   type PolarFrame,
 } from './geometry.js';
 import { loneDot, POINT_SIZE, runsOf, solid, valueCell, valueTitle } from './marks.js';
@@ -428,12 +429,11 @@ function circleOrArc(frame: PolarFrame, distance: number, from: number, to: numb
   if (whole) {
     return { kind: 'circle', cx, cy, diameter: 2 * distance };
   }
-  const at = (a: number): string => {
-    const [px, py] = frame.point(a, distance);
+  const at = (r: number, a: number): string => {
+    const [px, py] = frame.point(a, r);
     return `${coordinate(px)} ${coordinate(py)}`;
   };
-  const arc = (a: number): string => ` A${coordinate(distance)} ${coordinate(distance)} 0 0 1 ${at(a)}`;
-  return { kind: 'path', d: `M${at(from)}${arc((from + to) / 2)}${arc(to)}` };
+  return { kind: 'path', d: `M${at(distance, from)}${splitArc(at, distance, (from + to) / 2, to)}` };
 }
 
 /** Series that take a share of their own stand side by side in each category: the share of each, and how many. */

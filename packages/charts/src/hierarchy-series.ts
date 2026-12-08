@@ -2,6 +2,7 @@
 // or packed circles, which fill the plot by value, or as nodes joined by links: a tree, a radial tree,
 // an indented list or a word tree.
 import { checkSweep, MAX_CORNER_RADIUS, MAX_HOLE, MAX_NAME } from './check-axis.js';
+import { DIRECTIONS, type Direction } from './direction.js';
 import { boolean, color, fail, fields, list, MAX_VALUE, number, oneOf, text, unique, type Fields } from './read.js';
 import { readDisplay, type Choices } from './statistics/types.js';
 import type { SeriesBase } from './types.js';
@@ -38,9 +39,6 @@ export type TreemapTile = (typeof TILES)[number];
 /** How a treemap shows the parents of its leaves. */
 const PARENTS = ['hidden', 'nested', 'cascaded'] as const;
 export type TreemapParents = (typeof PARENTS)[number];
-/** The way an icicle's or a tree's levels run from the root: a flame graph runs `up`. */
-const DIRECTIONS = ['down', 'up', 'right', 'left'] as const;
-export type HierarchyDirection = (typeof DIRECTIONS)[number];
 /** How a tree spaces its nodes: `tidy` keeps each level on a line, `cluster` puts every leaf on the last. */
 const LAYOUTS = ['tidy', 'cluster'] as const;
 export type TreeLayout = (typeof LAYOUTS)[number];
@@ -81,7 +79,7 @@ interface HierarchyOptions {
    * The way the levels run from the root: `down`, `up` (an icicle running up is a flame graph), `right`
    * or `left`. An icicle runs `down` by default, a tree `right`.
    */
-  direction?: HierarchyDirection | undefined;
+  direction?: Direction | undefined;
   /** `tidy` (the default) keeps each level on a line; `cluster`, a dendrogram, puts every leaf on the last. */
   layout?: TreeLayout | undefined;
   /** How a parent is joined to each child: `straight`, `elbow` (at right angles) or `curved` (the default). */

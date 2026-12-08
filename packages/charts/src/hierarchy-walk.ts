@@ -2,7 +2,7 @@
 // the order siblings are drawn in, and each node's paint and tooltip path below the root. The two
 // visiting orders are a port of d3-hierarchy 3.1.3 (Copyright 2010-2026 Mike Bostock, ISC; see
 // THIRD_PARTY_NOTICES.md), from src/hierarchy/eachBefore.js and src/hierarchy/eachAfter.js.
-import { paints, type Paint } from './palette.js';
+import { ownPaint, type Paint } from './palette.js';
 
 /** What separates the names in a node's tooltip. */
 const PATH_SEPARATOR = ' › ';
@@ -64,7 +64,7 @@ export function branches<N extends { item: { name: string; color: string | undef
 ): Branching<N>[] {
   const drawn: Branching<N>[] = [];
   const visit = (node: N, inherited: Paint, names: readonly string[]): void => {
-    const paint = node.item.color === undefined ? inherited : paints([{ color: node.item.color, path: node.item.path }])[0]!;
+    const paint = node.item.color === undefined ? inherited : ownPaint(node.item.color);
     drawn.push({ node, paint, path: hierarchyPath(names) });
     for (const child of node.children) visit(child, paint, [...names, child.item.name]);
   };

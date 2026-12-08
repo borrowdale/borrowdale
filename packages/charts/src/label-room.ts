@@ -60,7 +60,7 @@ function overlaps(a: Rect, b: Rect): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
-/** Where a view writes a node's name, and how it is anchored there. */
+/** Where a layout writes a node's name, and how it is anchored there. */
 export interface Spot {
   x: number;
   y: number;
@@ -89,4 +89,32 @@ export function writeName(drawing: Drawing, text: string, spot: Spot, plot: Rect
   if (!inPlot || !room.clear(box)) return undefined;
   room.add(box);
   return drawing.textMark(fitted, { ...options, x: spot.x, y: spot.y });
+}
+
+/** The most of a plot's depth a layout keeps for the names beside its nodes, beyond a tree's ends. */
+export const MOST_NAME_ROOM = 1 / 4;
+
+/** How wide the widest of `texts` is written, or 0 for none. */
+export function widest(drawing: Drawing, texts: readonly string[]): number {
+  return Math.max(0, ...texts.map((text) => drawing.width(text)));
+}
+
+/**
+ * A node's mark, `title` its tooltip: its shape, where it has one, then its name, written at the first
+ * of `spots` where it fits, as `writeName` writes it. The caller makes the shape before this writes
+ * the name, so marks and names are made in drawing order.
+ */
+export function markNode(
+  drawing: Drawing,
+  title: string,
+  shape: ChartNode | undefined,
+  name: string,
+  spots: Spot | readonly Spot[] | undefined,
+  plot: Rect,
+  room: LabelRoom,
+): void {
+  const marks = shape === undefined ? [] : [shape];
+  const written = spots === undefined ? undefined : [spots].flat().reduce<ChartNode | undefined>((found, spot) => found ?? writeName(drawing, name, spot, plot, room), undefined);
+  if (written !== undefined) marks.push(written);
+  drawing.mark(title, marks);
 }
