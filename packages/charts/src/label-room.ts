@@ -1,7 +1,9 @@
 // Where labels already placed lie, so a new one can be kept from crossing them: a timeline's event
-// labels, a tree's names.
-import type { Extent } from './drawing.js';
+// labels, a tree's and a graph's names. And a name written where it fits, without crossing another.
+import type { TextAnchor, TextBaseline } from '@borrowdale/text';
+import type { Drawing, Extent } from './drawing.js';
 import type { Rect } from './frame.js';
+import type { ChartNode } from './types.js';
 
 // The side of a cell of the grid that finds labels near a new one: at least 64 units, and 4 lines,
 // so a label is in few cells whatever the font size.
@@ -56,4 +58,65 @@ function hasArea(box: Rect): boolean {
 
 function overlaps(a: Rect, b: Rect): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/** Where a layout writes a node's name, and how it is anchored there. */
+export interface Spot {
+  x: number;
+  y: number;
+  anchor: TextAnchor;
+  baseline: TextBaseline;
+  /** How wide it may be: it is cut short to fit. */
+  room: number;
+  fontSize?: number | undefined;
+  /** How tall it may be on the chart, turned as it is: it is left out where it is taller. */
+  height?: number | undefined;
+  /** Turns it about the spot, in degrees clockwise; `room` is then its length along the turned line. */
+  rotate?: number | undefined;
+}
+
+/**
+ * `text` written at `spot`, cut short to its room, and its box kept in `room`: nothing where no
+ * character fits, where a line is taller than the spot allows, or where it would cross a name
+ * written before it or leave the plot.
+ */
+export function writeName(drawing: Drawing, text: string, spot: Spot, plot: Rect, room: LabelRoom): ChartNode | undefined {
+  const fitted = drawing.fittedName(text, spot.room, spot.fontSize);
+  if (fitted === undefined) return undefined;
+  const options = { anchor: spot.anchor, baseline: spot.baseline, fontSize: spot.fontSize, rotate: spot.rotate };
+  const extent = drawing.extent(fitted, options);
+  if (spot.height !== undefined && extent.up + extent.down > spot.height) return undefined;
+  const box = boxAt(extent, spot.x, spot.y);
+  const inPlot = box.left >= plot.left && box.right <= plot.right && box.top >= plot.top && box.bottom <= plot.bottom;
+  if (!inPlot || !room.clear(box)) return undefined;
+  room.add(box);
+  return drawing.textMark(fitted, { ...options, x: spot.x, y: spot.y });
+}
+
+/** The most of a plot's depth a layout keeps for the names beside its nodes, beyond a tree's ends, around a ring or beside a line. */
+export const MOST_NAME_ROOM = 1 / 4;
+
+/** How wide the widest of `texts` is written, or 0 for none. */
+export function widest(drawing: Drawing, texts: readonly string[]): number {
+  return Math.max(0, ...texts.map((text) => drawing.width(text)));
+}
+
+/**
+ * A node's mark, `title` its tooltip: its shape, where it has one, then its name, written at the first
+ * of `spots` where it fits, as `writeName` writes it. The caller makes the shape before this writes
+ * the name, so marks and names are made in drawing order.
+ */
+export function markNode(
+  drawing: Drawing,
+  title: string,
+  shape: ChartNode | undefined,
+  name: string,
+  spots: Spot | readonly Spot[] | undefined,
+  plot: Rect,
+  room: LabelRoom,
+): void {
+  const marks = shape === undefined ? [] : [shape];
+  const written = spots === undefined ? undefined : [spots].flat().reduce<ChartNode | undefined>((found, spot) => found ?? writeName(drawing, name, spot, plot, room), undefined);
+  if (written !== undefined) marks.push(written);
+  drawing.mark(title, marks);
 }

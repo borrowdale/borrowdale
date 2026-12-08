@@ -115,14 +115,9 @@ export function sliceShape([cx, cy]: Point, radius: number, hole: number, from: 
     const [px, py] = onCircle(angle);
     return `${coordinate(cx + r * px)} ${coordinate(cy + r * py)}`;
   };
-  // An arc whose ends round to one point is dropped, by SVG and the stroke engine alike, as one arc
-  // over nearly a whole turn would be. So each edge is two arcs that meet at the middle of the
-  // slice, and neither sweeps more than half a turn.
+  // Each edge is two arcs meeting at the middle of the slice.
   const middle = (from + to) / 2;
-  const arcTo = (r: number, angle: number, clockwise: boolean): string =>
-    ` A${coordinate(r)} ${coordinate(r)} 0 0 ${clockwise ? 1 : 0} ${at(r, angle)}`;
-  const edge = (r: number, end: number, clockwise: boolean): string =>
-    `${arcTo(r, middle, clockwise)}${arcTo(r, end, clockwise)}`;
+  const edge = (r: number, end: number, clockwise: boolean): string => splitArc(at, r, middle, end, clockwise);
   if (whole) {
     // A ring: the outer and the inner circle, the inner a hole by the even-odd rule the engine fills
     // paths with.
@@ -136,6 +131,17 @@ export function sliceShape([cx, cy]: Point, radius: number, hole: number, from: 
   const start = hole === 0 ? `M${coordinate(cx)} ${coordinate(cy)} L${at(radius, from)}` : `M${at(radius, from)}`;
   const back = hole === 0 ? '' : ` L${at(hole, to)}${edge(hole, from, false)}`;
   return { kind: 'path', d: `${start}${edge(radius, to, true)}${back} Z` };
+}
+
+/**
+ * Path data for an arc of radius `r` from the point the path is at to the point at angle `end`, as two
+ * arcs meeting at angle `middle`, clockwise or not. An arc whose ends round to one point is dropped,
+ * by SVG and the stroke engine alike, as one arc over nearly a whole turn would be, so neither of the
+ * two sweeps more than half a turn. `at` writes the point at an angle of a circle, in the caller's unit.
+ */
+export function splitArc(at: (r: number, angle: number) => string, r: number, middle: number, end: number, clockwise = true): string {
+  const arcTo = (angle: number): string => ` A${coordinate(r)} ${coordinate(r)} 0 0 ${clockwise ? 1 : 0} ${at(r, angle)}`;
+  return `${arcTo(middle)}${arcTo(end)}`;
 }
 
 /**

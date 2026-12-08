@@ -6,13 +6,14 @@ import type { FunnelSeries } from './funnel-series.js';
 import type { LiquidSeries } from './liquid-series.js';
 import type { VennSeries } from './venn-series.js';
 import type { HierarchySeries } from './hierarchy-series.js';
+import type { GraphSeries } from './graph-series.js';
 
 /**
  * A chart, as plain data that can come from JSON. Its series' type picks its coordinate system, and
  * every series must draw in the same one, with that system's axes: `x` and `y` for cartesian
  * series, `angle` (and optionally `radius`) for polar series (radar, rose, radial bar, polar line,
  * area and scatter), optionally `angle` for a gauge, optionally `time` for a timeline, none for a
- * pie.
+ * pie, a Venn diagram, a hierarchy or a graph.
  */
 export interface ChartSpec {
   width: number;
@@ -876,7 +877,8 @@ export type Series =
   | FunnelSeries
   | LiquidSeries
   | VennSeries
-  | HierarchySeries;
+  | HierarchySeries
+  | GraphSeries;
 
 export type SeriesType = Series['type'];
 

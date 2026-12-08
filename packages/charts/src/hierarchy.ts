@@ -8,7 +8,8 @@ import type { Drawing } from './drawing.js';
 import { assertRoom, rectangle, type Rect } from './frame.js';
 import { fitSweep, onCircle, RADIANS, sliceShape } from './geometry.js';
 import { binary, dice, pack, partition, placed, slice, sliceDice, squarify, treemap, type LaidOut, type Tiling } from './hierarchy-geometry.js';
-import { isNodeLink, type CheckedHierarchyChart, type CheckedNode, type HierarchyDirection, type TreemapTile } from './hierarchy-series.js';
+import type { Direction } from './direction.js';
+import { isNodeLink, type CheckedHierarchyChart, type CheckedNode, type TreemapTile } from './hierarchy-series.js';
 import { layoutTree, type TreeSeries } from './hierarchy-tree.js';
 import { branches } from './hierarchy-walk.js';
 import { valueLabel } from './named-values.js';
@@ -163,7 +164,7 @@ function drawerOf(drawing: Drawing, series: Hierarchy, rect: Rect, root: LaidNod
 }
 
 /** An icicle node's rectangle: its band and its span across it, turned to its direction. */
-function icicleBox(node: LaidNode, direction: HierarchyDirection, rect: Rect): Rect {
+function icicleBox(node: LaidNode, direction: Direction, rect: Rect): Rect {
   switch (direction) {
     case 'down':
       return { left: rect.left + node.x0, right: rect.left + node.x1, top: rect.top + node.y0, bottom: rect.top + node.y1 };

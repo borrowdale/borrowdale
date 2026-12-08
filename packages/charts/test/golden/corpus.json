@@ -17605,5 +17605,784 @@
     }
    ]
   }
+ },
+ {
+  "name": "sankey",
+  "spec": {
+   "width": 640,
+   "height": 400,
+   "title": "A household's month of money (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Money",
+     "display": "sankey",
+     "nodes": [
+      {
+       "name": "Salary",
+       "group": "Income"
+      },
+      {
+       "name": "Side work",
+       "group": "Income"
+      },
+      {
+       "name": "Budget"
+      },
+      {
+       "name": "Rent",
+       "group": "Spending"
+      },
+      {
+       "name": "Food",
+       "group": "Spending"
+      },
+      {
+       "name": "Transport",
+       "group": "Spending"
+      },
+      {
+       "name": "Other",
+       "group": "Spending"
+      },
+      {
+       "name": "Savings",
+       "group": "Saving"
+      },
+      {
+       "name": "Pension",
+       "group": "Saving"
+      },
+      {
+       "name": "Holidays",
+       "group": "Saving"
+      }
+     ],
+     "data": [
+      {
+       "source": "Salary",
+       "target": "Budget",
+       "value": 3200
+      },
+      {
+       "source": "Side work",
+       "target": "Budget",
+       "value": 600
+      },
+      {
+       "source": "Budget",
+       "target": "Rent",
+       "value": 1300
+      },
+      {
+       "source": "Budget",
+       "target": "Food",
+       "value": 600
+      },
+      {
+       "source": "Budget",
+       "target": "Transport",
+       "value": 300
+      },
+      {
+       "source": "Budget",
+       "target": "Other",
+       "value": 700
+      },
+      {
+       "source": "Budget",
+       "target": "Savings",
+       "value": 900
+      },
+      {
+       "source": "Savings",
+       "target": "Pension",
+       "value": 500
+      },
+      {
+       "source": "Savings",
+       "target": "Holidays",
+       "value": 400
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "vertical-sankey",
+  "spec": {
+   "width": 480,
+   "height": 480,
+   "title": "Energy from source to use, in units (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Energy",
+     "display": "sankey",
+     "direction": "down",
+     "align": "center",
+     "data": [
+      {
+       "source": "Gas",
+       "target": "Power stations",
+       "value": 40
+      },
+      {
+       "source": "Coal",
+       "target": "Power stations",
+       "value": 8
+      },
+      {
+       "source": "Wind",
+       "target": "Power stations",
+       "value": 28
+      },
+      {
+       "source": "Solar",
+       "target": "Power stations",
+       "value": 6
+      },
+      {
+       "source": "Nuclear",
+       "target": "Power stations",
+       "value": 14
+      },
+      {
+       "source": "Gas",
+       "target": "Heating",
+       "value": 30
+      },
+      {
+       "source": "Oil",
+       "target": "Transport",
+       "value": 45
+      },
+      {
+       "source": "Power stations",
+       "target": "Homes",
+       "value": 34
+      },
+      {
+       "source": "Power stations",
+       "target": "Industry",
+       "value": 38
+      },
+      {
+       "source": "Power stations",
+       "target": "Transport",
+       "value": 4
+      },
+      {
+       "source": "Power stations",
+       "target": "Losses",
+       "value": 20
+      },
+      {
+       "source": "Heating",
+       "target": "Homes",
+       "value": 30
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "sankey-upward",
+  "spec": {
+   "width": 480,
+   "height": 480,
+   "title": "A household's month of money, flowing up (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Money",
+     "display": "sankey",
+     "direction": "up",
+     "align": "start",
+     "nodes": [
+      {
+       "name": "Salary",
+       "group": "Income"
+      },
+      {
+       "name": "Side work",
+       "group": "Income"
+      },
+      {
+       "name": "Budget"
+      },
+      {
+       "name": "Rent",
+       "group": "Spending"
+      },
+      {
+       "name": "Food",
+       "group": "Spending"
+      },
+      {
+       "name": "Transport",
+       "group": "Spending"
+      },
+      {
+       "name": "Other",
+       "group": "Spending"
+      },
+      {
+       "name": "Savings",
+       "group": "Saving"
+      },
+      {
+       "name": "Pension",
+       "group": "Saving"
+      },
+      {
+       "name": "Holidays",
+       "group": "Saving"
+      }
+     ],
+     "data": [
+      {
+       "source": "Salary",
+       "target": "Budget",
+       "value": 3200
+      },
+      {
+       "source": "Side work",
+       "target": "Budget",
+       "value": 600
+      },
+      {
+       "source": "Budget",
+       "target": "Rent",
+       "value": 1300
+      },
+      {
+       "source": "Budget",
+       "target": "Food",
+       "value": 600
+      },
+      {
+       "source": "Budget",
+       "target": "Transport",
+       "value": 300
+      },
+      {
+       "source": "Budget",
+       "target": "Other",
+       "value": 700
+      },
+      {
+       "source": "Budget",
+       "target": "Savings",
+       "value": 900
+      },
+      {
+       "source": "Savings",
+       "target": "Pension",
+       "value": 500
+      },
+      {
+       "source": "Savings",
+       "target": "Holidays",
+       "value": 400
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "sankey-right-to-left",
+  "spec": {
+   "width": 640,
+   "height": 400,
+   "title": "Energy flowing right to left, ends aligned (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Energy",
+     "display": "sankey",
+     "direction": "left",
+     "align": "end",
+     "dataLabels": true,
+     "data": [
+      {
+       "source": "Gas",
+       "target": "Power stations",
+       "value": 40
+      },
+      {
+       "source": "Coal",
+       "target": "Power stations",
+       "value": 8
+      },
+      {
+       "source": "Wind",
+       "target": "Power stations",
+       "value": 28
+      },
+      {
+       "source": "Solar",
+       "target": "Power stations",
+       "value": 6
+      },
+      {
+       "source": "Nuclear",
+       "target": "Power stations",
+       "value": 14
+      },
+      {
+       "source": "Gas",
+       "target": "Heating",
+       "value": 30
+      },
+      {
+       "source": "Oil",
+       "target": "Transport",
+       "value": 45
+      },
+      {
+       "source": "Power stations",
+       "target": "Homes",
+       "value": 34
+      },
+      {
+       "source": "Power stations",
+       "target": "Industry",
+       "value": 38
+      },
+      {
+       "source": "Power stations",
+       "target": "Transport",
+       "value": 4
+      },
+      {
+       "source": "Power stations",
+       "target": "Losses",
+       "value": 20
+      },
+      {
+       "source": "Heating",
+       "target": "Homes",
+       "value": 30
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "chord-diagram",
+  "spec": {
+   "width": 480,
+   "height": 480,
+   "title": "Students moving between subjects (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Students",
+     "display": "chord",
+     "nodes": [
+      {
+       "name": "Maths",
+       "group": "Numbers"
+      },
+      {
+       "name": "Computing",
+       "group": "Numbers"
+      },
+      {
+       "name": "Physics",
+       "group": "Sciences"
+      },
+      {
+       "name": "Chemistry",
+       "group": "Sciences"
+      },
+      {
+       "name": "Biology",
+       "group": "Sciences"
+      }
+     ],
+     "data": [
+      {
+       "source": "Maths",
+       "target": "Physics",
+       "value": 30
+      },
+      {
+       "source": "Physics",
+       "target": "Maths",
+       "value": 12
+      },
+      {
+       "source": "Maths",
+       "target": "Computing",
+       "value": 25
+      },
+      {
+       "source": "Computing",
+       "target": "Maths",
+       "value": 8
+      },
+      {
+       "source": "Chemistry",
+       "target": "Biology",
+       "value": 22
+      },
+      {
+       "source": "Biology",
+       "target": "Chemistry",
+       "value": 15
+      },
+      {
+       "source": "Physics",
+       "target": "Chemistry",
+       "value": 9
+      },
+      {
+       "source": "Chemistry",
+       "target": "Physics",
+       "value": 6
+      },
+      {
+       "source": "Biology",
+       "target": "Maths",
+       "value": 4
+      },
+      {
+       "source": "Computing",
+       "target": "Physics",
+       "value": 5
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "directed-chord-diagram",
+  "spec": {
+   "width": 480,
+   "height": 480,
+   "title": "Students moving between subjects, one way each (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Students",
+     "display": "chord",
+     "links": "arrow",
+     "data": [
+      {
+       "source": "Maths",
+       "target": "Physics",
+       "value": 30
+      },
+      {
+       "source": "Physics",
+       "target": "Maths",
+       "value": 12
+      },
+      {
+       "source": "Maths",
+       "target": "Computing",
+       "value": 25
+      },
+      {
+       "source": "Computing",
+       "target": "Maths",
+       "value": 8
+      },
+      {
+       "source": "Chemistry",
+       "target": "Biology",
+       "value": 22
+      },
+      {
+       "source": "Biology",
+       "target": "Chemistry",
+       "value": 15
+      },
+      {
+       "source": "Physics",
+       "target": "Chemistry",
+       "value": 9
+      },
+      {
+       "source": "Chemistry",
+       "target": "Physics",
+       "value": 6
+      },
+      {
+       "source": "Biology",
+       "target": "Maths",
+       "value": 4
+      },
+      {
+       "source": "Computing",
+       "target": "Physics",
+       "value": 5
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "non-ribbon-chord-diagram",
+  "spec": {
+   "width": 480,
+   "height": 480,
+   "title": "Which library imports which (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Imports",
+     "display": "chord",
+     "links": "line",
+     "padding": 8,
+     "data": [
+      {
+       "source": "app",
+       "target": "router",
+       "value": 1
+      },
+      {
+       "source": "app",
+       "target": "store",
+       "value": 1
+      },
+      {
+       "source": "app",
+       "target": "ui",
+       "value": 1
+      },
+      {
+       "source": "router",
+       "target": "history",
+       "value": 1
+      },
+      {
+       "source": "store",
+       "target": "immutable",
+       "value": 1
+      },
+      {
+       "source": "ui",
+       "target": "icons",
+       "value": 1
+      },
+      {
+       "source": "ui",
+       "target": "theme",
+       "value": 1
+      },
+      {
+       "source": "theme",
+       "target": "colour",
+       "value": 1
+      },
+      {
+       "source": "icons",
+       "target": "colour",
+       "value": 1
+      },
+      {
+       "source": "store",
+       "target": "history",
+       "value": 1
+      },
+      {
+       "source": "app",
+       "target": "theme",
+       "value": 1
+      },
+      {
+       "source": "ui",
+       "target": "router",
+       "value": 1
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "arc-diagram",
+  "spec": {
+   "width": 640,
+   "height": 320,
+   "title": "Characters sharing scenes (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Scenes",
+     "display": "arc",
+     "nodes": [
+      {
+       "name": "Ada",
+       "group": "Hall family"
+      },
+      {
+       "name": "Ben",
+       "group": "Hall family"
+      },
+      {
+       "name": "Cleo",
+       "group": "Hall family"
+      },
+      {
+       "name": "Dan"
+      },
+      {
+       "name": "Eve",
+       "group": "Moss family"
+      },
+      {
+       "name": "Finn"
+      },
+      {
+       "name": "Gus",
+       "group": "Moss family"
+      },
+      {
+       "name": "Hal",
+       "group": "Moss family"
+      }
+     ],
+     "dataLabels": true,
+     "data": [
+      {
+       "source": "Ada",
+       "target": "Ben",
+       "value": 6
+      },
+      {
+       "source": "Ada",
+       "target": "Cleo",
+       "value": 4
+      },
+      {
+       "source": "Ben",
+       "target": "Cleo",
+       "value": 3
+      },
+      {
+       "source": "Ada",
+       "target": "Dan",
+       "value": 2
+      },
+      {
+       "source": "Cleo",
+       "target": "Eve",
+       "value": 5
+      },
+      {
+       "source": "Dan",
+       "target": "Eve",
+       "value": 1
+      },
+      {
+       "source": "Ben",
+       "target": "Finn",
+       "value": 2
+      },
+      {
+       "source": "Eve",
+       "target": "Gus",
+       "value": 3
+      },
+      {
+       "source": "Finn",
+       "target": "Gus",
+       "value": 2
+      },
+      {
+       "source": "Ada",
+       "target": "Gus",
+       "value": 1
+      },
+      {
+       "source": "Cleo",
+       "target": "Hal",
+       "value": 2
+      },
+      {
+       "source": "Gus",
+       "target": "Hal",
+       "value": 4
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "vertical-arc-diagram",
+  "spec": {
+   "width": 360,
+   "height": 480,
+   "title": "Which library imports which (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Imports",
+     "display": "arc",
+     "orientation": "vertical",
+     "data": [
+      {
+       "source": "app",
+       "target": "router"
+      },
+      {
+       "source": "app",
+       "target": "store"
+      },
+      {
+       "source": "app",
+       "target": "ui"
+      },
+      {
+       "source": "router",
+       "target": "history"
+      },
+      {
+       "source": "store",
+       "target": "immutable"
+      },
+      {
+       "source": "ui",
+       "target": "icons"
+      },
+      {
+       "source": "ui",
+       "target": "theme"
+      },
+      {
+       "source": "theme",
+       "target": "colour"
+      },
+      {
+       "source": "icons",
+       "target": "colour"
+      },
+      {
+       "source": "store",
+       "target": "history"
+      },
+      {
+       "source": "app",
+       "target": "theme"
+      },
+      {
+       "source": "ui",
+       "target": "router"
+      }
+     ]
+    }
+   ]
+  }
  }
 ]

@@ -63,6 +63,7 @@ import { checkUnitsChart, readUnits, UNITS_DISPLAYS, type CheckedUnitsChart } fr
 import { checkFunnelChart, FUNNEL_DISPLAYS, readFunnel, type CheckedFunnelChart } from './funnel-series.js';
 import { checkLiquidChart, readLiquid, type CheckedLiquidChart } from './liquid-series.js';
 import { checkVennChart, readVenn, type CheckedVennChart } from './venn-series.js';
+import { checkGraphChart, GRAPH_DISPLAYS, readGraph, type CheckedGraphChart } from './graph-series.js';
 import { checkHierarchyChart, HIERARCHY_DISPLAYS, readHierarchy, type CheckedHierarchyChart } from './hierarchy-series.js';
 import type { ColorScale } from './color-scale.js';
 import {
@@ -90,7 +91,7 @@ const MIN_NEEDLE = 0.1;
 const DEFAULT_NEEDLE = 0.8;
 const MAX_BANDS = 100;
 
-export type System = 'cartesian' | 'polar' | 'pie' | 'gauge' | 'timeline' | 'calendar' | 'units' | 'funnel' | 'liquid' | 'venn' | 'hierarchy';
+export type System = 'cartesian' | 'polar' | 'pie' | 'gauge' | 'timeline' | 'calendar' | 'units' | 'funnel' | 'liquid' | 'venn' | 'hierarchy' | 'graph';
 
 type ReservePoints = (count: number) => void;
 const categoryValues = (reserve: ReservePoints) =>
@@ -378,6 +379,7 @@ const SERIES_RULES = {
   liquid: { system: 'liquid', keys: ['value', 'shape', 'waves'], read: readLiquid },
   venn: { system: 'venn', keys: ['data', 'dataLabels'], read: readVenn },
   hierarchy: { system: 'hierarchy', keys: displayKeys(HIERARCHY_DISPLAYS), read: readHierarchy },
+  graph: { system: 'graph', keys: displayKeys(GRAPH_DISPLAYS), read: readGraph },
 } as const satisfies Record<SeriesType, Rule>;
 
 type Rules = typeof SERIES_RULES;
@@ -490,7 +492,8 @@ export type CheckedChart =
   | CheckedFunnelChart
   | CheckedLiquidChart
   | CheckedVennChart
-  | CheckedHierarchyChart;
+  | CheckedHierarchyChart
+  | CheckedGraphChart;
 
 /**
  * Throws a named error, starting "Invalid chart:" and naming the place in the spec, for anything that
@@ -554,6 +557,8 @@ function checkSystem(r: Fields, base: CheckedChartBase, series: CheckedSeries[],
       return checkVennChart(r, base, seriesOf(series, 'venn'));
     case 'hierarchy':
       return checkHierarchyChart(r, base, seriesOf(series, 'hierarchy'));
+    case 'graph':
+      return checkGraphChart(r, base, seriesOf(series, 'graph'));
   }
 }
 

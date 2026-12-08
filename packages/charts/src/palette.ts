@@ -7,6 +7,8 @@ import { fail } from './read.js';
 // are used they come round again with the next hachure angle, so no two entries look the same.
 const COLORS = ['#e69f00', '#56b4e9', '#009e73', '#0072b2', '#d55e00', '#cc79a7', '#f0e442'];
 const ANGLES = [-41, 49, -11, 79];
+/** How many entries the palette tells apart, each by its colour and hatching. */
+export const PALETTE_PAIRS = COLORS.length * ANGLES.length;
 
 /** The colour of axes, ticks and text. */
 export const INK = '#333';
@@ -31,11 +33,10 @@ export function paints(entries: readonly { color: string | undefined; path: stri
   let next = 0;
   return entries.map(({ color, path }) => {
     if (color !== undefined) {
-      return { color, hachureAngle: ANGLES[0]! };
+      return ownPaint(color);
     }
-    if (next >= COLORS.length * ANGLES.length) {
-      const pairs = COLORS.length * ANGLES.length;
-      fail(path, `needs a color: the ${pairs} colour and hatching pairs of the palette are used up`);
+    if (next >= PALETTE_PAIRS) {
+      fail(path, `needs a color: the ${PALETTE_PAIRS} colour and hatching pairs of the palette are used up`);
     }
     const paint = { color: COLORS[next % COLORS.length]!, hachureAngle: ANGLES[Math.floor(next / COLORS.length)]! };
     next++;
@@ -51,12 +52,27 @@ const HACHURE_GAP = 4;
  * A style's own `hachureGap` or `strokeWidth` is not considered. A thinner one is outlined instead.
  */
 export function hatchable(polygon: readonly Point[]): boolean {
-  return thickness(polygon) >= HACHURE_GAP;
+  return hatchableWidth(thickness(polygon));
+}
+
+/** Whether a band or ribbon this many units wide is thick enough to show its hachure, as `hatchable` asks. */
+export function hatchableWidth(width: number): boolean {
+  return width >= HACHURE_GAP;
+}
+
+/** The paint of an entry with its own colour: the colour, hatched at the palette's first angle. */
+export function ownPaint(color: string): Paint {
+  return { color, hachureAngle: ANGLES[0]! };
 }
 
 /** A shape filled with hachure lines and outlined in the paint's colour. */
 export function hatched({ color, hachureAngle }: Paint): SketchStyle {
   return { stroke: color, fill: color, fillStyle: 'hachure', hachureAngle };
+}
+
+/** As `hatched`, with half as many lines: for flows between marks, which then stand out from them. */
+export function hatchedLightly(paint: Paint): SketchStyle {
+  return { ...hatched(paint), hachureGap: 2 * HACHURE_GAP };
 }
 
 /**
