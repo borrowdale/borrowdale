@@ -1,5 +1,5 @@
-// The named values a pie, a unit chart or a funnel shows: read alike, coloured alike by name, and
-// written alike as labels and tooltips.
+// The named values a pie, a unit chart, a funnel or a word cloud shows: read alike, and written alike
+// as labels and tooltips; coloured alike by name, except a word cloud's, coloured by group.
 import { MAX_CATEGORIES, MAX_NAME } from './check-axis.js';
 import { color, fail, fields, list, MAX_VALUE, number, show, text, unique, type Fields } from './read.js';
 import { formatNumber, formatValue, PLAIN_FORMAT } from './scale.js';
@@ -11,14 +11,14 @@ export interface NamedValue {
 }
 
 /**
- * A series' `data`: 1 to 1,000 items, each with a unique name of at most 100 characters, a value
- * from 0 to 1e15 and an optional colour, and at least one value above 0. `more` reads the keys a type
- * adds, which `keys` lists.
+ * A series' `data`: 1 to `most` items (1,000 unless a type allows fewer), each with a unique name of
+ * at most 100 characters, a value from 0 to 1e15 and an optional colour, and at least one value above
+ * 0. `more` reads the keys a type adds, which `keys` lists.
  */
 export function readNamedValues<X extends object>(
-  r: Fields, path: string, reserve: (count: number) => void, keys: readonly string[], more: (item: Fields) => X,
+  r: Fields, path: string, reserve: (count: number) => void, keys: readonly string[], more: (item: Fields) => X, most = MAX_CATEGORIES,
 ): (NamedValue & X)[] {
-  const data = r.required('data', list(1, MAX_CATEGORIES, (itemPath, raw) => {
+  const data = r.required('data', list(1, most, (itemPath, raw) => {
     const item = fields(itemPath, raw);
     item.allow(['name', 'value', 'color', ...keys]);
     return {

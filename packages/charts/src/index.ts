@@ -79,6 +79,7 @@ export type { UnitsCategory, UnitsSeries } from './units-series.js';
 export type { FunnelSeries, FunnelStage } from './funnel-series.js';
 export type { LiquidSeries } from './liquid-series.js';
 export type { VennArea, VennSeries } from './venn-series.js';
-export type { HierarchyDisplay, HierarchyNode, HierarchySeries, TreeNode } from './hierarchy-series.js';
+export type { BundleEdge, HierarchyDisplay, HierarchyNode, HierarchySeries, TreeNode } from './hierarchy-series.js';
 export type { ChordLinks, GraphDisplay, GraphEdge, GraphNode, GraphSeries, NetworkLinks } from './graph-series.js';
+export type { WordCloudSeries, WordCloudShape, WordCloudWord } from './word-cloud-series.js';
 export { hierarchyPath } from './hierarchy-walk.js';

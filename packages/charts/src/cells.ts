@@ -46,7 +46,7 @@ export function drawHeatmap(context: MarkContext, entry: Heatmap): void {
       const label = drawing.label(color.format(cell.value), (left + right) / 2, (top + bottom) / 2, frame.plot, `${entry.path}.dataLabels`);
       // Written on the cell, so in an ink that stands out from it; a circle can leave it on the page.
       const ink = shape && entry.display !== 'circle' ? inkOn(color.color(cell.value)) : undefined;
-      nodes.push(ink && label.kind === 'text' ? { ...label, fill: ink } : label);
+      nodes.push(ink ? { ...label, fill: ink } : label);
     }
     const place = entry.display === 'hex'
       ? `${cell.given[0]}, ${cell.given[1]}`

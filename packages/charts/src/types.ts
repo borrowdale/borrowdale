@@ -7,13 +7,14 @@ import type { LiquidSeries } from './liquid-series.js';
 import type { VennSeries } from './venn-series.js';
 import type { HierarchySeries } from './hierarchy-series.js';
 import type { GraphSeries } from './graph-series.js';
+import type { WordCloudSeries } from './word-cloud-series.js';
 
 /**
  * A chart, as plain data that can come from JSON. Its series' type picks its coordinate system, and
  * every series must draw in the same one, with that system's axes: `x` and `y` for cartesian
  * series, `angle` (and optionally `radius`) for polar series (radar, rose, radial bar, polar line,
  * area and scatter), optionally `angle` for a gauge, optionally `time` for a timeline, none for a
- * pie, a Venn diagram, a hierarchy or a graph.
+ * pie, a Venn diagram, a hierarchy, a graph or a word cloud.
  */
 export interface ChartSpec {
   width: number;
@@ -31,7 +32,8 @@ export interface ChartSpec {
   legend?: LegendPosition | undefined;
   /**
    * Applies to every shape the chart draws, axes too, under each series' own `style`. Its `stroke`,
-   * `fill` and `strokeLineDash` replace every series' `color` and `dash`. It takes no `seed`. Its
+   * `fill` and `strokeLineDash` replace every series' `color` and `dash`, except that a word cloud's
+   * words take the `stroke` only under a `fill` of `none`. It takes no `seed`. Its
    * `stroke` and `fill` must be colours, as for a series' `color`, and `strokeWidth` and
    * `fillWeight` 0 to 100.
    */
@@ -376,7 +378,8 @@ export interface SeriesBase {
   /**
    * Overrides the colour picked from the palette: a hex code, a name, `rgb()`, `rgba()`, `hsl()`
    * or `hsla()`, at most 100 characters. A `stroke` or `fill` in the chart's `style` or the
-   * series' own replaces it in turn.
+   * series' own replaces it in turn, though a word cloud's words take a `stroke` only under a `fill`
+   * of `none`.
    */
   color?: string | undefined;
   /** Core style options for the series' shapes, over the chart's `style`, `color` and `dash`. */
@@ -878,7 +881,8 @@ export type Series =
   | LiquidSeries
   | VennSeries
   | HierarchySeries
-  | GraphSeries;
+  | GraphSeries
+  | WordCloudSeries;
 
 export type SeriesType = Series['type'];
 

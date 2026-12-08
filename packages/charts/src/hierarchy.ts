@@ -1,15 +1,17 @@
 // Lays out a hierarchy: the tree placed by its display's layout and scaled to the chart. A tree drawn
-// as nodes and links is laid out by `layoutTree`. Otherwise each node below the root is drawn as a
-// rectangle, a ring segment, a circle or a Voronoi cell in its branch's paint, with its path and value
-// as its tooltip, except a parent in a treemap that is not nested. Its name is written inside it where
-// it fits, except in a packed or Voronoi parent, where it would lie over the children.
+// as nodes and links is laid out by `layoutTree`, and an edge bundling by `layoutEdgeBundling`.
+// Otherwise each node below the root is drawn as a rectangle, a ring segment, a circle or a Voronoi
+// cell in its branch's paint, with its path and value as its tooltip, except a parent in a treemap
+// that is not nested. Its name is written inside it where it fits, except in a packed or Voronoi
+// parent, where it would lie over the children.
 import type { Point, Shape } from '@borrowdale/core';
 import type { Drawing } from './drawing.js';
 import { assertRoom, rectangle, type Rect } from './frame.js';
 import { fitSweep, onCircle, RADIANS, sliceShape } from './geometry.js';
 import { binary, dice, pack, partition, placed, slice, sliceDice, squarify, treemap, type LaidOut, type Tiling } from './hierarchy-geometry.js';
 import type { Direction } from './direction.js';
-import { isNodeLink, type CheckedHierarchyChart, type CheckedNode, type TreemapTile } from './hierarchy-series.js';
+import { layoutEdgeBundling, type BundlingSeries } from './edge-bundling.js';
+import { isBundling, isNodeLink, type CheckedHierarchyChart, type CheckedNode, type TreemapTile } from './hierarchy-series.js';
 import { layoutTree, type TreeSeries } from './hierarchy-tree.js';
 import { branches } from './hierarchy-walk.js';
 import { valueLabel } from './named-values.js';
@@ -19,7 +21,7 @@ import { unhandled } from './statistics/types.js';
 import type { ChartNode } from './types.js';
 import { voronoiTreemap } from './voronoi-treemap.js';
 
-type Hierarchy = Exclude<CheckedHierarchyChart['series'][number], TreeSeries>;
+type Hierarchy = Exclude<CheckedHierarchyChart['series'][number], TreeSeries | BundlingSeries>;
 type LaidNode = LaidOut<CheckedNode>;
 
 const TILINGS = { squarify, binary, dice, slice, sliceDice } as const satisfies Record<TreemapTile, Tiling>;
@@ -40,6 +42,7 @@ export function layoutHierarchy(drawing: Drawing, chart: CheckedHierarchyChart, 
   assertRoom(rect, chart.width, chart.height);
   const series = chart.series[0]!;
   if (isTree(series)) return layoutTree(drawing, series, rect, paintOf);
+  if (isEdgeBundling(series)) return layoutEdgeBundling(drawing, series, rect, paintOf);
   const root = placed(series.root, series.sort);
   const draw = drawerOf(drawing, series, rect, root);
   // The hatching turns LEVEL_TURN degrees on every other level.
@@ -59,6 +62,10 @@ export function layoutHierarchy(drawing: Drawing, chart: CheckedHierarchyChart, 
 
 function isTree(series: CheckedHierarchyChart['series'][number]): series is TreeSeries {
   return isNodeLink(series.display);
+}
+
+function isEdgeBundling(series: CheckedHierarchyChart['series'][number]): series is BundlingSeries {
+  return isBundling(series.display);
 }
 
 /** What a node is drawn as (nothing when it has no size), whether it is filled, and the box its name may go in. */

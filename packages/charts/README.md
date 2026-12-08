@@ -63,6 +63,7 @@ default branch:
 | `venn`, one | none |
 | `hierarchy`, one | none |
 | `graph`, one | none |
+| `wordCloud`, one | none |
 
 | `type` | `data` | Options |
 |---|---|---|
@@ -91,8 +92,9 @@ default branch:
 | `funnel` | `{ name, value, color? }` stages, in order | `display`: `funnel`, `pyramid`, `funnelArea` or `pictorialStacked`; see [funnels](#funnels) |
 | `liquid` | `value`, a level from 0 to 1 | `shape`: `circle` (default) or `rectangle`; `waves`; see [liquid fills](#liquid-fills) |
 | `venn` | `{ sets, value, color? }`: each set, and each overlap of sets | `dataLabels`; see [Venn diagrams](#venn-diagrams) |
-| `hierarchy` | `{ name, value?, color?, children?, length? }`, the root of a tree | `display`: `treemap`, `sunburst`, `icicle`, `pack`, `voronoi`, `tree`, `radialTree`, `indentedTree` or `wordTree`; `dataLabels`; see [hierarchies](#hierarchies) |
+| `hierarchy` | `{ name, value?, color?, children?, length? }`, the root of a tree | `display`: `treemap`, `sunburst`, `icicle`, `pack`, `voronoi`, `tree`, `radialTree`, `indentedTree`, `wordTree` or `edgeBundling`; `edges`; `dataLabels`; see [hierarchies](#hierarchies) |
 | `graph` | `{ source, target, value? }` edges between named nodes | `display`: `sankey`, `chord`, `arc`, `network` or `tangledTree`; `nodes`; `dataLabels`; see [graphs](#graphs) |
+| `wordCloud` | `{ name, value, color?, group? }` words | `fontSizes`, `angles`, `shape`; see [word clouds](#word-clouds) |
 
 A slice's `offset` (0 to 0.5 of the radius) pulls it out from the centre. Give every slice of a pie
 a `radius`, or none: each slice then reaches out in proportion to it, the largest to the full
@@ -586,8 +588,9 @@ gives its own `color`, which its descendants then take. The legend lists the bra
 included, and the hatching turns 45 degrees on every other level, so a parent and its child never
 hatch alike, and no node hatches like another branch's legend entry unless its own `color` repeats a
 palette colour. A tree draws its dots solid and its boxes as outlines in the same colours, and a
-word tree writes its words in ink, its links in their branches' colours. `display` picks the
-drawing:
+word tree writes its words in ink, its links in their branches' colours. Dots, links and an edge
+bundling's edges carry a branch's colour without its hatching, so past seven branches they repeat
+colours, which only the legend's hatching tells apart. `display` picks the drawing:
 
 ```js
 const spec = {
@@ -620,16 +623,19 @@ const spec = {
 | `radialTree` | the same around a circle, the root at its centre and a level to a ring | `startAngle` and `endAngle`; `layout`, `links` and `distance`, as for `tree` |
 | `indentedTree` | each node in a row of its own, below its parent and set in by its depth, as a file browser lists a folder | |
 | `wordTree` | each node as its word, from the chart's font size for a value of 0 or none to twice it for the largest value, a level to a column | |
+| `edgeBundling` | each leaf as a dot round a circle, and each of its `edges` as a curve bundled along the tree (see below) | `edges`; `startAngle` and `endAngle` |
 
 The first five displays fill the plot by value; the root is not drawn, every leaf needs a value, 0
-or more, and they must add up to more than 0. The last four draw the tree as nodes and links: the
-root is drawn too, in ink, and a leaf may leave out its `value`, as an organisation chart's do. A
+or more, and they must add up to more than 0. A `pack` of leaves alone, every child of the root a
+leaf, draws packed bubbles: a circle for each value. The next four draw the tree as nodes and links:
+the root is drawn too, in ink, and a leaf may leave out its `value`, as an organisation chart's do. A
 parent's value is then missing too, and its tooltip names it without one; a node of 0 or of no value
-is drawn like any other. A tree's levels are spaced evenly by default; with `distance: 'length'`,
-every node below the root gives its `length` from its parent, 0 to 10¹⁵, and lies that far beyond
-it, so a phylogenetic tree draws its branch lengths. A `length` is refused on the root, and on a
-series that does not space its levels by it, where it would draw nothing; a tree of boxes, spaced a
-level apart, takes none.
+is drawn like any other. An edge bundling takes its leaves' values as the trees do, and draws neither
+its root nor its other inner nodes. A tree's levels are spaced evenly by default; with
+`distance: 'length'`, every node below the root gives its `length` from its parent, 0 to 10¹⁵, and
+lies that far beyond it, so a phylogenetic tree draws its branch lengths. A `length` is refused on
+the root, and on a series that does not space its levels by it, where it would draw nothing; a tree
+of boxes, spaced a level apart, takes none.
 
 ```js
 const apes = {
@@ -707,6 +713,60 @@ the end of a row to keep inside the plot, but no smaller than a dot, so a row to
 overlaps; and no larger than the level's longest name and a line need. An indented tree writes no
 names where its rows are shorter than a line of text. The layouts are d3-hierarchy's, computed with
 the same arithmetic in every JavaScript engine.
+
+An edge bundling places its leaves round a circle as a radial dendrogram does, and joins them by its
+`edges`, 1 to 450 of them, though fewer may fit the drawing budget (see [errors and
+limits](#errors-and-limits)). Each edge runs from its `source` to its `target`, each a leaf named by
+the path of 1 to 10 names, each at most 100 characters, from a child of the root down to it, as an
+array, so a name may hold any character:
+
+```js
+const imports = {
+  type: 'hierarchy',
+  name: 'Imports',
+  display: 'edgeBundling',
+  data: {
+    name: 'app',
+    children: [
+      { name: 'core', children: [{ name: 'math' }, { name: 'shapes' }] },
+      { name: 'text', children: [{ name: 'measure' }, { name: 'layout' }] },
+    ],
+  },
+  edges: [
+    { source: ['text', 'measure'], target: ['core', 'math'] },
+    { source: ['text', 'layout'], target: ['text', 'measure'] },
+    { source: ['core', 'shapes'], target: ['core', 'math'] },
+  ],
+};
+```
+
+An end that names no node, or a node with children, is refused at its path, as is an edge from a leaf
+to itself or a second edge from the same source to the same target. Each edge is drawn along the tree,
+from its source up to the nearest node above both its ends and down to its target, as d3-shape's
+`curveBundle` draws such a path at its default straightness of 0.85: the curve is d3-shape's, ported,
+computed with the same arithmetic in every JavaScript engine. An edge and one the other way between the
+same two leaves draw the same curve, so they are drawn as one, its tooltip naming both, as a chord
+diagram's ribbon does: `core › math → text › measure, text › measure → core › math`. An edge takes its
+source leaf's colour, its branch's unless the leaf or a node above it gives a `color`,
+and a pair the colour of the edge given first: the chart draws no other sign of an
+edge's direction. Edges give a `value` on every edge or on none, as a network's edges
+do. With values, not every one may be 0, and they must add up to at least 1e-300, as
+a graph's must; each edge, or pair, is then as wide as its value, or the larger of its
+two, is of the largest, the largest 8 units, and an edge of 0 draws nothing but keeps its
+tooltip.
+Without values, each edge is a line of the default width.
+
+Each leaf is a dot in its colour, its circle no wider than the arc to its nearer neighbour,
+with its path and value as its tooltip. Its name is written beyond it along the radius, turned to read
+left to right on both halves of the circle, where the next leaves on either side are at least a line of
+text apart where the names start; otherwise the name is left to its tooltip. Names take at most a
+quarter of the radius, a longer one cut short with an ellipsis. How many names fit depends on how the
+leaves are grouped, as a step between two branches is twice that between siblings,
+both divided by the leaf's depth, as in a radial dendrogram, and on how long the
+names are. Measured on a full circle of an 800 × 600 chart with no legend, with names of 12 to 40
+characters, every name was written up to 62 leaves in branches of two, 84 in branches of ten and 93 in
+one branch; with names of 3 characters, up to about 75, 100 and 110, by their letters. `dataLabels`
+writes a leaf's value after its name.
 
 ## Voronoi diagrams
 
@@ -892,6 +952,89 @@ pass under them. Where the levels lie closer than a name needs, the name is left
 800 × 600 chart flowing right, a chain writes all its names to 20 levels, 7 of 30 at 30 and only its
 last from 40, and its strokes touch from about 190 levels.
 
+## Word clouds
+
+A `wordCloud` series writes words round the middle of the plot, each at a font size in proportion to
+its value, none crossing another. Its `data` lists 1 to 300 words (placing them has a budget: see
+[errors and limits](#errors-and-limits)), each with a `name`, the word, written whole and never split,
+at most 100 characters and unique among the words; a `value` from 0 to 10¹⁵, at least one above 0; and
+optionally a `color` and a `group` of at most 100 characters. A chart holds one word cloud and no axes.
+
+```js
+const spec = {
+  width: 640,
+  height: 420,
+  series: [{
+    type: 'wordCloud',
+    name: 'Other',
+    fontSizes: [14, 64],
+    data: [
+      { name: 'bus', value: 62, group: 'public' },
+      { name: 'bike', value: 48, group: 'active' },
+      { name: 'car', value: 40 },
+      { name: 'tram', value: 26, group: 'public' },
+      { name: 'walk', value: 44, group: 'active' },
+    ],
+  }],
+};
+```
+
+`fontSizes` gives the sizes, in units, of the least and the greatest value above 0, each from 1 to 200,
+the smaller first: 12 and 48 by default. The values between are written at sizes in proportion between
+them, and where every value above 0 is the same, every word is written at the larger. A
+word of 0, such as `{ name: 'van', value: 0 }`, is not written: its tooltip, `van: 0`,
+is all that is left of it. `angles` lists 1 to 12 angles in degrees clockwise, each from
+−90 to 90, which the words take in turn, in their order in `data`: `[0]`, every word
+level, by default; `[0, 90]` turns every other word a quarter turn clockwise, to read
+downwards. `shape` is the outline the words fill: `rectangle`, the plot, by default, or `ellipse`, the
+ellipse that fills the plot.
+
+The words are placed largest first, words of one value in their order, each at the first point along a
+spiral out from the middle of the plot where its rectangle, turned by its angle and grown on every side
+by an eighth of its font size, crosses no word already placed, and where all four corners of the
+rectangle lie inside the outline; words therefore keep apart by an eighth of each one's size or more,
+about a space between two words of one size.
+
+The spiral is stretched to the plot's shape, and a word tries it at 20,000 points spread evenly along
+it, whatever the plot's size. In a rectangle the spiral reaches the plot's corners, so about a third of
+its points lie past the plot's edges; the rest are about 6 units apart on an 800 × 600 chart, and an
+ellipse's are about 4 units apart. On a larger chart they are further apart, and the words pack more
+loosely. Where a word finds no point, every size is multiplied by 0.9 and the words are placed again
+from the start, up to 10 times; no word shrinks below 6 units, nor below its own size where that is
+less, and the shrinking stops sooner once no size can shrink further. A word that still finds no point
+fails the chart, naming it, as this one-word cloud of `fontSizes: [60, 60]` on a 100 × 60 chart does:
+
+```
+Invalid chart: series[0].data[0] is "extraordinarily", which finds no room in the plot at 20.92 units, after 10 shrinks: give the chart more room, or fewer or smaller words
+```
+
+A word's place follows from the words, their sizes and angles and the plot alone: the chart's `seed`
+changes no word's place. Its tooltip names it, its group where it has one, and its value:
+`bus (public): 62`, or `car: 40`.
+
+A word takes a `style` fill, the series' or else the chart's, as its legend swatch does, written as
+given, a transparent one included; under a fill of `none`, it takes the style's `stroke` instead, as
+the swatch's outline does. Otherwise a word takes its own `color`, written as given; else its group's
+colour; else the series' `color`, or the series' palette colour.
+
+Words carry no hatching, so a word cloud tells apart only the palette's seven colours, each darkened
+for text to a contrast of at least 4.5:1 on white: `#9e6d00`, `#3c7da2`, `#008763`, `#0072b2`,
+`#c35600`, `#a46186` and `#7f7923`, in that order. Darkened, they come closer together for readers with
+colour blindness: simulated at full severity (Machado, Oliveira and Fernandes, 2009), the nearest pairs
+are about 4 apart in CIELAB (CIE76 ΔE), against 16 or more for the palette's colours, as `#9e6d00` and
+`#c35600` are for deuteranopia. A word's group is therefore written in its tooltip as well as shown by
+its colour.
+
+The legend lists the series, for the words in no group, then each group, where its first
+word without a colour of its own names it, in those colours; a word with its own colour
+adds no entry. The entries without a colour of their own take the seven colours in turn,
+so an eighth needs a `color` on its words, and a group may not take the series' name.
+
+Words are measured in the chart's font. A character the font lacks is measured as one em wide for each
+of its parts the font lacks after Unicode normalisation, so up to three, and listed in the layout's
+`missing`, and the viewer draws it in another font, whose width may differ: such a word's rectangle is
+only as true as that guess, and the word may cross its neighbours.
+
 ## Chart options
 
 | Option | Default | |
@@ -1010,7 +1153,22 @@ tangled tree's limit matches the network's: its densest shapes fit the budget to
 wide fan of 300 nodes, two full levels of 150 joined by 600 edges, the most pairs for its crossing
 count, and 20 levels with 315 edges skipping 9 to 13 of them took at most 35 ms. A hierarchy has at
 most 2,000 nodes and 10 levels below its root; the limits are checked as each list of children is read,
-before its entries are. A Voronoi treemap divides a parent among at most 100 children above 0, as each
+before its entries are. An edge bundling reads at most 450 edges, each counting as a data point,
+counted before they are read. How many it draws is bounded by the drawing budget below, and depends on
+which leaves the edges join, how many leaves there are and the chart's size. Measured with no
+legend on two chains of a tree 10 levels deep, every edge running through the root along 21 nodes,
+the leaves named 0, 1, 2 and so on: with 100 leaves to a chain and edge i joining leaf i mod 100
+of one chain to leaf (7i + ⌊i/100⌋) mod 100 of the other, 609 edges fit on an 800 × 600 chart
+and 507 on a 1600 × 1200 one, or 561 and 460 with `roughness: 0`. Taking instead each chain's
+leaves from its ends inwards, and joining the kth leaf of each chain to the first k of the other
+for k = 1, 2, 3 and so on, 522 and 422 fit, or 479 and 388; and with 990 leaves to a chain,
+the most the node limit allows, 335 and 261, or 137 and 108. A larger chart fits fewer: 471 edges of
+the first pairing at 2000 × 1500, 299 at 5000 × 5000 and 217 at 10,000 × 10,000. A legend,
+which a tree of two or more branches shows by default, makes the plot smaller and changes
+these counts: with it, 615 edges of the first pairing fit at 800 × 600. Laid out and written as SVG,
+the slowest of 3 runs in Node 24, Chromium, Firefox and WebKit, 450 edges through the root, or among
+1,960 leaves, took at most 121 ms with names of a few characters, and at most 309 ms with names
+of 100 characters. A Voronoi treemap divides a parent among at most 100 children above 0, as each
 round clips every cell by every other. Its rounds run before the drawing budget below counts a stroke:
 20 branches of 98 leaves took 0.6 to 1.1 seconds in Node 24, measured at 800 × 600 and at 1600 × 1200.
 Each node's values add up to 0 or to at least 1e-300, and a packed tree's largest value is at least
@@ -1028,7 +1186,26 @@ on the smaller chart and 1,721 on the larger, a radial tree 1,981 and 1,821, and
 word tree 1,981 at both sizes: a larger chart draws longer links, of more strokes. These counts are for
 the default `roughness`; with `roughness: 0` a tree and a radial tree reach the budget sooner, at about
 70% to 85% of them, and an indented tree and a word tree still fit 1,981. A count past the first
-failure can fit again, as hatching depends on each mark's exact shape. A Marimekko chart's narrowest
+failure can fit again, as hatching depends on each mark's exact shape. A word cloud places at
+most 300 words and takes at most 12 angles, each list counted before it is read. Its placing runs
+before the drawing budget below counts a stroke, and its words draw none. Laid out and written
+as SVG, the slowest of 3 runs in Node 24, Chromium, Firefox and WebKit, 300 words took at most
+317 ms on an 800 × 600 chart, upright, at four angles or in an ellipse, and at most 230 ms on a
+1600 × 1200 one, at sizes up to 30 to 120 units; at sizes that shrink 10 times and still fail, on
+the 800 × 600 chart, they took at most 85 ms. Placing has a budget of its own, as it runs before
+the drawing budget counts a stroke: it counts its steps over every round, each a point of the spiral
+a word tries, a cell or word a check looks at (every placed word, for a check that falls back to
+testing them all), or a cell or point a placed word is filed in, and past 200 million it throws
+`Drawing too complex (more than 200000000 steps placing words)`. The slowest word clouds documented,
+300 words of 100 characters, each a w, its number and an underscore, then m and w in turn, at 60 units
+turned by 45, −45, 30, −30, 60 and −60 degrees in turn, in an ellipse on a 10,000 × 10,000
+chart, and at 16 units turned by 45 and −45 degrees in turn in an ellipse on a 3000 × 2000 one, took
+159 and 179 million steps (183 million with those two angles the other way round), and at most 1.3
+and 1.2 seconds in Node 24, Chromium and WebKit and 2.0 and 1.7 in Firefox, a step about 5 to 13 ns.
+Other mixes of words, sizes and angles cost up to about twice that a step, though
+none of them reached the budget; the slowest word cloud found that the budget stopped
+took about 1.5 times as long as the first of those two: at most 2.0 seconds in
+Node 24, Chromium and WebKit, and at most 3.2 in Firefox. A Marimekko chart's narrowest
 column is at least a millionth as wide as its widest. A hex heatmap's columns and rows are whole
 numbers within ±100,000. A calendar counts one point per day of its range, reserved before any cell is
 made, so a range of more than 100,000 days, about 273 years, is an error. The drawing budget below is
@@ -1046,19 +1223,20 @@ that swing the full height at every point fit, as do 66 such `step` lines. A `mo
 the more it turns: some 18 such lines fit, and one that swings the full height fits only about 160
 points. Data labels, image markers and the text marks of statistical charts (point-and-figure X and O,
 flags and stem-and-leaf rows) draw no strokes, so the budget does not count them: a chart holds at most
-10,000 of them together, and more throws `Drawing too complex (more than 10000 data labels, text marks
-and images)`. The text of every label, title and tooltip is counted as it is written, escapes included
-(a `"` is written as `&quot;`, six characters): a chart holds at most 8,000,000 such characters, and
-more throws `Drawing too complex (more than 8000000 characters of labels and tooltips)`. The colours
-and dash lists that every drawn path repeats are counted the same way, up to 8,000,000 characters, past
-which a chart throws `Drawing too complex (more than 8000000 characters of colours and dashes)`: a
-series of many `segments`, each with a long colour and dash, reaches it. A gradient's `url(#…)`,
-written in place of a path's colour, is not counted; the stroke budget bounds those paths. These limits
-bound a chart's work and output; they do not make every chart small. 100 series of 1,000 interval
-marks, each with a short tooltip, already come to some 4 million characters of SVG. If you draw specs
-from people you do not trust, set your own limits as well: on the size of the spec you accept, the time
-a drawing may take, and the size of what it returns. Hachure fills are what costs most: about 7 KB of
-SVG for a 40 × 300 bar, against 0.6 KB with `style: { fillStyle: 'solid' }`.
+10,000 of them together, and more throws
+`Drawing too complex (more than 10000 data labels, text marks and images)`. The text of every
+label, title and tooltip is counted as it is written, escapes included (a `"` is written as
+`&quot;`, six characters): a chart holds at most 8,000,000 such characters, and more throws
+`Drawing too complex (more than 8000000 characters of labels and tooltips)`. The colours and dash
+lists that every drawn path repeats are counted the same way, up to 8,000,000 characters, past
+which a chart throws `Drawing too complex (more than 8000000 characters of colours and dashes)`:
+a series of many `segments`, each with a long colour and dash, reaches it. A gradient's `url(#…)`,
+written in place of a path's colour, is not counted; the stroke budget bounds those paths. These
+limits bound a chart's work and output; they do not make every chart small. 100 series of 1,000
+interval marks, each with a short tooltip, already come to some 4 million characters of SVG. If you
+draw specs from people you do not trust, set your own limits as well: on the size of the spec you
+accept, the time a drawing may take, and the size of what it returns. Hachure fills are what costs
+most: about 7 KB of SVG for a 40 × 300 bar, against 0.6 KB with `style: { fillStyle: 'solid' }`.
 
 ## Additional Cartesian marks
 
@@ -1212,15 +1390,17 @@ by `node apps/examples/grid.mjs`: heatmaps, a punch card, a correlation and a co
 hexagon heatmap, a tile map, warming stripes, a lasagna chart, a heat lane, polar and radar heatmaps,
 a two-year and a date-range calendar, a short calendar across a month's end, a heatmap with long
 category names, and horizon charts on a linear and a time axis.
-`apps/examples/proportion-cases.json` holds 21 charts of parts, units and sets, rendered by
+`apps/examples/proportion-cases.json` holds 24 charts of parts, units, sets and words, rendered by
 `node apps/examples/proportion.mjs`: a waffle, a parliament, pictogram rows, a segmented doughnut, a
 pictorial bar, a Marimekko chart, five funnels, a pyramid, a funnel area, a pictorial stack, a pie of
-pie, two liquid fills, two Venn diagrams of two and three sets, and two Euler diagrams, one of nested
-sets and one with a set apart. `apps/examples/hierarchy-cases.json` holds 25 hierarchies, rendered by
+pie, two liquid fills, two Venn diagrams of two and three sets, two Euler diagrams, one of
+nested sets and one with a set apart, and three word clouds: one in groups, one at three angles
+and one in an ellipse. `apps/examples/hierarchy-cases.json` holds 27 hierarchies, rendered by
 `node apps/examples/hierarchy.mjs`: treemaps tiled each of the five ways, nested and cascaded; a
 sunburst and a rounded half sunburst; an icicle down, an icicle to the right, and a flame graph;
-circle packing; a nested and a flat Voronoi treemap; trees running right, down and up; a dendrogram; a radial tree and a half radial
-dendrogram; a phylogenetic tree; an organisation chart; an indented tree; and a word tree.
+circle packing and packed bubbles; a nested and a flat Voronoi treemap; trees running
+right, down and up; a dendrogram; a radial tree and a half radial dendrogram; a phylogenetic
+tree; an organisation chart; an indented tree; a word tree; and an edge bundling.
 `apps/examples/graph-cases.json` holds 15 graphs, rendered by `node apps/examples/graph.mjs`: sankeys
 flowing right, down, up and left, the last with its ends aligned and its values written; a chord
 diagram of ribbons, one of arrows and one of lines; an arc diagram along a horizontal and a vertical
@@ -1257,5 +1437,6 @@ Delaunay triangulation is ported from ISC-licensed delaunator, with the exact or
 robust-predicates, which is in the public domain, its edges and hull from ISC-licensed d3-delaunay,
 polygon areas, centroids and containment from ISC-licensed d3-polygon, the Voronoi treemap's rounds
 from BSD-3-Clause-licensed d3-voronoi-map, the sankey layout from BSD-3-Clause-licensed d3-sankey,
-the chord layout from ISC-licensed d3-chord, and the network's force layout and its quadtree from
-ISC-licensed d3-force and d3-quadtree; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+the chord layout from ISC-licensed d3-chord, the network's force layout and its quadtree from
+ISC-licensed d3-force and d3-quadtree, and the edge bundling's curve from ISC-licensed d3-shape; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

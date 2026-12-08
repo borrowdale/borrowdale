@@ -1,5 +1,5 @@
-// Render the unit, funnel, pie of pie, liquid, pictorial bar, Marimekko and Venn examples as standalone
-// SVG documents with their font embedded.
+// Render the unit, funnel, pie of pie, liquid, pictorial bar, Marimekko, Venn and word cloud examples as
+// standalone SVG documents with their font embedded.
 // Usage: npm run build && node apps/examples/proportion.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { layoutChart, toSvgChart } from '@borrowdale/charts';

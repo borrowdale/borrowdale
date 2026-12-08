@@ -113,6 +113,8 @@ function boundsOf(spec: ChartSpec, title: string): number[] {
 }
 /** What `layoutChart` draws for `spec`, to compare two specs. */
 const drawn = (spec: ChartSpec) => layoutChart(spec).nodes;
+/** Two edges between the leaves of `TREE`, for an edge bundling. */
+const EDGES = [{ source: ['A', 'A1'], target: ['B', 'B2'] }, { source: ['C'], target: ['A', 'A3'] }];
 /** The right edge of the drawn text that starts with `prefix`. */
 function rightOfText(spec: ChartSpec, prefix: string): number {
   const placed = placedTexts(layoutChart(spec)).find(({ text }) => text.startsWith(prefix));
@@ -310,6 +312,7 @@ describe('hierarchies', () => {
     ['radialTree', { startAngle: -90, endAngle: 90, links: 'elbow' }],
     ['indentedTree', {}],
     ['wordTree', {}],
+    ['edgeBundling', { startAngle: -90, endAngle: 90, edges: EDGES }],
   ])('keep every stroke and label of a %s inside the chart', (display, options) => {
     expect(pointsOutside(layoutChart(hierarchy(TREE, { display, ...options })))).toBe(0);
   });
@@ -352,6 +355,11 @@ describe('hierarchies', () => {
     ['radialTree', { startAngle: 0, endAngle: 360, layout: 'tidy', links: 'curved', distance: 'depth' }],
   ])('draw a %s as its defaults spelt out draw it', (display, options) => {
     expect(drawn(hierarchy(TREE, { display }))).toEqual(drawn(hierarchy(TREE, { display, ...options })));
+  });
+
+  // An edge bundling needs its edges on both sides, so it has its own case.
+  it('draw an edge bundling as its defaults spelt out draw it', () => {
+    expect(drawn(hierarchy(TREE, { display: 'edgeBundling', edges: EDGES }))).toEqual(drawn(hierarchy(TREE, { display: 'edgeBundling', edges: EDGES, startAngle: 0, endAngle: 360, sort: true })));
   });
 
   it('outline a packed parent, filling its leaves', () => {

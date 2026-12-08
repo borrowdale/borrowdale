@@ -5,7 +5,7 @@ import { layoutCartesian, legendOf, legendSymbol, type LegendShape } from './car
 import type { ColorScale } from './color-scale.js';
 import { Drawing } from './drawing.js';
 import { GAP, PAD, type Rect } from './frame.js';
-import { hatched, INK, LINE_WIDTH, paints, type Paint } from './palette.js';
+import { hatched, INK, LINE_WIDTH, paints, TEXT_PALETTE, type Palette, type Paint } from './palette.js';
 import { EMPTY_CELL, NO_VALUE } from './marks.js';
 import { layoutGauge } from './gauge.js';
 import { layoutUnits } from './units.js';
@@ -21,6 +21,8 @@ import { layoutPolar, polarLegendOf } from './polar.js';
 import { fail } from './read.js';
 import { markerNode } from './symbols.js';
 import { layoutTimeline } from './timeline.js';
+import { layoutWordCloud } from './word-cloud.js';
+import { wordCloudLegendItems } from './word-cloud-series.js';
 import type { ChartLayout, ChartSpec, LayoutChartOptions, LegendPosition, Marker } from './types.js';
 import { encodingOf } from './color-axis.js';
 import { checkChart, type CheckedChart, type System } from './validate.js';
@@ -112,6 +114,9 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
     case 'graph':
       layoutGraph(drawing, chart, rect, paintOf);
       break;
+    case 'wordCloud':
+      layoutWordCloud(drawing, chart, rect, paintOf);
+      break;
     default:
       unknownSystem(chart);
   }
@@ -143,9 +148,16 @@ const LEGENDS = {
   venn: 'names',
   hierarchy: 'names',
   graph: 'names',
+  wordCloud: 'names',
 } as const satisfies Record<System, 'names' | 'series'>;
 
 type NamedSystem = { [S in System]: (typeof LEGENDS)[S] extends 'names' ? S : never }[System];
+
+/**
+ * The palette a system's legend entries take where it is not the marks': a word cloud's words are
+ * text.
+ */
+const LEGEND_PALETTES: Partial<Record<System, Palette>> = { wordCloud: TEXT_PALETTE };
 
 const listsNames = (chart: CheckedChart): chart is Extract<CheckedChart, { system: NamedSystem }> =>
   LEGENDS[chart.system] === 'names';
@@ -166,6 +178,9 @@ function namedItems(entry: Extract<CheckedChart, { system: NamedSystem }>['serie
   // A graph lists its groups and the nodes outside them, which every node and edge takes its colour from.
   if (entry.type === 'graph') {
     return graphLegendItems(entry.nodes).map((item) => ({ ...item, symbol: undefined }));
+  }
+  if (entry.type === 'wordCloud') {
+    return wordCloudLegendItems(entry).map((item) => ({ ...item, symbol: undefined }));
   }
   const symbolOf = (item: { symbol?: Marker | undefined }) =>
     entry.type === 'units' && entry.display !== 'ring' ? unitSymbol(entry.display, item.symbol) : undefined;
@@ -190,7 +205,7 @@ export function legendEntries(chart: CheckedChart): LegendEntry[] {
       }
     }
     const named = [...first.values()];
-    return paints(named).map((paint, i) => ({
+    return paints(named, LEGEND_PALETTES[chart.system]).map((paint, i) => ({
       name: named[i]!.name,
       path: `${named[i]!.path}.name`,
       paint,

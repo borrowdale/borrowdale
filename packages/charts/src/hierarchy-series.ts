@@ -1,9 +1,12 @@
 // A hierarchy: a tree of named values, drawn as a treemap, a Voronoi treemap, a sunburst, an icicle
-// or packed circles, which fill the plot by value, or as nodes joined by links: a tree, a radial tree,
-// an indented list or a word tree.
+// or packed circles, which fill the plot by value; as nodes joined by links: a tree, a radial tree,
+// an indented list or a word tree; or as an edge bundling, its leaves round a circle joined by edges
+// bundled along the tree.
 import { checkSweep, MAX_CORNER_RADIUS, MAX_HOLE, MAX_NAME } from './check-axis.js';
 import { DIRECTIONS, type Direction } from './direction.js';
-import { boolean, color, fail, fields, list, MAX_VALUE, MIN_TOTAL, number, oneOf, text, unique, type Fields } from './read.js';
+import { optionalValue, readEdgeList, type EndpointResolver } from './graph-series.js';
+import { hierarchyPath } from './hierarchy-walk.js';
+import { boolean, color, fail, fields, list, MAX_VALUE, MIN_TOTAL, number, oneOf, show, text, unique, type Fields } from './read.js';
 import { readDisplay, type Choices } from './statistics/types.js';
 import type { SeriesBase } from './types.js';
 import type { CheckedChartBase, SeriesOf } from './validate.js';
@@ -26,6 +29,12 @@ const MIN_PACKED = 1e-12;
 const MAX_VORONOI_CHILDREN = 100;
 /** The room between nodes when the spec gives none. */
 const DEFAULT_PADDING = 2;
+/**
+ * The most edges an edge bundling reads. How many it draws is bounded by the drawing budget, past which
+ * the chart fails, and depends on which leaves the edges join, how many leaves there are and the
+ * chart's size: the README gives the counts measured, from 609 down to 108.
+ */
+const MAX_BUNDLE_EDGES = 450;
 
 /** How a treemap splits each parent among its children. */
 const TILES = ['squarify', 'binary', 'dice', 'slice', 'sliceDice'] as const;
@@ -112,18 +121,48 @@ const NODE_LINK_DISPLAYS = {
   wordTree: ['sort', 'dataLabels'],
 } as const satisfies Record<string, readonly (keyof HierarchyOptions)[]>;
 
-/** The options each display takes: every display is of one family or the other. */
-export const HIERARCHY_DISPLAYS = { ...SPACE_FILLING_DISPLAYS, ...NODE_LINK_DISPLAYS } as const;
+/**
+ * An edge between two leaves of an edge bundling, from `source` to `target`, each named by its path of
+ * names from a child of the root down to the leaf.
+ */
+export interface BundleEdge {
+  /** 1 to 10 names, each at most 100 characters, ending at a leaf. */
+  source: readonly string[];
+  target: readonly string[];
+  /**
+   * 0 to 1e15, on every edge or on none; with values, not every one may be 0, and they must add up to
+   * at least 1e-300. An edge of 0 is named in its tooltip but not drawn.
+   */
+  value?: number | undefined;
+}
+
+interface BundlingOptions extends Pick<HierarchyOptions, 'startAngle' | 'endAngle' | 'sort' | 'dataLabels'> {
+  /**
+   * The edges, 1 to 450, each joining two different leaves, no two from the same source to the same
+   * target. An edge and one the other way between the same leaves are drawn as one. Fewer may fit the
+   * drawing budget, by the leaves they join and the chart's size: see the README's limits.
+   */
+  edges: readonly BundleEdge[];
+}
+
+/** The options an edge bundling takes: its leaves may have no value, as a tree drawn with links. */
+const BUNDLING_DISPLAYS = {
+  edgeBundling: ['startAngle', 'endAngle', 'edges', 'sort', 'dataLabels'],
+} as const satisfies Record<string, readonly (keyof BundlingOptions)[]>;
+
+/** The options each display takes: every display is of one family. */
+export const HIERARCHY_DISPLAYS = { ...SPACE_FILLING_DISPLAYS, ...NODE_LINK_DISPLAYS, ...BUNDLING_DISPLAYS } as const;
 
 export type HierarchyDisplay = keyof typeof HIERARCHY_DISPLAYS;
 export type NodeLinkDisplay = keyof typeof NODE_LINK_DISPLAYS;
+export type BundlingDisplay = keyof typeof BUNDLING_DISPLAYS;
 
 interface NodeBase {
   /** At most 100 characters, unique among its siblings. */
   name: string;
   /**
    * The colour of this node and every node below it. The root takes none: a display that fills the plot
-   * does not draw it, and a tree draws it in ink.
+   * and an edge bundling do not draw it, and a tree draws it in ink.
    */
   color?: string | undefined;
 }
@@ -150,13 +189,16 @@ export type TreeNode =
  * rectangles, a `sunburst` of rings, an `icicle` of bands (a flame graph runs `up`), circles packed
  * in circles (`pack`), or convex cells in cells (`voronoi`, at most 100 children above 0 to a
  * parent), each leaf's area, or its length across its band, in proportion to its value (near it for
- * `voronoi`, where a value under 1% of its largest sibling's is drawn at 1%), the root not drawn; or
+ * `voronoi`, where a value under 1% of its largest sibling's is drawn at 1%), the root not drawn;
  * nodes joined by links from the root, as a `tree`, a `radialTree`, an `indentedTree` list or a
- * `wordTree`. Each branch below the root takes the next palette colour, and the legend lists them.
+ * `wordTree`; or an `edgeBundling`, its leaves round a circle joined by its `edges`, each bundled along
+ * the tree through its ends' nearest common ancestor. Each branch below the root takes the next
+ * palette colour, and the legend lists them.
  */
 export type HierarchySeries = SeriesBase & { type: 'hierarchy' } & (
     | (Choices<'display', HierarchyOptions, typeof SPACE_FILLING_DISPLAYS> & { data: HierarchyNode })
     | (Choices<'display', HierarchyOptions, typeof NODE_LINK_DISPLAYS> & { data: TreeNode })
+    | (Choices<'display', BundlingOptions, typeof BUNDLING_DISPLAYS> & { data: TreeNode })
   );
 
 /** A node as read: its value, the sum of its leaves' for a parent, and where it is in the spec. */
@@ -188,11 +230,17 @@ export interface CheckedHierarchyChart extends CheckedChartBase {
 
 export function readHierarchy(r: Fields, path: string, reserve: (count: number) => void) {
   const display = readDisplay(r, HIERARCHY_DISPLAYS);
-  return isNodeLink(display) ? readNodeLink(r, path, reserve, display) : readSpaceFilling(r, path, reserve, display);
+  if (isNodeLink(display)) return readNodeLink(r, path, reserve, display);
+  if (isBundling(display)) return readBundling(r, path, reserve, display);
+  return readSpaceFilling(r, path, reserve, display);
 }
 
 export function isNodeLink(display: string): display is NodeLinkDisplay {
   return Object.hasOwn(NODE_LINK_DISPLAYS, display);
+}
+
+export function isBundling(display: string): display is BundlingDisplay {
+  return Object.hasOwn(BUNDLING_DISPLAYS, display);
 }
 
 /** Whether `display` takes `distance`, and so can space its levels by length. */
@@ -218,6 +266,10 @@ const SPACE_FILLING_ROOT: RootRules = {
 const NODE_LINK_ROOT: RootRules = {
   color: 'must be left out: the root is drawn in ink, apart from its branches; give each branch below it a color',
   children: 'is missing: a tree of one node has no links to draw',
+};
+const BUNDLING_ROOT: RootRules = {
+  color: SPACE_FILLING_ROOT.color,
+  children: 'is missing: the root is not drawn, so a tree of one node has no leaves to join',
 };
 
 /** A tree that fills the plot by value: every leaf has a value, and they add up to more than 0. */
@@ -275,20 +327,15 @@ function readNodeLink(r: Fields, path: string, reserve: (count: number) => void,
       longest = Math.max(longest, given);
       return given;
     }
+    if (!takesDistance(display)) return undrawnLength(item, at, depth);
     if (!item.has('length')) return undefined;
     if (depth === 0) fail(`${at}.length`, 'must be left out: the root is where lengths start from');
-    if (!takesDistance(display)) fail(`${at}.length`, `must be left out: only ${SPACED_BY_LENGTH} given distance: 'length' draws lengths`);
     return fail(`${at}.length`, `must be left out, or the series given distance: 'length': with distance: '${distance}', lengths are not drawn`);
   };
   const root = readTree<CheckedTreeNode, { length: number | undefined }>(r, reserve, ['name', 'value', 'color', 'children', 'length'], NODE_LINK_ROOT, {
     own: (item, at, depth) => ({ length: length(item, at, depth) }),
-    leaf: (item, base) => ({ ...base, value: item.optional('value', number(0, MAX_VALUE)), children: [] }),
-    // A parent's value is missing where any child's is.
-    parent: (base, children) => ({
-      ...base,
-      value: children.reduce<number | undefined>((sum, child) => (sum === undefined || child.value === undefined ? undefined : sum + child.value), 0),
-      children,
-    }),
+    leaf: linkedLeaf,
+    parent: linkedParent,
   });
   if (distance === 'length' && !(longest > 0)) fail(`${path}.data`, 'has no length above 0, so every node would lie on the root');
   return {
@@ -302,6 +349,83 @@ function readNodeLink(r: Fields, path: string, reserve: (count: number) => void,
     ...checkSweep(r, path),
     sort: r.optional('sort', boolean) ?? true,
   };
+}
+
+/**
+ * Refuses a node's `length` on a display that draws no lengths, though its nodes' type allows one: the
+ * root's, as where lengths start from, and any other's, as only a spaced tree draws them.
+ */
+function undrawnLength(item: Fields, at: string, depth: number): undefined {
+  if (!item.has('length')) return undefined;
+  if (depth === 0) fail(`${at}.length`, 'must be left out: the root is where lengths start from');
+  return fail(`${at}.length`, `must be left out: only ${SPACED_BY_LENGTH} given distance: 'length' draws lengths`);
+}
+
+/** A leaf of a tree drawn with links: its value may be left out. */
+function linkedLeaf(item: Fields, base: ReadNode & { length: number | undefined }): CheckedTreeNode {
+  return { ...base, value: item.optional('value', number(0, MAX_VALUE)), children: [] };
+}
+
+/** A parent of a tree drawn with links: its value is missing where any child's is. */
+function linkedParent(base: ReadNode & { length: number | undefined }, children: CheckedTreeNode[]): CheckedTreeNode {
+  return {
+    ...base,
+    value: children.reduce<number | undefined>((sum, child) => (sum === undefined || child.value === undefined ? undefined : sum + child.value), 0),
+    children,
+  };
+}
+
+/**
+ * An edge bundling: a tree whose leaves may leave out their values, as a tree drawn with links, then
+ * its edges, read after it, as each end names one of its leaves.
+ */
+function readBundling(r: Fields, path: string, reserve: (count: number) => void, display: BundlingDisplay) {
+  const root = readTree<CheckedTreeNode, { length: undefined }>(r, reserve, ['name', 'value', 'color', 'children', 'length'], BUNDLING_ROOT, {
+    own: (item, at, depth) => ({ length: undrawnLength(item, at, depth) }),
+    leaf: linkedLeaf,
+    parent: linkedParent,
+  });
+  const ends = leafEnds(root);
+  // An edge back the other way is drawn with the first, as one: only a repeat the same way is refused.
+  const { edges } = readEdgeList(r, 'edges', MAX_BUNDLE_EDGES, optionalValue, ends, path, reserve);
+  return {
+    display,
+    root,
+    leaves: ends.nodes,
+    edges,
+    ...checkSweep(r, path),
+    sort: r.optional('sort', boolean) ?? true,
+  };
+}
+
+/** A leaf an edge may join, named by its path, its names joined by " › " as its tooltip joins them. */
+interface BundleLeaf {
+  node: CheckedTreeNode;
+  name: string;
+}
+
+/**
+ * Finds an edge's end by its path of names from a child of the root down, which must end at a leaf,
+ * as a place among the leaves, in the order the tree gives them; the edge reader's messages name a
+ * leaf by its path.
+ */
+function leafEnds(root: CheckedTreeNode): EndpointResolver<readonly string[], BundleLeaf> {
+  const nodes: BundleLeaf[] = [];
+  const walk = (node: CheckedTreeNode, names: readonly string[]): void => {
+    if (node.children.length === 0) nodes.push({ node, name: hierarchyPath(names) });
+    for (const child of node.children) walk(child, [...names, child.name]);
+  };
+  walk(root, []);
+  const places = new Map(nodes.map((leaf, i) => [leaf.node, i]));
+  const resolve = (names: readonly string[], at: string): number => {
+    const node = names.reduce<CheckedTreeNode>(
+      (parent, name) => parent.children.find((child) => child.name === name)
+        ?? fail(at, `is ${show(names)}, but ${show(name)} names no child of ${parent === root ? 'the root' : show(parent.name)}`),
+      root,
+    );
+    return places.get(node) ?? fail(at, `is ${show(names)}, which names a node with children: an edge joins two leaves`);
+  };
+  return { nodes, read: list(1, MAX_DEPTH, text(MAX_NAME)), resolve };
 }
 
 /** What every node read holds, whatever its family: its name and colour, and where it is in the spec. */

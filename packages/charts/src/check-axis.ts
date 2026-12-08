@@ -27,6 +27,8 @@ export const MAX_CATEGORIES = 1_000;
 // Every mark's tooltip repeats its series and category names, so a long one multiplies the size of
 // the drawing.
 export const MAX_NAME = 100;
+/** The largest font size, in units: the chart's `fontSize`, and a word cloud's words. */
+export const MAX_FONT_SIZE = 200;
 // For a number format's separators, prefix and suffix.
 const MAX_FORMAT_TEXT = 10;
 // For the name of a month on a time axis.

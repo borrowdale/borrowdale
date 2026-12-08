@@ -16,6 +16,16 @@ const THREE_LEVELS = inOrder({
   children: [{ name: 'Fossil', children: [{ name: 'Coal', children: [{ name: 'Hard', value: 2 }, { name: 'Brown', value: 1 }] }] }, { name: 'Wind', value: 3 }],
 });
 const EMPTY_BRANCH = inOrder({ name: 'All', children: [{ name: '', children: [{ name: 'X', value: 1 }] }, { name: 'Y', value: 2 }] });
+/** A word cloud of a word in a group, one in none and one of 0. */
+const WORDS = chart([{ type: 'wordCloud', name: 'Commute', data: [{ name: 'bus', value: 62, group: 'public' }, { name: 'car', value: 40 }, { name: 'van', value: 0 }] }]);
+/** An edge bundling whose leaves and edge all give values, so every tooltip ends in one. */
+const BUNDLE = chart([{
+  type: 'hierarchy',
+  name: 'Imports',
+  display: 'edgeBundling',
+  data: { name: 'App', children: [{ name: 'core', children: [{ name: 'math', value: 1 }] }, { name: 'text', children: [{ name: 'fit', value: 2 }] }] },
+  edges: [{ source: ['text', 'fit'], target: ['core', 'math'], value: 1234 }],
+}]);
 
 const sales: ChartSpec = {
   width: 400,
@@ -35,6 +45,12 @@ describe('data rows of the proportion charts', () => {
       .toEqual([['Seats', 'Left', '37'], ['Seats', 'Right', '63']]);
     expect(dataRows(chart([{ type: 'funnel', name: 'Sales', display: 'funnel', data: [{ name: 'Visits', value: 1000 }, { name: 'Sales', value: 120 }] }])))
       .toEqual([['Sales', 'Visits', '1,000'], ['Sales', 'Sales', '120']]);
+  });
+
+  // A word's group is written out, as its colour may not tell it.
+  it('list each word of a word cloud with its group and value, a word of 0 included', () => {
+    const data = [{ name: 'bus', value: 62, group: 'public' }, { name: 'tram', value: 1234.5 }, { name: 'van', value: 0 }];
+    expect(dataRows(chart([{ type: 'wordCloud', name: 'Commute', data }]))).toEqual([['Commute', 'bus (public)', '62'], ['Commute', 'tram', '1,234.5'], ['Commute', 'van', '0']]);
   });
 
   it('list the parts a pie breaks out after its slices', () => {
@@ -60,8 +76,18 @@ describe('data rows of the proportion charts', () => {
   it.each([
     ['three levels deep', THREE_LEVELS],
     ['under a branch with an empty name', EMPTY_BRANCH],
-  ])("name each hierarchy row by the path the chart's tooltip names it by, %s", (_, spec) => {
+    ['in a word cloud', WORDS],
+  ])("name each row by the path or word the chart's tooltip names it by, %s", (_, spec) => {
     expect(rowNames(spec)).toEqual(tooltipPaths(spec));
+  });
+
+  // The chart draws an edge bundling's edges before its leaves, and the table lists them after.
+  it("name each row of an edge bundling as the chart's tooltips name its leaves and its one edge", () => {
+    expect(rowNames(BUNDLE).sort()).toEqual(tooltipPaths(BUNDLE).sort());
+  });
+
+  it("give an edge bundling's edge its value", () => {
+    expect(dataRows(BUNDLE)).toEqual([['Imports', 'core › math', '1'], ['Imports', 'text › fit', '2'], ['Imports', 'text › fit → core › math', '1,234']]);
   });
 
   it('give a leaf written with children: undefined its row, as the chart draws it', () => {
@@ -77,6 +103,15 @@ describe('data rows of the proportion charts', () => {
   it('give a leaf its row though it inherits children, as the chart reads only its own', () => {
     const tree = { name: 'All', children: [{ name: 'Team', children: [inheriting({ name: 'Ada', value: 2 }, { children: [{ name: 'ghost', value: 1 }] })] }] };
     expect(dataRows(chart([{ type: 'hierarchy', name: 'Staff', display: 'tree', data: tree }]))).toEqual([['Staff', 'Team › Ada', '2']]);
+  });
+
+  // An edge bundling's edges are named in tooltips only, so the table lists them after its leaves.
+  it('give an edge bundling a row per leaf, then a row per edge named as its tooltip names it', () => {
+    const tree = { name: 'App', children: [{ name: 'core', children: [{ name: 'math' }] }, { name: 'text', children: [{ name: 'fit', value: 2 }] }] };
+    const edges = [{ source: ['text', 'fit'], target: ['core', 'math'] }];
+    expect(dataRows(chart([{ type: 'hierarchy', name: 'Imports', display: 'edgeBundling', data: tree, edges }]))).toEqual([
+      ['Imports', 'core › math', 'No data'], ['Imports', 'text › fit', '2'], ['Imports', 'text › fit → core › math', ''],
+    ]);
   });
 
   it('give a leaf of a tree with no value a row of no data', () => {

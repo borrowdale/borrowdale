@@ -15418,6 +15418,313 @@
   }
  },
  {
+  "name": "word-cloud",
+  "spec": {
+   "width": 640,
+   "height": 420,
+   "title": "How people get to work (illustrative)",
+   "series": [
+    {
+     "type": "wordCloud",
+     "name": "Other",
+     "data": [
+      {
+       "name": "bus",
+       "value": 62,
+       "group": "public"
+      },
+      {
+       "name": "train",
+       "value": 55,
+       "group": "public"
+      },
+      {
+       "name": "bike",
+       "value": 48,
+       "group": "active"
+      },
+      {
+       "name": "walk",
+       "value": 44,
+       "group": "active"
+      },
+      {
+       "name": "car",
+       "value": 40
+      },
+      {
+       "name": "tram",
+       "value": 26,
+       "group": "public"
+      },
+      {
+       "name": "scooter",
+       "value": 21,
+       "group": "active"
+      },
+      {
+       "name": "metro",
+       "value": 19,
+       "group": "public"
+      },
+      {
+       "name": "carpool",
+       "value": 15
+      },
+      {
+       "name": "ferry",
+       "value": 12,
+       "group": "public"
+      },
+      {
+       "name": "taxi",
+       "value": 11
+      },
+      {
+       "name": "run",
+       "value": 10,
+       "group": "active"
+      },
+      {
+       "name": "coach",
+       "value": 9,
+       "group": "public"
+      },
+      {
+       "name": "motorbike",
+       "value": 8
+      },
+      {
+       "name": "skate",
+       "value": 6,
+       "group": "active"
+      },
+      {
+       "name": "van",
+       "value": 5
+      },
+      {
+       "name": "cable car",
+       "value": 4,
+       "group": "public"
+      },
+      {
+       "name": "boat",
+       "value": 3,
+       "group": "public"
+      }
+     ],
+     "fontSizes": [
+      14,
+      64
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "angled-word-cloud",
+  "spec": {
+   "width": 640,
+   "height": 420,
+   "title": "Languages named in job posts (illustrative)",
+   "series": [
+    {
+     "type": "wordCloud",
+     "name": "Languages",
+     "data": [
+      {
+       "name": "Python",
+       "value": 90
+      },
+      {
+       "name": "JavaScript",
+       "value": 84
+      },
+      {
+       "name": "SQL",
+       "value": 70
+      },
+      {
+       "name": "TypeScript",
+       "value": 61
+      },
+      {
+       "name": "Java",
+       "value": 55
+      },
+      {
+       "name": "Go",
+       "value": 38
+      },
+      {
+       "name": "C#",
+       "value": 36
+      },
+      {
+       "name": "Rust",
+       "value": 30
+      },
+      {
+       "name": "Kotlin",
+       "value": 22
+      },
+      {
+       "name": "Swift",
+       "value": 20
+      },
+      {
+       "name": "Ruby",
+       "value": 15
+      },
+      {
+       "name": "PHP",
+       "value": 14
+      },
+      {
+       "name": "Scala",
+       "value": 10
+      },
+      {
+       "name": "R",
+       "value": 9
+      },
+      {
+       "name": "Dart",
+       "value": 7
+      },
+      {
+       "name": "Elixir",
+       "value": 5
+      },
+      {
+       "name": "Haskell",
+       "value": 4
+      },
+      {
+       "name": "Lua",
+       "value": 3
+      }
+     ],
+     "fontSizes": [
+      12,
+      60
+     ],
+     "angles": [
+      0,
+      -45,
+      45
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "shaped-word-cloud",
+  "spec": {
+   "width": 560,
+   "height": 420,
+   "title": "Birds seen on a winter walk (illustrative)",
+   "series": [
+    {
+     "type": "wordCloud",
+     "name": "Birds",
+     "data": [
+      {
+       "name": "robin",
+       "value": 24,
+       "group": "garden"
+      },
+      {
+       "name": "blackbird",
+       "value": 21,
+       "group": "garden"
+      },
+      {
+       "name": "heron",
+       "value": 9,
+       "group": "water"
+      },
+      {
+       "name": "mallard",
+       "value": 18,
+       "group": "water"
+      },
+      {
+       "name": "wren",
+       "value": 12,
+       "group": "garden"
+      },
+      {
+       "name": "buzzard",
+       "value": 4,
+       "group": "field"
+      },
+      {
+       "name": "rook",
+       "value": 16,
+       "group": "field"
+      },
+      {
+       "name": "goldfinch",
+       "value": 11,
+       "group": "garden"
+      },
+      {
+       "name": "moorhen",
+       "value": 7,
+       "group": "water"
+      },
+      {
+       "name": "kestrel",
+       "value": 3,
+       "group": "field"
+      },
+      {
+       "name": "starling",
+       "value": 20,
+       "group": "field"
+      },
+      {
+       "name": "coot",
+       "value": 8,
+       "group": "water"
+      },
+      {
+       "name": "jay",
+       "value": 5,
+       "group": "garden"
+      },
+      {
+       "name": "fieldfare",
+       "value": 6,
+       "group": "field"
+      },
+      {
+       "name": "kingfisher",
+       "value": 2,
+       "group": "water"
+      },
+      {
+       "name": "dunnock",
+       "value": 9,
+       "group": "garden"
+      }
+     ],
+     "fontSizes": [
+      12,
+      44
+     ],
+     "angles": [
+      0,
+      90
+     ],
+     "shape": "ellipse"
+    }
+   ]
+  }
+ },
+ {
   "name": "treemap",
   "spec": {
    "width": 480,
@@ -16625,6 +16932,70 @@
   }
  },
  {
+  "name": "packed-bubbles",
+  "spec": {
+   "width": 520,
+   "height": 420,
+   "title": "Garden birds counted, as bubbles",
+   "series": [
+    {
+     "type": "hierarchy",
+     "name": "Garden birds counted",
+     "display": "pack",
+     "data": {
+      "name": "Garden birds",
+      "children": [
+       {
+        "name": "Blue tit",
+        "value": 41
+       },
+       {
+        "name": "Chaffinch",
+        "value": 34
+       },
+       {
+        "name": "Blackbird",
+        "value": 30
+       },
+       {
+        "name": "Great tit",
+        "value": 27
+       },
+       {
+        "name": "Goldfinch",
+        "value": 21
+       },
+       {
+        "name": "Robin",
+        "value": 19
+       },
+       {
+        "name": "Long-tailed tit",
+        "value": 14
+       },
+       {
+        "name": "Wren",
+        "value": 11
+       },
+       {
+        "name": "Coal tit",
+        "value": 9
+       },
+       {
+        "name": "Greenfinch",
+        "value": 8
+       },
+       {
+        "name": "Song thrush",
+        "value": 6
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
   "name": "voronoi-treemap",
   "spec": {
    "width": 480,
@@ -17602,6 +17973,388 @@
        }
       ]
      }
+    }
+   ]
+  }
+ },
+ {
+  "name": "edge-bundling",
+  "spec": {
+   "width": 640,
+   "height": 520,
+   "title": "Imports between the modules of an app (illustrative)",
+   "series": [
+    {
+     "type": "hierarchy",
+     "name": "Imports",
+     "display": "edgeBundling",
+     "data": {
+      "name": "app",
+      "children": [
+       {
+        "name": "core",
+        "children": [
+         {
+          "name": "math"
+         },
+         {
+          "name": "random"
+         },
+         {
+          "name": "shapes"
+         },
+         {
+          "name": "paths"
+         },
+         {
+          "name": "sketch"
+         }
+        ]
+       },
+       {
+        "name": "text",
+        "children": [
+         {
+          "name": "fonts"
+         },
+         {
+          "name": "measure"
+         },
+         {
+          "name": "layout"
+         },
+         {
+          "name": "fit"
+         }
+        ]
+       },
+       {
+        "name": "charts",
+        "children": [
+         {
+          "name": "read"
+         },
+         {
+          "name": "axes"
+         },
+         {
+          "name": "legend"
+         },
+         {
+          "name": "layout"
+         },
+         {
+          "name": "trees"
+         },
+         {
+          "name": "graphs"
+         },
+         {
+          "name": "forces"
+         }
+        ]
+       },
+       {
+        "name": "site",
+        "children": [
+         {
+          "name": "gallery"
+         },
+         {
+          "name": "editor"
+         },
+         {
+          "name": "playground"
+         },
+         {
+          "name": "pages"
+         }
+        ]
+       }
+      ]
+     },
+     "edges": [
+      {
+       "source": [
+        "text",
+        "measure"
+       ],
+       "target": [
+        "core",
+        "math"
+       ]
+      },
+      {
+       "source": [
+        "text",
+        "layout"
+       ],
+       "target": [
+        "text",
+        "measure"
+       ]
+      },
+      {
+       "source": [
+        "text",
+        "fit"
+       ],
+       "target": [
+        "text",
+        "measure"
+       ]
+      },
+      {
+       "source": [
+        "text",
+        "layout"
+       ],
+       "target": [
+        "text",
+        "fonts"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "read"
+       ],
+       "target": [
+        "core",
+        "math"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "axes"
+       ],
+       "target": [
+        "core",
+        "math"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "axes"
+       ],
+       "target": [
+        "text",
+        "measure"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "legend"
+       ],
+       "target": [
+        "text",
+        "fit"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "read"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "axes"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "legend"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "text",
+        "layout"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "trees"
+       ],
+       "target": [
+        "core",
+        "shapes"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "graphs"
+       ],
+       "target": [
+        "charts",
+        "forces"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "forces"
+       ],
+       "target": [
+        "core",
+        "random"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "graphs"
+       ],
+       "target": [
+        "core",
+        "paths"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "trees"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "graphs"
+       ]
+      },
+      {
+       "source": [
+        "core",
+        "shapes"
+       ],
+       "target": [
+        "core",
+        "sketch"
+       ]
+      },
+      {
+       "source": [
+        "core",
+        "sketch"
+       ],
+       "target": [
+        "core",
+        "paths"
+       ]
+      },
+      {
+       "source": [
+        "core",
+        "sketch"
+       ],
+       "target": [
+        "core",
+        "random"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "gallery"
+       ],
+       "target": [
+        "charts",
+        "layout"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "editor"
+       ],
+       "target": [
+        "charts",
+        "read"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "playground"
+       ],
+       "target": [
+        "site",
+        "editor"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "editor"
+       ],
+       "target": [
+        "site",
+        "playground"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "pages"
+       ],
+       "target": [
+        "site",
+        "gallery"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "pages"
+       ],
+       "target": [
+        "text",
+        "fonts"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "gallery"
+       ],
+       "target": [
+        "core",
+        "sketch"
+       ]
+      }
+     ]
     }
    ]
   }
