@@ -345,7 +345,7 @@
   "name": "stem-and-leaf",
   "spec": {
    "width": 580,
-   "height": 320,
+   "height": 120,
    "title": "Delivery times in minutes",
    "axes": {
     "x": {

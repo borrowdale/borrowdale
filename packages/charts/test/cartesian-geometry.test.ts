@@ -38,9 +38,10 @@ const pointFigures = (n: number): ChartSpec => ({ width: 600, height: 400, legen
   series: Array.from({ length: n }, (_, i) => ({ type: 'market', display: 'pointFigure', name: `P${i}`, boxSize: 1, data: [0, 4000] })) } as ChartSpec);
 const TOO_COMPLEX = 'Drawing too complex (more than 10000 data labels, text marks and images)';
 // 8,000 X marks, then `boxes` more, then 100 stem-and-leaf rows: 10,000 placements with 1,900 boxes.
+// The chart is tall enough for the 100 rows, a line apart.
 const withRows = (boxes: number): ChartSpec => {
   const chart = pointFigures(2);
-  return { ...chart, series: [...chart.series,
+  return { ...chart, height: 1700, series: [...chart.series,
     { type: 'market', display: 'pointFigure', name: 'P', boxSize: 1, data: [0, boxes] },
     { type: 'distribution', display: 'stemLeaf', name: 'T', data: Array.from({ length: 100 }, (_, i) => i * 10) }] } as ChartSpec;
 };

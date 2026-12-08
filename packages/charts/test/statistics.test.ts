@@ -1035,6 +1035,9 @@ const STEMS_X_FIXED: ChartSpec = { ...STEMS, axes: { x: { type: 'linear', min: 5
 // One stem, 1, with that many leaves of 7.
 const stemOf = (leaves: number): Series => ({ type: 'distribution', display: 'stemLeaf', name: 'T', data: new Array<number>(leaves).fill(17) });
 const ROW_TOO_WIDE = 'Invalid chart: series[0] has a row of text wider than the plot';
+// Stems 0 to `last`, one row each.
+const stemsTo = (last: number): Series => ({ type: 'distribution', display: 'stemLeaf', name: 'T', data: [0, last * 10] });
+const ROWS_TOO_MANY = 'Invalid chart: series[0] has more rows of text than the plot is tall enough for';
 
 describe('text marks of statistical series', () => {
   it('draws the top point-and-figure box at its value, on a free and a fixed end', () => {
@@ -1070,19 +1073,25 @@ describe('text marks of statistical series', () => {
     expect(flag.box.x + flag.box.width).toBeLessThanOrEqual(480 - 8);
   });
 
-  it('spaces stem rows evenly, the first and last included', () => {
-    const levels = rowLevels(STEMS);
-    expect(levels[1]! - levels[0]!).toBeCloseTo(levels[2]! - levels[1]!, 1);
-    expect(levels[3]! - levels[2]!).toBeCloseTo(levels[2]! - levels[1]!, 1);
+  it('draws stem rows one line apart, down from half a line below the top of the plot', () => {
+    expect(rowLevels(STEMS)).toEqual([expect.closeTo(15.56, 2), expect.closeTo(30.68, 2), expect.closeTo(45.8, 2), expect.closeTo(60.92, 2)]);
+  });
+
+  it('draws stem rows at the same levels on a taller chart, leaving the room below them empty', () => {
+    expect(rowLevels({ ...STEMS, height: 600 })).toEqual(rowLevels(STEMS));
   });
 
   it('starts every stem row at the left edge of the plot', () => {
     expect(rowStarts(STEMS)).toEqual([8, 8, 8, 8]);
   });
 
-  it('keeps half a line of room above the top stem row and below the bottom one', () => {
-    expect(rowLevels(STEMS)[0]).toBeCloseTo(8 + 7.56, 2);
-    expect(rowLevels(STEMS)[3]).toBeCloseTo(300 - 8 - 7.56, 2);
+  it('draws as many stem rows as the plot is tall enough for and rejects one row more', () => {
+    // The plot is 284 units tall: 18 lines of 15.12 units fit, 19 do not.
+    expect(outcome(onHiddenAxes(stemsTo(17)))).toBe('drawn');
+    expect(outcome(onHiddenAxes(stemsTo(18)))).toBe(ROWS_TOO_MANY);
+    // Two rows are 30.24 units tall: they fit a plot of 30.3 units, not one of 30.1.
+    expect(outcome({ ...onHiddenAxes(stemsTo(1)), height: 46.3 })).toBe('drawn');
+    expect(outcome({ ...onHiddenAxes(stemsTo(1)), height: 46.1 })).toBe(ROWS_TOO_MANY);
   });
 
   it('counts a stem-and-leaf display as x = 0 on the x axis', () => {
