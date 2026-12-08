@@ -8,52 +8,31 @@ import type { Shape } from '@borrowdale/core';
 import { coordinate } from './curves.js';
 import type { Drawing } from './drawing.js';
 import type { Rect } from './frame.js';
-import { edgeTitle, NAME_GAP, nodeName, type GraphOf } from './graph-nodes.js';
+import { DOT_REACH, markEdges, MAX_EDGE_WIDTH, nodeLabels, type GraphOf } from './graph-nodes.js';
 import { LabelRoom, markNode, MOST_NAME_ROOM, widest, type Spot } from './label-room.js';
 import { POINT_SIZE, solid } from './marks.js';
-import { valueLabel } from './named-values.js';
-import { LINE_WIDTH, type Paint } from './palette.js';
-
-/** How wide the arc of the largest value is, in units. */
-const MAX_ARC_WIDTH = 8;
-/** How far a node's name is from its centre: past its dot, and the gap. */
-const REACH = POINT_SIZE / 2 + NAME_GAP;
+import type { Paint } from './palette.js';
 
 export function layoutArcDiagram(drawing: Drawing, series: GraphOf<'arc'>, rect: Rect, paints: readonly Paint[]): void {
-  const { nodes, edges, valued } = series;
+  const { nodes, edges } = series;
   const horizontal = series.orientation === 'horizontal';
   const [along, across] = horizontal ? [rect.right - rect.left, rect.bottom - rect.top] : [rect.bottom - rect.top, rect.right - rect.left];
-  // Each node's edges' values added up, where the edges give values.
-  const totals = nodes.map(() => 0);
-  edges.forEach((edge) => {
-    totals[edge.source]! += edge.value ?? 0;
-    totals[edge.target]! += edge.value ?? 0;
-  });
-  const names = nodes.map((node, i) => nodeName(node, valued ? totals[i] : undefined, series.dataLabels));
-  const room = Math.min(widest(drawing, names) + NAME_GAP + POINT_SIZE / 2, across * MOST_NAME_ROOM);
+  const { names, titles } = nodeLabels(series);
+  const room = Math.min(widest(drawing, names) + DOT_REACH, across * MOST_NAME_ROOM);
   const step = along / nodes.length;
   const positions = nodes.map((_, i) => (horizontal ? rect.left : rect.top) + step * (i + 0.5));
   // The line: up from the bottom of a horizontal diagram, in from the left of a vertical one.
   const line = horizontal ? rect.bottom - room : rect.left + room;
-  const largest = Math.max(...edges.map((edge) => edge.value ?? 0));
   const shown = edges.filter((edge) => edge.value !== 0);
   // A node with no edge above 0 has no dot and no name, only its tooltip.
   const joined = new Set(shown.flatMap((edge) => [edge.source, edge.target]));
   const longest = Math.max(...shown.map((edge) => Math.abs(positions[edge.target]! - positions[edge.source]!)));
   // The arcs' height is their half-span times this, so the highest fits, its stroke and all.
-  const factor = Math.max(0, Math.min(1, (across - room - MAX_ARC_WIDTH / 2) / (longest / 2)));
-  edges.forEach((edge, i) => {
-    const title = edgeTitle(nodes, edge);
-    if (edge.value === 0) {
-      drawing.mark(title, []);
-      return;
-    }
+  const factor = Math.max(0, Math.min(1, (across - room - MAX_EDGE_WIDTH / 2) / (longest / 2)));
+  markEdges(drawing, series, (edge, width, i) => {
     const [s, t] = [positions[edge.source]!, positions[edge.target]!];
-    const [a, b] = [Math.min(s, t), Math.max(s, t)];
-    const width = edge.value === undefined ? LINE_WIDTH : (MAX_ARC_WIDTH * edge.value) / largest;
-    const paint = paints[edge.source]!;
-    const shape = arcShape(a, b, line, factor, horizontal);
-    drawing.mark(title, [drawing.outline(shape, { stroke: paint.color, strokeWidth: width }, [series.name, 'edge', i], series.style)]);
+    const shape = arcShape(Math.min(s, t), Math.max(s, t), line, factor, horizontal);
+    return [drawing.outline(shape, { stroke: paints[edge.source]!.color, strokeWidth: width }, [series.name, 'edge', i], series.style)];
   });
   const labels = new LabelRoom(drawing.lineHeight());
   nodes.forEach((node, i) => {
@@ -62,9 +41,9 @@ export function layoutArcDiagram(drawing: Drawing, series: GraphOf<'arc'>, rect:
     const shape = drawn ? drawing.shape({ kind: 'circle', cx: x, cy: y, diameter: POINT_SIZE }, solid(paints[i]!.color), [series.name, node.name], series.style) : undefined;
     // A horizontal diagram's names read up from below the line; a vertical one's end before it.
     const spot: Spot = horizontal
-      ? { x, y: y + REACH, anchor: 'end', baseline: 'middle', rotate: -90, room: room - REACH }
-      : { x: x - REACH, y, anchor: 'end', baseline: 'middle', room: room - REACH };
-    markNode(drawing, valued ? valueLabel({ name: node.name, value: totals[i]! }) : node.name, shape, names[i]!, drawn ? spot : undefined, rect, labels);
+      ? { x, y: y + DOT_REACH, anchor: 'end', baseline: 'middle', rotate: -90, room: room - DOT_REACH }
+      : { x: x - DOT_REACH, y, anchor: 'end', baseline: 'middle', room: room - DOT_REACH };
+    markNode(drawing, titles[i]!, shape, names[i]!, drawn ? spot : undefined, rect, labels);
   });
 }
 

@@ -1,14 +1,25 @@
 // What every graph display shares about its nodes and edges: the paint and legend entry of each
-// node, and the names and tooltips the drawers write.
+// node, and the names and tooltips the drawers write; and, for the displays whose edges may give
+// values, each node's value and each edge's width.
+import type { Drawing } from './drawing.js';
 import type { CheckedEdge, CheckedGraphChart, CheckedGraphNode, GraphDisplay } from './graph-series.js';
+import { POINT_SIZE } from './marks.js';
 import { valueLabel } from './named-values.js';
-import { ownPaint, type Paint } from './palette.js';
+import { LINE_WIDTH, ownPaint, type Paint } from './palette.js';
+import type { ChartNode } from './types.js';
 
 /** A checked graph series drawn as `D`. */
 export type GraphOf<D extends GraphDisplay> = Extract<CheckedGraphChart['series'][number], { display: D }>;
 
 /** The room between a node and its name, in units. */
 export const NAME_GAP = 4;
+/** How far a dot's name is from the dot's centre: past the dot, and the gap. */
+export const DOT_REACH = POINT_SIZE / 2 + NAME_GAP;
+/** How wide the edge of the largest value is, in units, where the edges are as wide as their values. */
+export const MAX_EDGE_WIDTH = 8;
+
+/** A display whose edges give a value on every edge or on none: an arc diagram, a network or a tangled tree. */
+type OptionallyValued = GraphOf<'arc' | 'network' | 'tangledTree'>;
 
 /**
  * What a graph lists in the legend, in node order: each node in no group, and each group whose node
@@ -38,4 +49,37 @@ export function edgeTitle(nodes: readonly CheckedGraphNode[], edge: CheckedEdge)
 /** A node's name as written, with its value after it for `dataLabels` where it has one. */
 export function nodeName(node: CheckedGraphNode, value: number | undefined, dataLabels: boolean): string {
   return dataLabels && value !== undefined ? valueLabel({ name: node.name, value }) : node.name;
+}
+
+/**
+ * Each node's name as written, and its tooltip, where the edges may give values: a node's value is then
+ * its edges' values added up, those in and those out.
+ */
+export function nodeLabels(series: OptionallyValued): { names: string[]; titles: string[] } {
+  const totals = series.nodes.map(() => 0);
+  for (const { source, target, value } of series.edges) {
+    totals[source]! += value ?? 0;
+    totals[target]! += value ?? 0;
+  }
+  return {
+    names: series.nodes.map((node, i) => nodeName(node, series.valued ? totals[i] : undefined, series.dataLabels)),
+    titles: series.nodes.map((node, i) => (series.valued ? valueLabel({ name: node.name, value: totals[i]! }) : node.name)),
+  };
+}
+
+/**
+ * Marks each edge, named by its tooltip, with what `draw` makes of it at its width: as wide as its value
+ * is of the largest, the largest MAX_EDGE_WIDTH, or the line width where the edges give no values. An
+ * edge of 0 draws nothing and keeps its tooltip.
+ */
+export function markEdges(drawing: Drawing, series: OptionallyValued, draw: (edge: CheckedEdge, width: number, i: number) => ChartNode[]): void {
+  const largest = Math.max(...series.edges.map((edge) => edge.value ?? 0));
+  series.edges.forEach((edge, i) => {
+    const title = edgeTitle(series.nodes, edge);
+    if (edge.value === 0) {
+      drawing.mark(title, []);
+    } else {
+      drawing.mark(title, draw(edge, edge.value === undefined ? LINE_WIDTH : (MAX_EDGE_WIDTH * edge.value) / largest, i));
+    }
+  });
 }

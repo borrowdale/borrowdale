@@ -114,6 +114,12 @@ describe('gallery coverage and actual rendering', () => {
     ['non-ribbon-chord-diagram', 'non-ribbon chord diagram'],
     ['arc-diagram', 'arc diagram'],
     ['vertical-arc-diagram', 'arc diagram'],
+    ['network', 'network'],
+    ['disjoint-network', 'network'],
+    ['directed-network', 'directed network'],
+    ['force-directed-tree', 'network'],
+    ['tangled-tree', 'tangled tree'],
+    ['vertical-tangled-tree', 'tangled tree'],
   ])('tags the example %s as %s', (name, tag) => {
     expect(galleryTag(name)).toBe(tag);
   });

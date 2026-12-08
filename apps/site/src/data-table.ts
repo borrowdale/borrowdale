@@ -115,7 +115,8 @@ function seriesRows(series: ChartSpec['series'][number], categories: readonly st
 }
 // One row per edge, named as its tooltip names it, then one per node that no edge names, which the
 // chart names in its tooltip only, with the value that tooltip shows: 0 where the edges give values.
-// An arc diagram's edges may give none, and their rows and its nodes' have no value.
+// An arc diagram's, a network's and a tangled tree's edges may give none, and then their rows and their
+// nodes' have no value.
 function graphRows(series: Extract<ChartSpec['series'][number], { type: 'graph' }>, format: (value: number) => string): string[][] {
   const named = new Set(series.data.flatMap((edge) => [edge.source, edge.target]));
   const valued = series.data[0]?.value !== undefined;
