@@ -199,7 +199,18 @@ const FLAT_PLOT = { ...graph('arc', CHAIN), width: 400, height: 40 } as ChartSpe
 // Values on the arc diagram's edges: the largest is 8 units wide.
 const WEIGHTED_ARCS = graph('arc', [{ ...EDGE, value: 6 }, { source: 'B', target: 'C', value: 3 }]);
 
+/** Two nodes in one group, each with its own colour, so the legend has no entries. */
+const OWN_COLOURED_NODES = [{ name: 'A', group: 'g', color: '#1f77b4' }, { name: 'B', group: 'g', color: '#ff7f0e' }];
+const withLegend = (display: string, legend: string) =>
+  layoutChart({ ...graph(display, [{ source: 'A', target: 'B', value: 1 }], { nodes: OWN_COLOURED_NODES }), legend } as ChartSpec);
+
 describe('graph series', () => {
+  // A graph whose every node has its own colour has no legend entries: a legend on the right draws
+  // nothing and takes no room.
+  it.each([['network', 'right'], ['sankey', 'right'], ['arc', 'right']])('lays out the %s display with an empty legend at %s as with none', (display, legend) => {
+    expect(withLegend(display, legend)).toEqual(withLegend(display, 'none'));
+  });
+
   it('draws the edges, then the nodes, each a mark named by its tooltip', () => {
     expect(titles(layoutChart(graph('sankey', CHAIN)))).toEqual(['A → B: 5', 'B → C: 3', 'A: 5', 'B: 5', 'C: 3']);
   });

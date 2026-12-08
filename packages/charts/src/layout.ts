@@ -362,6 +362,11 @@ function drawLegend(drawing: Drawing, chart: CheckedChart, entries: readonly Leg
     return;
   }
   const items = legendItems(drawing, chart, shown, position, rect.right - rect.left, missing);
+  // A legend with no entries, as where every word, or every node of a graph in a group, has its own colour,
+  // draws nothing and takes no room.
+  if (items.length === 0) {
+    return;
+  }
   const rowHeight = Math.max(drawing.lineHeight(), SWATCH);
   const widths = items.map((item) => item.width);
   if (position === 'right') {
