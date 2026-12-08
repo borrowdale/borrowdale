@@ -1,5 +1,5 @@
 // Where labels already placed lie, so a new one can be kept from crossing them: a timeline's event
-// labels, a tree's names. And a name written where it fits, without crossing another.
+// labels, a tree's and a graph's names. And a name written where it fits, without crossing another.
 import type { TextAnchor, TextBaseline } from '@borrowdale/text';
 import type { Drawing, Extent } from './drawing.js';
 import type { Rect } from './frame.js';
@@ -69,8 +69,10 @@ export interface Spot {
   /** How wide it may be: it is cut short to fit. */
   room: number;
   fontSize?: number | undefined;
-  /** How tall it may be: it is left out where a line is taller. */
+  /** How tall it may be on the chart, turned as it is: it is left out where it is taller. */
   height?: number | undefined;
+  /** Turns it about the spot, in degrees clockwise; `room` is then its length along the turned line. */
+  rotate?: number | undefined;
 }
 
 /**
@@ -81,7 +83,7 @@ export interface Spot {
 export function writeName(drawing: Drawing, text: string, spot: Spot, plot: Rect, room: LabelRoom): ChartNode | undefined {
   const fitted = drawing.fittedName(text, spot.room, spot.fontSize);
   if (fitted === undefined) return undefined;
-  const options = { anchor: spot.anchor, baseline: spot.baseline, fontSize: spot.fontSize };
+  const options = { anchor: spot.anchor, baseline: spot.baseline, fontSize: spot.fontSize, rotate: spot.rotate };
   const extent = drawing.extent(fitted, options);
   if (spot.height !== undefined && extent.up + extent.down > spot.height) return undefined;
   const box = boxAt(extent, spot.x, spot.y);
@@ -91,7 +93,7 @@ export function writeName(drawing: Drawing, text: string, spot: Spot, plot: Rect
   return drawing.textMark(fitted, { ...options, x: spot.x, y: spot.y });
 }
 
-/** The most of a plot's depth a layout keeps for the names beside its nodes, beyond a tree's ends. */
+/** The most of a plot's depth a layout keeps for the names beside its nodes, beyond a tree's ends, around a ring or beside a line. */
 export const MOST_NAME_ROOM = 1 / 4;
 
 /** How wide the widest of `texts` is written, or 0 for none. */

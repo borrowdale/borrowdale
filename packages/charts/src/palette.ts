@@ -52,7 +52,12 @@ const HACHURE_GAP = 4;
  * A style's own `hachureGap` or `strokeWidth` is not considered. A thinner one is outlined instead.
  */
 export function hatchable(polygon: readonly Point[]): boolean {
-  return thickness(polygon) >= HACHURE_GAP;
+  return hatchableWidth(thickness(polygon));
+}
+
+/** Whether a band or ribbon this many units wide is thick enough to show its hachure, as `hatchable` asks. */
+export function hatchableWidth(width: number): boolean {
+  return width >= HACHURE_GAP;
 }
 
 /** The paint of an entry with its own colour: the colour, hatched at the palette's first angle. */
@@ -63,6 +68,11 @@ export function ownPaint(color: string): Paint {
 /** A shape filled with hachure lines and outlined in the paint's colour. */
 export function hatched({ color, hachureAngle }: Paint): SketchStyle {
   return { stroke: color, fill: color, fillStyle: 'hachure', hachureAngle };
+}
+
+/** As `hatched`, with half as many lines: for flows between marks, which then stand out from them. */
+export function hatchedLightly(paint: Paint): SketchStyle {
+  return { ...hatched(paint), hachureGap: 2 * HACHURE_GAP };
 }
 
 /**

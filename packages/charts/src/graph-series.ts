@@ -1,0 +1,354 @@
+// A graph: named nodes joined by edges, drawn as a sankey of flows, a chord diagram around a circle
+// or an arc diagram along a line. Every edge is read, and its ends found, as the spec is read, so
+// that each error names the entry it comes from.
+import { MAX_NAME } from './check-axis.js';
+import { DIRECTIONS, type Direction } from './direction.js';
+import { PALETTE_PAIRS } from './palette.js';
+import { color, fail, fields, list, MAX_VALUE, number, oneOf, show, text, unique, uniqueBy, type Fields } from './read.js';
+import { readDisplay, unhandled, type Choices } from './statistics/types.js';
+import type { SeriesBase } from './types.js';
+import type { CheckedChartBase, SeriesOf } from './validate.js';
+
+/**
+ * The most nodes each display draws, given in `nodes` or found as the ends of the edges, and the most
+ * edges. Measured with the default options, on an 800 × 600 and a 1600 × 1200 chart, with seeds 1 to
+ * 10: the densest graphs of several shapes up to these counts fit the drawing budget, with room to
+ * spare. A sankey's bands all crossing between two columns of 50 nodes first fail at 135; a chord
+ * diagram's ribbons, each node sending to its next 10, at 200; an arc diagram's arcs across nearly the
+ * whole line, between 300 nodes, fit at 484 and fail at 625.
+ */
+const MAX_NODES = { sankey: 100, chord: 100, arc: 500 } as const satisfies Record<GraphDisplay, number>;
+const MAX_EDGES = { sankey: 100, chord: 150, arc: 400 } as const satisfies Record<GraphDisplay, number>;
+/** The most room, in units, between the nodes of a sankey column, or around a chord diagram's ring. */
+const MAX_PADDING = 50;
+/** The room between nodes when the spec gives none: d3-sankey's, and a little less around a ring. */
+const DEFAULT_PADDING = { sankey: 8, chord: 4 } as const;
+
+/** How a sankey places each node along the flow, as d3-sankey's `nodeAlign` does. */
+const ALIGNS = ['justify', 'start', 'center', 'end'] as const;
+export type SankeyAlign = (typeof ALIGNS)[number];
+/** How a chord diagram joins two nodes. */
+const CHORD_LINKS = ['ribbon', 'arrow', 'line'] as const;
+export type ChordLinks = (typeof CHORD_LINKS)[number];
+/** The way an arc diagram's line of nodes runs. */
+const ORIENTATIONS = ['horizontal', 'vertical'] as const;
+export type GraphOrientation = (typeof ORIENTATIONS)[number];
+
+/** A node of a graph: a name its edges use, and what it is drawn in. */
+export interface GraphNode {
+  /** At most 100 characters, unique among the nodes. */
+  name: string;
+  /** The colour of this node and of the edges from it. */
+  color?: string | undefined;
+  /**
+   * At most 100 characters. Nodes of one group share a colour and one entry in the legend, unless
+   * they have their own `color`. A group may not take the name of a node outside every group.
+   */
+  group?: string | undefined;
+}
+
+/** An edge of a graph, from the node named `source` to the node named `target`. */
+export interface GraphEdge {
+  /** The name of a node in `nodes`, or, without `nodes`, any name: the nodes are then the ends of the edges. */
+  source: string;
+  target: string;
+  /** How much flows from source to target: 0 to 1e15. An edge of 0 is named in its tooltip but not drawn. */
+  value?: number | undefined;
+}
+
+interface GraphOptions {
+  /**
+   * The nodes, in the order they are drawn in, each named once. Without them, the nodes are the ends
+   * of the edges, in the order the edges first name them, and take no `color` or `group`: each takes a
+   * palette colour, so there can be at most 28 of them.
+   */
+  nodes?: readonly GraphNode[] | undefined;
+  /** The way a sankey's flows run: `right` (the default), `down`, `left` or `up`. */
+  direction?: Direction | undefined;
+  /**
+   * Where a sankey places each node along the flow: `justify` (the default) moves the nodes no edge
+   * leaves to the last column; `start` places each node by the edges before it, `end` by the edges
+   * after it, and `center` as `start` except that a node no edge reaches sits just before the first
+   * node it flows to.
+   */
+  align?: SankeyAlign | undefined;
+  /**
+   * The room between nodes, in units: 0 to 50. Between the nodes of a sankey column, 8 by default,
+   * at most half the tallest column in all; around a chord diagram's ring, 4 by default, at most
+   * half the ring in all.
+   */
+  padding?: number | undefined;
+  /**
+   * How a chord diagram joins two nodes: `ribbon` (the default), one ribbon for each pair of nodes,
+   * as wide at each end as what that end's node sends the other; `arrow`, one ribbon for each edge,
+   * with an arrowhead at its target, each node's arc holding what it sends and receives; or `line`,
+   * one line for each edge, between the middles of its ends, the arcs as for `arrow`. With `ribbon`,
+   * a node that only receives has an arc of no length, and its ribbons narrow to a point there.
+   */
+  links?: ChordLinks | undefined;
+  /** An arc diagram's line of nodes: `horizontal` (the default), arcs above it, or `vertical`, arcs to its right. */
+  orientation?: GraphOrientation | undefined;
+  /** Writes each node's value after its name, where it has one and the name is written. */
+  dataLabels?: boolean | undefined;
+}
+
+/** The options each display whose edges each give a value, drawn in proportion to it, takes. */
+const VALUED_DISPLAYS = {
+  sankey: ['nodes', 'direction', 'align', 'padding', 'dataLabels'],
+  chord: ['nodes', 'links', 'padding', 'dataLabels'],
+} as const satisfies Record<string, readonly (keyof GraphOptions)[]>;
+
+/** The options each display whose edges give values on every edge or on none takes. */
+const OPTIONALLY_VALUED_DISPLAYS = {
+  arc: ['nodes', 'orientation', 'dataLabels'],
+} as const satisfies Record<string, readonly (keyof GraphOptions)[]>;
+
+/** The options each display takes. */
+export const GRAPH_DISPLAYS = { ...VALUED_DISPLAYS, ...OPTIONALLY_VALUED_DISPLAYS } as const;
+
+export type GraphDisplay = keyof typeof GRAPH_DISPLAYS;
+
+/**
+ * Named nodes joined by edges, `data` the edges, one graph to a chart. `display` picks the drawing:
+ * a `sankey`, flows from left to right (or in another `direction`) between columns of nodes, each
+ * edge as wide as its value, and no edge leading back to a node it came from; a `chord` diagram,
+ * the nodes as arcs around a ring joined by ribbons, each arc as long as what its node sends, or by
+ * arrows or lines, each arc then holding what its node sends and receives; or an `arc` diagram, the
+ * nodes in order along a line, joined by arcs. A sankey's and a chord diagram's edges
+ * each give a `value`; an arc diagram's give one on every edge, its arcs then as wide as their values,
+ * or on none. No edge joins a node to itself, and no two join the same nodes the same way (an arc
+ * diagram's either way). Each node takes its own colour, else its group's, else a palette colour of
+ * its own, and each edge its source's; the legend lists the groups and the nodes outside them.
+ */
+export type GraphSeries = SeriesBase & { type: 'graph' } & (
+    | (Choices<'display', GraphOptions, typeof VALUED_DISPLAYS> & { data: readonly (GraphEdge & { value: number })[] })
+    | (Choices<'display', GraphOptions, typeof OPTIONALLY_VALUED_DISPLAYS> & { data: readonly GraphEdge[] })
+  );
+
+/** A node as read, and where it is in the spec: `nodes[i]`, or the end of the edge that first names it. */
+export interface CheckedGraphNode {
+  name: string;
+  color: string | undefined;
+  group: string | undefined;
+  path: string;
+}
+
+/** An edge as read: its ends as places in the nodes, and its value, a number where its display needs one. */
+export interface CheckedEdge<V extends number | undefined = number | undefined> {
+  source: number;
+  target: number;
+  value: V;
+  path: string;
+}
+
+export interface CheckedGraphChart extends CheckedChartBase {
+  system: 'graph';
+  series: SeriesOf<'graph'>[];
+}
+
+/**
+ * Finds the node an edge's end names, as a place in `nodes`, or fails at `path`. `nodes` holds the
+ * nodes given, or those the edges have named so far.
+ */
+export interface EndpointResolver {
+  resolve: (name: string, path: string) => number;
+  nodes: readonly CheckedGraphNode[];
+}
+
+const requiredValue = (edge: Fields): number => edge.required('value', number(0, MAX_VALUE));
+const optionalValue = (edge: Fields): number | undefined => edge.optional('value', number(0, MAX_VALUE));
+
+export function readGraph(r: Fields, path: string, reserve: (count: number) => void) {
+  const display = readDisplay(r, GRAPH_DISPLAYS);
+  const given = r.optional('nodes', list(1, MAX_NODES[display], readNode, reserve));
+  if (given !== undefined) {
+    unique(given.map((node) => node.name), (i) => `${path}.nodes[${i}].name`);
+    checkGroups(given);
+  }
+  const ends = given === undefined ? endsOf(reserve) : namedIn(given);
+  const readEdges = <V extends number | undefined>(readValue: (edge: Fields) => V): CheckedEdge<V>[] => {
+    const edges = r.required('data', list(1, MAX_EDGES[display], (at, raw) => readEdge(at, raw, readValue, ends.resolve), reserve));
+    checkPairs(edges, ends.nodes, display === 'arc');
+    checkValues(edges, path);
+    return edges;
+  };
+  switch (display) {
+    case 'sankey': {
+      const edges = readEdges(requiredValue);
+      checkAcyclic(ends.nodes, edges);
+      return {
+        display,
+        nodes: ends.nodes,
+        edges,
+        direction: r.optional('direction', oneOf(DIRECTIONS)) ?? 'right',
+        align: r.optional('align', oneOf(ALIGNS)) ?? 'justify',
+        padding: r.optional('padding', number(0, MAX_PADDING)) ?? DEFAULT_PADDING.sankey,
+      };
+    }
+    case 'chord': {
+      const edges = readEdges(requiredValue);
+      return {
+        display,
+        nodes: ends.nodes,
+        edges,
+        links: r.optional('links', oneOf(CHORD_LINKS)) ?? 'ribbon',
+        padding: r.optional('padding', number(0, MAX_PADDING)) ?? DEFAULT_PADDING.chord,
+      };
+    }
+    case 'arc': {
+      const edges = readEdges(optionalValue);
+      return {
+        display,
+        nodes: ends.nodes,
+        edges,
+        // Every edge gives a value, or none does.
+        valued: edges[0]!.value !== undefined,
+        orientation: r.optional('orientation', oneOf(ORIENTATIONS)) ?? 'horizontal',
+      };
+    }
+    default:
+      return unhandled(display);
+  }
+}
+
+function readNode(path: string, raw: unknown): CheckedGraphNode {
+  const node = fields(path, raw);
+  node.allow(['name', 'color', 'group']);
+  return {
+    name: node.required('name', text(MAX_NAME)),
+    color: node.optional('color', color),
+    group: node.optional('group', text(MAX_NAME)),
+    path,
+  };
+}
+
+/**
+ * Reads an edge, its value by `readValue` and its ends by `resolve`: the one reader of edges, whatever
+ * names their ends.
+ */
+export function readEdge<V extends number | undefined>(
+  path: string,
+  raw: unknown,
+  readValue: (edge: Fields) => V,
+  resolve: EndpointResolver['resolve'],
+): CheckedEdge<V> {
+  const edge = fields(path, raw);
+  edge.allow(['source', 'target', 'value']);
+  const sourceName = edge.required('source', text(MAX_NAME));
+  const targetName = edge.required('target', text(MAX_NAME));
+  const value = readValue(edge);
+  const source = resolve(sourceName, `${path}.source`);
+  const target = resolve(targetName, `${path}.target`);
+  if (source === target) {
+    fail(`${path}.target`, `is ${show(targetName)}, the edge's own source: an edge joins two different nodes`);
+  }
+  return { source, target, value, path };
+}
+
+/** Finds each end among the nodes given. */
+function namedIn(nodes: readonly CheckedGraphNode[]): EndpointResolver {
+  const places = new Map(nodes.map((node, i) => [node.name, i]));
+  return { nodes, resolve: (name, path) => places.get(name) ?? fail(path, `is ${show(name)}, which names no node in nodes`) };
+}
+
+/**
+ * Makes each end a node the first time an edge names it, each counting as a point. Such a node has no
+ * colour or group, so each takes one of the palette's pairs; every display draws more nodes than
+ * there are pairs, so the palette is the limit, and the node past it fails where it is named.
+ */
+function endsOf(reserve: (count: number) => void): EndpointResolver {
+  const nodes: CheckedGraphNode[] = [];
+  const places = new Map<string, number>();
+  const resolve = (name: string, path: string): number => {
+    const known = places.get(name);
+    if (known !== undefined) return known;
+    if (nodes.length === PALETTE_PAIRS) {
+      fail(path, `is ${show(name)}, a node past the ${PALETTE_PAIRS} the palette has colours for: list the nodes in nodes, giving a color or a group to those past ${PALETTE_PAIRS}`);
+    }
+    reserve(1);
+    places.set(name, nodes.length);
+    nodes.push({ name, color: undefined, group: undefined, path });
+    return nodes.length - 1;
+  };
+  return { nodes, resolve };
+}
+
+/**
+ * No two edges join the same nodes the same way: a second would draw over the first. An arc
+ * diagram draws its edges without a direction, so there an edge back the other way is the same pair.
+ */
+function checkPairs(edges: readonly CheckedEdge[], nodes: readonly CheckedGraphNode[], undirected: boolean): void {
+  uniqueBy(
+    edges,
+    ({ source, target }) => (undirected && target < source ? `${target} ${source}` : `${source} ${target}`),
+    (i, first) => {
+      const { source, target, path } = edges[i]!;
+      const [a, b] = [show(nodes[source]!.name), show(nodes[target]!.name)];
+      return fail(path, undirected
+        ? `joins ${a} and ${b}, as data[${first}] does: an arc diagram draws one arc between two nodes`
+        : `runs from ${a} to ${b}, as data[${first}] does: give each source and target one edge`);
+    },
+  );
+}
+
+/**
+ * Where the edges give values, they give them all, and not all 0: the values size the edges, and
+ * nothing of 0 can be drawn.
+ */
+function checkValues(edges: readonly CheckedEdge[], path: string): void {
+  const valued = edges[0]!.value !== undefined;
+  edges.forEach((edge) => {
+    if ((edge.value !== undefined) !== valued) {
+      fail(`${edge.path}.value`, valued ? 'is missing, but data[0] gives a value: give every edge one, or none' : 'is given, but data[0] gives none: give every edge one, or none');
+    }
+  });
+  if (valued && edges.every((edge) => edge.value === 0)) {
+    fail(`${path}.data`, 'gives every edge a value of 0, so nothing can be drawn: at least one must be above 0');
+  }
+}
+
+/**
+ * A group shares the legend with the nodes outside every group, so it cannot take one of their names.
+ * It is refused even for a group whose nodes all have colours, which takes no entry: taking the
+ * colour off one of them would otherwise make the two share an entry, and the node's colour the group's.
+ */
+function checkGroups(nodes: readonly CheckedGraphNode[]): void {
+  const ungrouped = new Map(nodes.flatMap((node, i): [string, number][] => (node.group === undefined ? [[node.name, i]] : [])));
+  nodes.forEach((node) => {
+    const clash = node.group === undefined ? undefined : ungrouped.get(node.group);
+    if (clash !== undefined) {
+      fail(`${node.path}.group`, `is ${show(node.group)}, the name of ${nodes[clash]!.path}, a node in no group: a group and such a node need different names`);
+    }
+  });
+}
+
+/**
+ * A sankey's flows run one way. Walks from each node in turn, along its edges in the order given, and
+ * fails at the first edge that leads back to a node on the way to it. The walk goes at most as deep as
+ * a sankey has nodes.
+ */
+function checkAcyclic(nodes: readonly CheckedGraphNode[], edges: readonly CheckedEdge[]): void {
+  const out = nodes.map((): CheckedEdge[] => []);
+  edges.forEach((edge) => out[edge.source]!.push(edge));
+  // 0: not reached; 1: on the way to the node being walked from; 2: every edge after it walked.
+  const state = nodes.map(() => 0);
+  const walk = (node: number): void => {
+    state[node] = 1;
+    for (const edge of out[node]!) {
+      if (state[edge.target] === 1) {
+        fail(edge.path, `leads from ${show(nodes[edge.source]!.name)} back to ${show(nodes[edge.target]!.name)}, closing a circle: a sankey's flows must run one way`);
+      }
+      if (state[edge.target] === 0) walk(edge.target);
+    }
+    state[node] = 2;
+  };
+  nodes.forEach((_, start) => {
+    if (state[start] === 0) walk(start);
+  });
+}
+
+export function checkGraphChart(r: Fields, base: CheckedChartBase, series: SeriesOf<'graph'>[]): CheckedGraphChart {
+  if (r.has('axes')) fail('axes', 'must be left out: a graph has no axes');
+  if (series.length > 1) fail('series', `of a graph must be one graph series, got ${series.length}`);
+  return { ...base, system: 'graph', series };
+}

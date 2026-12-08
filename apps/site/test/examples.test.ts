@@ -14,6 +14,7 @@ import timeCases from '../../examples/time-cases.json';
 import gridCases from '../../examples/grid-cases.json';
 import proportionCases from '../../examples/proportion-cases.json';
 import hierarchyCases from '../../examples/hierarchy-cases.json';
+import graphCases from '../../examples/graph-cases.json';
 import type { ChartSpec } from '@borrowdale/charts';
 
 // The gallery's chart examples with a name, and the spec the gallery holds under it.
@@ -72,7 +73,7 @@ describe('gallery coverage and actual rendering', () => {
   // correlation views can be found by name. A unit or funnel chart is tagged by its display, and a
   // pictorial bar and a pie of pie by name. A hierarchy is tagged by its display, except that a pack is
   // circle packing and an upward icicle a flame graph, and a tree by the chart it makes. A Voronoi series
-  // is tagged by what it draws.
+  // is tagged by what it draws, and a graph by the diagram it makes.
   it.each([
     ['heatmap', 'heatmap'],
     ['punch-card', 'circle heatmap'],
@@ -106,6 +107,13 @@ describe('gallery coverage and actual rendering', () => {
     ['voronoi-mesh', 'voronoi mesh'],
     ['delaunay', 'delaunay triangulation'],
     ['convex-hull', 'convex hull'],
+    ['sankey', 'sankey'],
+    ['vertical-sankey', 'vertical sankey'],
+    ['chord-diagram', 'chord diagram'],
+    ['directed-chord-diagram', 'directed chord diagram'],
+    ['non-ribbon-chord-diagram', 'non-ribbon chord diagram'],
+    ['arc-diagram', 'arc diagram'],
+    ['vertical-arc-diagram', 'arc diagram'],
   ])('tags the example %s as %s', (name, tag) => {
     expect(galleryTag(name)).toBe(tag);
   });
@@ -114,7 +122,7 @@ describe('gallery coverage and actual rendering', () => {
     expect(timeCases.length).toBeGreaterThan(0);
   });
 
-  it.each([...timeCases, ...statisticalCases, ...gridCases, ...proportionCases, ...hierarchyCases, ...storyExamples])('includes the $name composition in the editable gallery', ({ name, spec }) => {
+  it.each([...timeCases, ...statisticalCases, ...gridCases, ...proportionCases, ...hierarchyCases, ...graphCases, ...storyExamples])('includes the $name composition in the editable gallery', ({ name, spec }) => {
     expect(galleryCharts(name)).toHaveLength(1);
     expect(gallerySpec(name)).toEqual(spec);
     expect(executeExample(editorCode(galleryCharts(name)[0]!))).toContain('<svg');
@@ -209,6 +217,7 @@ describe('gallery coverage and actual rendering', () => {
         'liquid',
         'venn',
         'hierarchy',
+        'graph',
       ].sort(),
     );
     expect([...new Set(examples.filter((x) => x.category === 'shapes').map((x) => x.tag))].sort()).toEqual(

@@ -72,6 +72,8 @@ function seriesRows(series: ChartSpec['series'][number], categories: readonly st
       return series.data.map((area) => [series.name, area.sets.join(' ∩ '), format(area.value)]);
     case 'hierarchy':
       return leafRows(series.data, []).map(([path, value]) => [series.name, path, written(value, format)]);
+    case 'graph':
+      return graphRows(series, format);
     case 'relationship':
       if (series.display === 'regression') {
         return [[series.name, '', `${fitNames[series.method ?? 'linear']} fit to ${series.data.length} observations`]];
@@ -110,6 +112,16 @@ function seriesRows(series: ChartSpec['series'][number], categories: readonly st
     default:
       return unknownSeries(series);
   }
+}
+// One row per edge, named as its tooltip names it, then one per node that no edge names, which the
+// chart names in its tooltip only, with the value that tooltip shows: 0 where the edges give values.
+// An arc diagram's edges may give none, and their rows and its nodes' have no value.
+function graphRows(series: Extract<ChartSpec['series'][number], { type: 'graph' }>, format: (value: number) => string): string[][] {
+  const named = new Set(series.data.flatMap((edge) => [edge.source, edge.target]));
+  const valued = series.data[0]?.value !== undefined;
+  const edges = series.data.map((edge) => [series.name, `${edge.source} → ${edge.target}`, edge.value === undefined ? '' : format(edge.value)]);
+  const alone = (series.nodes ?? []).filter((node) => !named.has(node.name)).map((node) => [series.name, node.name, valued ? format(0) : '']);
+  return [...edges, ...alone];
 }
 // One row per leaf below the root, named by its path from the root's children down, as its tooltip is,
 // with no data for a tree's leaf that gives no value. It walks the spec as given, so it relies on the

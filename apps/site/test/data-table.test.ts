@@ -85,6 +85,26 @@ describe('data rows of the proportion charts', () => {
   });
 });
 
+describe('data rows of graphs', () => {
+  it('give a graph a row per edge, named as its tooltip names it, an edge of 0 included', () => {
+    const flows = [{ source: 'Pay', target: 'Rent', value: 1300 }, { source: 'Pay', target: 'Gifts', value: 0 }];
+    expect(dataRows(chart([{ type: 'graph', name: 'Money', display: 'sankey', data: flows }]))).toEqual([['Money', 'Pay → Rent', '1,300'], ['Money', 'Pay → Gifts', '0']]);
+  });
+
+  it('leave the value of an arc diagram\'s edge empty where the edges give none', () => {
+    expect(dataRows(chart([{ type: 'graph', name: 'Scenes', display: 'arc', data: [{ source: 'Ann', target: 'Bob' }] }]))).toEqual([['Scenes', 'Ann → Bob', '']]);
+  });
+
+  // The chart names such a node only in its tooltip, so the table is the one place it is written out.
+  it('give a graph a row for each node no edge names, after the edges, with the value its tooltip shows', () => {
+    const nodes = [{ name: 'Pay' }, { name: 'Rent' }, { name: 'Loan' }];
+    expect(dataRows(chart([{ type: 'graph', name: 'Money', display: 'sankey', nodes, data: [{ source: 'Pay', target: 'Rent', value: 1300 }] }])))
+      .toEqual([['Money', 'Pay → Rent', '1,300'], ['Money', 'Loan', '0']]);
+    expect(dataRows(chart([{ type: 'graph', name: 'Scenes', display: 'arc', nodes: [{ name: 'Ann' }, { name: 'Bob' }, { name: 'Cy' }], data: [{ source: 'Ann', target: 'Bob' }] }])))
+      .toEqual([['Scenes', 'Ann → Bob', ''], ['Scenes', 'Cy', '']]);
+  });
+});
+
 // Rows that hold events, ranges, dates or categories rather than numbers write them as they are.
 describe('data rows of events, ranges, cells and dates', () => {
   it('list each event of a timeline by its label, else its number, with its extent', () => {

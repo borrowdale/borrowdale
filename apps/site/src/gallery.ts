@@ -6,7 +6,7 @@ import chartCases from '../../../packages/charts/test/golden/corpus.json';
 import textCases from '../../../packages/text/test/golden/corpus.json';
 import fillCases from '../../../packages/fills/test/golden/corpus.json';
 import type { Shape, SketchOptions } from '@borrowdale/core';
-import type { ChartSpec, VoronoiDisplay } from '@borrowdale/charts';
+import type { ChartSpec, ChordLinks, VoronoiDisplay } from '@borrowdale/charts';
 import type { LayoutTextOptions } from '@borrowdale/text';
 import type { PatternOptions } from '@borrowdale/fills';
 import { examplePath } from './routing';
@@ -37,7 +37,8 @@ export const chartExamples = [...chartCases, ...presentationExamples, ...statist
  * What a series is called in the gallery: a statistical, unit or funnel series by its display, a
  * heatmap by its shape, prefixed `correlation` when it is one, a pictorial bar and a pie of pie by
  * name, a hierarchy by its display, a pack as circle packing and an upward icicle as a flame graph,
- * a tree by the chart it makes, a Voronoi series by what it draws, else its type.
+ * a tree by the chart it makes, a Voronoi series by what it draws, a graph by the diagram it makes,
+ * else its type.
  */
 export function seriesTag(series: ChartSpec['series'][number]): string {
   switch (series.type) {
@@ -59,6 +60,8 @@ export function seriesTag(series: ChartSpec['series'][number]): string {
       return hierarchyTag(series);
     case 'voronoi':
       return voronoiTags[series.display ?? 'cells'];
+    case 'graph':
+      return graphTag(series);
     default:
       return untagged(series);
   }
@@ -94,7 +97,27 @@ function hierarchyTag(series: Extract<ChartSpec['series'][number], { type: 'hier
       return untaggedDisplay(series);
   }
 }
-// A hierarchy display added without a case above fails to compile here.
+// A graph by the diagram it makes: a sankey running down or up as a vertical one, and a chord diagram
+// by how it joins its nodes.
+function graphTag(series: Extract<ChartSpec['series'][number], { type: 'graph' }>): string {
+  switch (series.display) {
+    case 'sankey':
+      return series.direction === 'down' || series.direction === 'up' ? 'vertical sankey' : 'sankey';
+    case 'chord':
+      return chordTags[series.links ?? 'ribbon'];
+    case 'arc':
+      return 'arc diagram';
+    default:
+      return untaggedDisplay(series);
+  }
+}
+// A chord diagram by how it joins its nodes; a new way fails to compile until it has a tag.
+const chordTags: Record<ChordLinks, string> = {
+  ribbon: 'chord diagram',
+  arrow: 'directed chord diagram',
+  line: 'non-ribbon chord diagram',
+};
+// A hierarchy or graph display added without a case above fails to compile here.
 function untaggedDisplay(series: never): string {
   return String(series);
 }

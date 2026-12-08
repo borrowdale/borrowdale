@@ -79,6 +79,7 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
   liquid: undefined,
   venn: undefined,
   hierarchy: undefined,
+  graph: undefined,
 };
 
 const BY_VALUE = (Object.keys(ENCODINGS) as SeriesType[]).filter((type) => ENCODINGS[type] !== undefined);

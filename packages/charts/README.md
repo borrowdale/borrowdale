@@ -62,6 +62,7 @@ default branch:
 | `liquid`, one | none |
 | `venn`, one | none |
 | `hierarchy`, one | none |
+| `graph`, one | none |
 
 | `type` | `data` | Options |
 |---|---|---|
@@ -91,6 +92,7 @@ default branch:
 | `liquid` | `value`, a level from 0 to 1 | `shape`: `circle` (default) or `rectangle`; `waves`; see [liquid fills](#liquid-fills) |
 | `venn` | `{ sets, value, color? }`: each set, and each overlap of sets | `dataLabels`; see [Venn diagrams](#venn-diagrams) |
 | `hierarchy` | `{ name, value?, color?, children?, length? }`, the root of a tree | `display`: `treemap`, `sunburst`, `icicle`, `pack`, `voronoi`, `tree`, `radialTree`, `indentedTree` or `wordTree`; `dataLabels`; see [hierarchies](#hierarchies) |
+| `graph` | `{ source, target, value? }` edges between named nodes | `display`: `sankey`, `chord` or `arc`; `nodes`; `dataLabels`; see [graphs](#graphs-sankey-chord-and-arc-diagrams) |
 
 A slice's `offset` (0 to 0.5 of the radius) pulls it out from the centre. Give every slice of a pie
 a `radius`, or none: each slice then reaches out in proportion to it, the largest to the full
@@ -748,6 +750,97 @@ box, and edges and hulls as a line with the symbol. The triangulation is delauna
 orientation tests, and the cells are this package's own; both are worked out with the same
 arithmetic in every JavaScript engine.
 
+## Graphs: sankey, chord and arc diagrams
+
+A `graph` series draws named nodes joined by edges. Its `data` lists the edges, each from the node
+named `source` to the node named `target`, with a `value` from 0 to 1e15 where the display takes one.
+`nodes` lists the nodes, each with a `name` of at most 100 characters, unique among them, and
+optionally a `color` and a `group`. Without `nodes`, the nodes are the ends of the edges, in the order
+the edges first name them, a source before its target, and take no colour or group of their own: each
+takes a palette colour, so there can be at most 28 of them, and a 29th is an error where an edge
+first names it.
+`display` picks the drawing:
+
+```js
+const spec = {
+  width: 640,
+  height: 400,
+  series: [{
+    type: 'graph',
+    name: 'Money',
+    display: 'sankey',
+    nodes: [
+      { name: 'Salary', group: 'Income' },
+      { name: 'Side work', group: 'Income' },
+      { name: 'Budget' },
+      { name: 'Rent', group: 'Spending' },
+      { name: 'Food', group: 'Spending' },
+      { name: 'Savings', group: 'Saving' },
+    ],
+    data: [
+      { source: 'Salary', target: 'Budget', value: 3200 },
+      { source: 'Side work', target: 'Budget', value: 600 },
+      { source: 'Budget', target: 'Rent', value: 1300 },
+      { source: 'Budget', target: 'Food', value: 600 },
+      { source: 'Budget', target: 'Savings', value: 1900 },
+    ],
+  }],
+};
+```
+
+| `display` | Draws | Options |
+|---|---|---|
+| `sankey` | columns of nodes, each as tall as the larger of what flows in and out of it, joined by bands as wide as their values | `direction`: `right` (default), `down`, `left` or `up`; `align`: `justify` (default), `start`, `center` or `end`; `padding`, the room between the nodes of a column, 0 to 50 units (default 8), at most half the tallest column in all |
+| `chord` | each node as an arc of a ring, as long as its share of the flows, the nodes joined across the ring | `links`: `ribbon` (default), `arrow` or `line`; `padding`, the room between the nodes along the ring's outer edge, 0 to 50 units (default 4) |
+| `arc` | the nodes as dots along a line, in order, each edge as half an ellipse between them | `orientation`: `horizontal` (default), arcs above the line, or `vertical`, arcs to its right |
+
+Every display takes `dataLabels`, which writes each node's value after its name. A sankey's and a
+chord diagram's edges each give a `value`. An arc diagram's give one on every edge, each arc then as
+wide as its value is of the largest, the largest 8 units, or give none, each arc then a line of the
+default width. No edge joins a node to itself, and no two edges run from the same source to the same
+target; in an arc diagram, which draws its edges without a direction, no two join the same two nodes
+either way. Values of 0 are allowed, but not every value 0: an edge of 0 draws nothing, as a node
+with no edges above 0 draws nothing, and each keeps its tooltip. An edge's tooltip is its source and
+target, `A → B`, and its value; a node's is its name, and its value where the edges give values.
+
+Each node takes its own `color`, else its group's palette colour and hatching, else a palette colour
+of its own, and each edge takes its source's. The legend lists each group, if one of its nodes has no
+colour of its own, and each node in no group, in node order. A group cannot take the name of a node
+in no group, even where the group's nodes all have colours and it has no entry of its own: a name in
+the legend stands for a group or for a node, never both. Groups let a graph of more than 28 nodes, the
+palette's pairs, draw without a colour for each node. Edges are drawn first, then the nodes over
+them, each with its name beside it where the name fits without crossing another name or leaving the
+plot; a name that does not fit is cut short or left to the tooltip.
+
+A sankey's edges must not run in a circle: an edge that leads back to a node it came from is an
+error at that edge, the first such edge a walk from each node in turn meets, taking each node's
+edges in the order given. Its columns run along `direction`, and `align` places each node along the
+flow: `justify` moves the nodes no edge leaves to the last column, `start` places each node by the
+edges before it, `end` by the edges after it, and `center` as `start`, except that a node no edge
+reaches sits just before the first node it flows to. The layout is d3-sankey's, ported: nodes 24
+units across the flow, and six rounds that move each node towards the nodes it joins, then apart
+from its neighbours. Its places match d3-sankey's exactly, worked out with the same arithmetic in
+every JavaScript engine, but for one rule: d3 shrinks the room between a column's nodes until it
+fills the tallest column, leaving every node no height, where here that room takes at most half the
+column. Each band's edges follow the curve of d3-sankey's link, half its width either side; d3
+strokes that curve with the band's width instead, which is the same where the band runs level and
+narrower where it slopes. A sankey's names go beside its nodes, towards the middle of the chart.
+
+A chord diagram's `links` picks how it joins two nodes. `ribbon` draws one ribbon for each pair of
+nodes, its tooltip naming both edges, each end as wide as what that end's node sends the other, so a
+node that only receives has an arc of no length, where its ribbons narrow to a point: for flows that
+run one way, use `arrow` or `line`. `arrow` draws one ribbon for each edge, narrowing to an
+arrowhead at its target, and each node's arc holds what it sends and receives. `line` draws one line
+for each edge, from the middle of its end at the source to the middle of its end at the target, the
+arcs as for `arrow`. The ribbons and lines curve through the centre, as d3-chord's do, and the arcs
+are laid out by d3-chord's code, ported, in the order of the nodes. The room between the arcs takes
+at most half the ring.
+
+An arc diagram spaces its nodes evenly along the line, in order, and keeps up to a quarter of the
+plot across the line for their names: below a horizontal line, turned to read upwards, or to the left
+of a vertical one. One factor sets every arc's height from its span, so the arcs keep their order;
+they are half circles where the plot has room for the longest, and flatter where it does not.
+
 ## Chart options
 
 | Option | Default | |
@@ -847,7 +940,18 @@ of seats. A funnel's silhouette is at most 10,000 characters of path data. A Ven
 each more than a billionth of the largest, and draws a region of 3 sets within 5% of the whole
 diagram's area of its size and at no less than a thousandth of its size, or fails. A Voronoi series
 has at most 1,000 points, whose cells fit the drawing budget on an 800 × 600 and a 1600 × 1200
-chart. A hierarchy has at
+chart. A graph draws at most 100 nodes and 100 edges as a sankey, 100 nodes and 150 edges as a chord
+diagram, and 500 nodes and 400 edges as an arc diagram, each node and edge counting as a data point.
+The edges, and the nodes, are counted before they are read, and a node found as an edge's end is
+counted where the edge first names it. Measured with the default options on an 800 × 600 and a
+1600 × 1200 chart, with seeds 1 to 10, the densest graphs of several shapes up to these limits fit the
+drawing budget, with room to spare: a sankey's bands all crossing between two columns of 50 nodes
+first fail at 135 edges, a chord diagram's ribbons, each node sending to its next 10, at 200, and an
+arc diagram's arcs across nearly the whole line, between 300 nodes, fit at 484. A sankey's bands all
+of one value, each wide enough to hatch, fit too. Hatching depends on each mark's exact shape, so a
+graph below a limit can still reach the drawing budget. Laid out and written as SVG, the densest of
+each display took at most 80 ms in Node 24 and 70 ms in Chromium, Firefox and WebKit, the slowest of
+5 runs at each size. A hierarchy has at
 most 2,000 nodes and 10 levels below its root; the limits are checked as each list of children is
 read, before its entries are. A Voronoi treemap divides a parent among at most 100 children above 0, as each
 round clips every cell by every other. Its rounds run before the drawing budget below counts a stroke:
@@ -1067,6 +1171,10 @@ sets and one with a set apart. `apps/examples/hierarchy-cases.json` holds 25 hie
 sunburst and a rounded half sunburst; an icicle down, an icicle to the right, and a flame graph;
 circle packing; a nested and a flat Voronoi treemap; trees running right, down and up; a dendrogram; a radial tree and a half radial
 dendrogram; a phylogenetic tree; an organisation chart; an indented tree; and a word tree.
+`apps/examples/graph-cases.json` holds 9 graphs, rendered by `node apps/examples/graph.mjs`: sankeys
+flowing right, down, up and left, the last with its ends aligned and its values written; a chord
+diagram of ribbons, one of arrows and one of lines; and an arc diagram along a horizontal and a
+vertical line.
 
 | Chart | Preparation and composition |
 |---|---|
@@ -1096,5 +1204,6 @@ MIT. The tick steps are adapted from ISC-licensed code of d3-array, and the tree
 circle-packing, tidy tree and cluster layouts are ported from ISC-licensed d3-hierarchy. The
 Delaunay triangulation is ported from ISC-licensed delaunator, with the exact orientation test of
 robust-predicates, which is in the public domain, its edges and hull from ISC-licensed d3-delaunay,
-polygon areas, centroids and containment from ISC-licensed d3-polygon, and the Voronoi treemap's
-rounds from BSD-3-Clause-licensed d3-voronoi-map; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+polygon areas, centroids and containment from ISC-licensed d3-polygon, the Voronoi treemap's rounds
+from BSD-3-Clause-licensed d3-voronoi-map, the sankey layout from BSD-3-Clause-licensed d3-sankey,
+and the chord layout from ISC-licensed d3-chord; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
