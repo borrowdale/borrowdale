@@ -1,6 +1,6 @@
-// The four ways a layout's levels or flows can run across a chart, as a tree, an icicle and a sankey
-// take them, and where a point of such a layout, along its levels from the start and across them,
-// falls in the plot.
+// The four ways a layout's levels or flows can run across a chart, as a tree, an icicle, a sankey and a
+// tangled tree take them, and where a point of such a layout, along its levels from the start and
+// across them, falls in the plot.
 import type { Point } from '@borrowdale/core';
 import type { Rect } from './frame.js';
 import { unhandled } from './statistics/types.js';

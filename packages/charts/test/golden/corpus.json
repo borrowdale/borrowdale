@@ -18384,5 +18384,791 @@
     }
    ]
   }
+ },
+ {
+  "name": "network",
+  "spec": {
+   "width": 640,
+   "height": 420,
+   "title": "Who works with whom (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Team",
+     "display": "network",
+     "nodes": [
+      {
+       "name": "Ana",
+       "group": "Design"
+      },
+      {
+       "name": "Ben",
+       "group": "Design"
+      },
+      {
+       "name": "Cleo",
+       "group": "Design"
+      },
+      {
+       "name": "Dev",
+       "group": "Engineering"
+      },
+      {
+       "name": "Eli",
+       "group": "Engineering"
+      },
+      {
+       "name": "Fay",
+       "group": "Engineering"
+      },
+      {
+       "name": "Gus",
+       "group": "Engineering"
+      },
+      {
+       "name": "Hal",
+       "group": "Research"
+      },
+      {
+       "name": "Ivy",
+       "group": "Research"
+      },
+      {
+       "name": "Jo",
+       "group": "Research"
+      }
+     ],
+     "data": [
+      {
+       "source": "Ana",
+       "target": "Ben"
+      },
+      {
+       "source": "Ana",
+       "target": "Cleo"
+      },
+      {
+       "source": "Ben",
+       "target": "Cleo"
+      },
+      {
+       "source": "Cleo",
+       "target": "Dev"
+      },
+      {
+       "source": "Dev",
+       "target": "Eli"
+      },
+      {
+       "source": "Dev",
+       "target": "Fay"
+      },
+      {
+       "source": "Eli",
+       "target": "Gus"
+      },
+      {
+       "source": "Fay",
+       "target": "Gus"
+      },
+      {
+       "source": "Gus",
+       "target": "Hal"
+      },
+      {
+       "source": "Hal",
+       "target": "Ivy"
+      },
+      {
+       "source": "Ivy",
+       "target": "Jo"
+      },
+      {
+       "source": "Hal",
+       "target": "Jo"
+      },
+      {
+       "source": "Ben",
+       "target": "Ivy"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "disjoint-network",
+  "spec": {
+   "width": 640,
+   "height": 420,
+   "title": "Three separate groups (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Groups",
+     "display": "network",
+     "nodes": [
+      {
+       "name": "a1",
+       "group": "Group A"
+      },
+      {
+       "name": "a2",
+       "group": "Group A"
+      },
+      {
+       "name": "a3",
+       "group": "Group A"
+      },
+      {
+       "name": "a4",
+       "group": "Group A"
+      },
+      {
+       "name": "b1",
+       "group": "Group B"
+      },
+      {
+       "name": "b2",
+       "group": "Group B"
+      },
+      {
+       "name": "b3",
+       "group": "Group B"
+      },
+      {
+       "name": "c1",
+       "group": "Group C"
+      },
+      {
+       "name": "c2",
+       "group": "Group C"
+      }
+     ],
+     "data": [
+      {
+       "source": "a1",
+       "target": "a2"
+      },
+      {
+       "source": "a2",
+       "target": "a3"
+      },
+      {
+       "source": "a3",
+       "target": "a4"
+      },
+      {
+       "source": "a4",
+       "target": "a1"
+      },
+      {
+       "source": "a1",
+       "target": "a3"
+      },
+      {
+       "source": "b1",
+       "target": "b2"
+      },
+      {
+       "source": "b2",
+       "target": "b3"
+      },
+      {
+       "source": "c1",
+       "target": "c2"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "directed-network",
+  "spec": {
+   "width": 640,
+   "height": 420,
+   "title": "Messages sent in a week (illustrative)",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Messages",
+     "display": "network",
+     "links": "arrow",
+     "dataLabels": true,
+     "data": [
+      {
+       "source": "Ana",
+       "target": "Ben",
+       "value": 12
+      },
+      {
+       "source": "Ben",
+       "target": "Ana",
+       "value": 4
+      },
+      {
+       "source": "Ana",
+       "target": "Cleo",
+       "value": 6
+      },
+      {
+       "source": "Cleo",
+       "target": "Dev",
+       "value": 9
+      },
+      {
+       "source": "Dev",
+       "target": "Ana",
+       "value": 3
+      },
+      {
+       "source": "Dev",
+       "target": "Eli",
+       "value": 7
+      },
+      {
+       "source": "Eli",
+       "target": "Dev",
+       "value": 7
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "force-directed-tree",
+  "spec": {
+   "width": 640,
+   "height": 420,
+   "title": "A binary tree of 31 nodes, laid out by forces",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Tree",
+     "display": "network",
+     "nodes": [
+      {
+       "name": "n0",
+       "group": "Root"
+      },
+      {
+       "name": "n1",
+       "group": "Branches"
+      },
+      {
+       "name": "n2",
+       "group": "Branches"
+      },
+      {
+       "name": "n3",
+       "group": "Branches"
+      },
+      {
+       "name": "n4",
+       "group": "Branches"
+      },
+      {
+       "name": "n5",
+       "group": "Branches"
+      },
+      {
+       "name": "n6",
+       "group": "Branches"
+      },
+      {
+       "name": "n7",
+       "group": "Branches"
+      },
+      {
+       "name": "n8",
+       "group": "Branches"
+      },
+      {
+       "name": "n9",
+       "group": "Branches"
+      },
+      {
+       "name": "n10",
+       "group": "Branches"
+      },
+      {
+       "name": "n11",
+       "group": "Branches"
+      },
+      {
+       "name": "n12",
+       "group": "Branches"
+      },
+      {
+       "name": "n13",
+       "group": "Branches"
+      },
+      {
+       "name": "n14",
+       "group": "Branches"
+      },
+      {
+       "name": "n15",
+       "group": "Leaves"
+      },
+      {
+       "name": "n16",
+       "group": "Leaves"
+      },
+      {
+       "name": "n17",
+       "group": "Leaves"
+      },
+      {
+       "name": "n18",
+       "group": "Leaves"
+      },
+      {
+       "name": "n19",
+       "group": "Leaves"
+      },
+      {
+       "name": "n20",
+       "group": "Leaves"
+      },
+      {
+       "name": "n21",
+       "group": "Leaves"
+      },
+      {
+       "name": "n22",
+       "group": "Leaves"
+      },
+      {
+       "name": "n23",
+       "group": "Leaves"
+      },
+      {
+       "name": "n24",
+       "group": "Leaves"
+      },
+      {
+       "name": "n25",
+       "group": "Leaves"
+      },
+      {
+       "name": "n26",
+       "group": "Leaves"
+      },
+      {
+       "name": "n27",
+       "group": "Leaves"
+      },
+      {
+       "name": "n28",
+       "group": "Leaves"
+      },
+      {
+       "name": "n29",
+       "group": "Leaves"
+      },
+      {
+       "name": "n30",
+       "group": "Leaves"
+      }
+     ],
+     "data": [
+      {
+       "source": "n0",
+       "target": "n1"
+      },
+      {
+       "source": "n0",
+       "target": "n2"
+      },
+      {
+       "source": "n1",
+       "target": "n3"
+      },
+      {
+       "source": "n1",
+       "target": "n4"
+      },
+      {
+       "source": "n2",
+       "target": "n5"
+      },
+      {
+       "source": "n2",
+       "target": "n6"
+      },
+      {
+       "source": "n3",
+       "target": "n7"
+      },
+      {
+       "source": "n3",
+       "target": "n8"
+      },
+      {
+       "source": "n4",
+       "target": "n9"
+      },
+      {
+       "source": "n4",
+       "target": "n10"
+      },
+      {
+       "source": "n5",
+       "target": "n11"
+      },
+      {
+       "source": "n5",
+       "target": "n12"
+      },
+      {
+       "source": "n6",
+       "target": "n13"
+      },
+      {
+       "source": "n6",
+       "target": "n14"
+      },
+      {
+       "source": "n7",
+       "target": "n15"
+      },
+      {
+       "source": "n7",
+       "target": "n16"
+      },
+      {
+       "source": "n8",
+       "target": "n17"
+      },
+      {
+       "source": "n8",
+       "target": "n18"
+      },
+      {
+       "source": "n9",
+       "target": "n19"
+      },
+      {
+       "source": "n9",
+       "target": "n20"
+      },
+      {
+       "source": "n10",
+       "target": "n21"
+      },
+      {
+       "source": "n10",
+       "target": "n22"
+      },
+      {
+       "source": "n11",
+       "target": "n23"
+      },
+      {
+       "source": "n11",
+       "target": "n24"
+      },
+      {
+       "source": "n12",
+       "target": "n25"
+      },
+      {
+       "source": "n12",
+       "target": "n26"
+      },
+      {
+       "source": "n13",
+       "target": "n27"
+      },
+      {
+       "source": "n13",
+       "target": "n28"
+      },
+      {
+       "source": "n14",
+       "target": "n29"
+      },
+      {
+       "source": "n14",
+       "target": "n30"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "tangled-tree",
+  "spec": {
+   "width": 640,
+   "height": 420,
+   "title": "Some influences between programming languages",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Influences",
+     "display": "tangledTree",
+     "nodes": [
+      {
+       "name": "ALGOL",
+       "group": "Before 1960"
+      },
+      {
+       "name": "Lisp",
+       "group": "Before 1960"
+      },
+      {
+       "name": "Simula",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "Pascal",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "C",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "Smalltalk",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "Scheme",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "C++",
+       "group": "1980s and 1990s"
+      },
+      {
+       "name": "Java",
+       "group": "1980s and 1990s"
+      },
+      {
+       "name": "JavaScript",
+       "group": "1980s and 1990s"
+      },
+      {
+       "name": "Go",
+       "group": "Since 2000"
+      },
+      {
+       "name": "Rust",
+       "group": "Since 2000"
+      },
+      {
+       "name": "Kotlin",
+       "group": "Since 2000"
+      }
+     ],
+     "data": [
+      {
+       "source": "ALGOL",
+       "target": "Pascal"
+      },
+      {
+       "source": "ALGOL",
+       "target": "C"
+      },
+      {
+       "source": "ALGOL",
+       "target": "Simula"
+      },
+      {
+       "source": "Simula",
+       "target": "C++"
+      },
+      {
+       "source": "C",
+       "target": "C++"
+      },
+      {
+       "source": "C",
+       "target": "Go"
+      },
+      {
+       "source": "Pascal",
+       "target": "Go"
+      },
+      {
+       "source": "C++",
+       "target": "Java"
+      },
+      {
+       "source": "Simula",
+       "target": "Smalltalk"
+      },
+      {
+       "source": "Smalltalk",
+       "target": "Java"
+      },
+      {
+       "source": "Java",
+       "target": "Kotlin"
+      },
+      {
+       "source": "C++",
+       "target": "Rust"
+      },
+      {
+       "source": "Lisp",
+       "target": "Smalltalk"
+      },
+      {
+       "source": "Lisp",
+       "target": "Scheme"
+      },
+      {
+       "source": "Scheme",
+       "target": "JavaScript"
+      },
+      {
+       "source": "Java",
+       "target": "JavaScript"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "vertical-tangled-tree",
+  "spec": {
+   "width": 640,
+   "height": 480,
+   "title": "Some influences between programming languages, downwards",
+   "series": [
+    {
+     "type": "graph",
+     "name": "Influences",
+     "display": "tangledTree",
+     "nodes": [
+      {
+       "name": "ALGOL",
+       "group": "Before 1960"
+      },
+      {
+       "name": "Lisp",
+       "group": "Before 1960"
+      },
+      {
+       "name": "Simula",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "Pascal",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "C",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "Smalltalk",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "Scheme",
+       "group": "1960s and 1970s"
+      },
+      {
+       "name": "C++",
+       "group": "1980s and 1990s"
+      },
+      {
+       "name": "Java",
+       "group": "1980s and 1990s"
+      },
+      {
+       "name": "JavaScript",
+       "group": "1980s and 1990s"
+      },
+      {
+       "name": "Go",
+       "group": "Since 2000"
+      },
+      {
+       "name": "Rust",
+       "group": "Since 2000"
+      },
+      {
+       "name": "Kotlin",
+       "group": "Since 2000"
+      }
+     ],
+     "data": [
+      {
+       "source": "ALGOL",
+       "target": "Pascal"
+      },
+      {
+       "source": "ALGOL",
+       "target": "C"
+      },
+      {
+       "source": "ALGOL",
+       "target": "Simula"
+      },
+      {
+       "source": "Simula",
+       "target": "C++"
+      },
+      {
+       "source": "C",
+       "target": "C++"
+      },
+      {
+       "source": "C",
+       "target": "Go"
+      },
+      {
+       "source": "Pascal",
+       "target": "Go"
+      },
+      {
+       "source": "C++",
+       "target": "Java"
+      },
+      {
+       "source": "Simula",
+       "target": "Smalltalk"
+      },
+      {
+       "source": "Smalltalk",
+       "target": "Java"
+      },
+      {
+       "source": "Java",
+       "target": "Kotlin"
+      },
+      {
+       "source": "C++",
+       "target": "Rust"
+      },
+      {
+       "source": "Lisp",
+       "target": "Smalltalk"
+      },
+      {
+       "source": "Lisp",
+       "target": "Scheme"
+      },
+      {
+       "source": "Scheme",
+       "target": "JavaScript"
+      },
+      {
+       "source": "Java",
+       "target": "JavaScript"
+      }
+     ],
+     "direction": "down"
+    }
+   ]
+  }
  }
 ]

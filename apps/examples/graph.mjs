@@ -1,5 +1,5 @@
-// Render the sankey, chord diagram and arc diagram examples as standalone SVG documents with their
-// font embedded.
+// Render the sankey, chord diagram, arc diagram, network and tangled tree examples as standalone SVG
+// documents with their font embedded.
 // Usage: npm run build && node apps/examples/graph.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { layoutChart, toSvgChart } from '@borrowdale/charts';

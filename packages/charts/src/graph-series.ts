@@ -1,6 +1,7 @@
-// A graph: named nodes joined by edges, drawn as a sankey of flows, a chord diagram around a circle
-// or an arc diagram along a line. Every edge is read, and its ends found, as the spec is read, so
-// that each error names the entry it comes from.
+// A graph: named nodes joined by edges, drawn as a sankey of flows, a chord diagram around a circle,
+// an arc diagram along a line, a network placed by a force layout or a tangled tree in levels. Every
+// edge is read, and its ends found, as the spec is read, so that each error names the entry it comes
+// from.
 import { MAX_NAME } from './check-axis.js';
 import { DIRECTIONS, type Direction } from './direction.js';
 import { PALETTE_PAIRS } from './palette.js';
@@ -15,10 +16,14 @@ import type { CheckedChartBase, SeriesOf } from './validate.js';
  * 10: the densest graphs of several shapes up to these counts fit the drawing budget, with room to
  * spare. A sankey's bands all crossing between two columns of 50 nodes first fail at 135; a chord
  * diagram's ribbons, each node sending to its next 10, at 200; an arc diagram's arcs across nearly the
- * whole line, between 300 nodes, fit at 484 and fail at 625.
+ * whole line, between 300 nodes, fit at 484 and fail at 625. A network's limit is set by time instead: its
+ * densest shape fits the budget to 1,500 nodes, and the force layout of a 300-node network, laid out and
+ * written, took at most 273 ms in Node, Chromium, Firefox and WebKit. A tangled tree's matches the
+ * network's: its densest shapes fit the budget to 1,000 nodes, and a wide fan, two full levels of 150
+ * joined by 600 edges and 20 levels with 315 edges skipping 9 to 13 of them took at most 35 ms.
  */
-const MAX_NODES = { sankey: 100, chord: 100, arc: 500 } as const satisfies Record<GraphDisplay, number>;
-const MAX_EDGES = { sankey: 100, chord: 150, arc: 400 } as const satisfies Record<GraphDisplay, number>;
+const MAX_NODES = { sankey: 100, chord: 100, arc: 500, network: 300, tangledTree: 300 } as const satisfies Record<GraphDisplay, number>;
+const MAX_EDGES = { sankey: 100, chord: 150, arc: 400, network: 600, tangledTree: 600 } as const satisfies Record<GraphDisplay, number>;
 /** The most room, in units, between the nodes of a sankey column, or around a chord diagram's ring. */
 const MAX_PADDING = 50;
 /** The room between nodes when the spec gives none: d3-sankey's, and a little less around a ring. */
@@ -33,6 +38,9 @@ export type ChordLinks = (typeof CHORD_LINKS)[number];
 /** The way an arc diagram's line of nodes runs. */
 const ORIENTATIONS = ['horizontal', 'vertical'] as const;
 export type GraphOrientation = (typeof ORIENTATIONS)[number];
+/** How a network draws its edges. */
+const NETWORK_LINKS = ['line', 'arrow'] as const;
+export type NetworkLinks = (typeof NETWORK_LINKS)[number];
 
 /** A node of a graph: a name its edges use, and what it is drawn in. */
 export interface GraphNode {
@@ -63,7 +71,7 @@ interface GraphOptions {
    * palette colour, so there can be at most 28 of them.
    */
   nodes?: readonly GraphNode[] | undefined;
-  /** The way a sankey's flows run: `right` (the default), `down`, `left` or `up`. */
+  /** The way a sankey's flows or a tangled tree's levels run: `right` (the default), `down`, `left` or `up`. */
   direction?: Direction | undefined;
   /**
    * Where a sankey places each node along the flow: `justify` (the default) moves the nodes no edge
@@ -101,10 +109,27 @@ const VALUED_DISPLAYS = {
 /** The options each display whose edges give values on every edge or on none takes. */
 const OPTIONALLY_VALUED_DISPLAYS = {
   arc: ['nodes', 'orientation', 'dataLabels'],
+  tangledTree: ['nodes', 'direction', 'dataLabels'],
 } as const satisfies Record<string, readonly (keyof GraphOptions)[]>;
 
-/** The options each display takes. */
-export const GRAPH_DISPLAYS = { ...VALUED_DISPLAYS, ...OPTIONALLY_VALUED_DISPLAYS } as const;
+/** A network's options: the graph's, its `links` a network's own two styles. */
+interface NetworkOptions extends Omit<GraphOptions, 'links'> {
+  /**
+   * How a network draws its edges: `line` (the default), each a straight line, no two joining the same
+   * two nodes either way; or `arrow`, each ending in an arrowhead at its target, the two edges that join
+   * the same two nodes both ways bowing apart, each to its own side.
+   */
+  links?: NetworkLinks | undefined;
+}
+
+/** The network, its edges giving values on every edge or on none. */
+const NETWORK_DISPLAYS = {
+  network: ['nodes', 'links', 'dataLabels'],
+} as const satisfies Record<string, readonly (keyof NetworkOptions)[]>;
+
+const { arc, tangledTree } = OPTIONALLY_VALUED_DISPLAYS;
+/** The options each display takes, the displays in the order the README lists them. */
+export const GRAPH_DISPLAYS = { ...VALUED_DISPLAYS, arc, ...NETWORK_DISPLAYS, tangledTree } as const;
 
 export type GraphDisplay = keyof typeof GRAPH_DISPLAYS;
 
@@ -113,16 +138,21 @@ export type GraphDisplay = keyof typeof GRAPH_DISPLAYS;
  * a `sankey`, flows from left to right (or in another `direction`) between columns of nodes, each
  * edge as wide as its value, and no edge leading back to a node it came from; a `chord` diagram,
  * the nodes as arcs around a ring joined by ribbons, each arc as long as what its node sends, or by
- * arrows or lines, each arc then holding what its node sends and receives; or an `arc` diagram, the
- * nodes in order along a line, joined by arcs. A sankey's and a chord diagram's edges
- * each give a `value`; an arc diagram's give one on every edge, its arcs then as wide as their values,
- * or on none. No edge joins a node to itself, and no two join the same nodes the same way (an arc
- * diagram's either way). Each node takes its own colour, else its group's, else a palette colour of
- * its own, and each edge its source's; the legend lists the groups and the nodes outside them.
+ * arrows or lines, each arc then holding what its node sends and receives; an `arc` diagram, the nodes
+ * in order along a line, joined by arcs; a `network`, the nodes placed by a force layout and joined by
+ * lines or arrows; or a `tangledTree`, nodes in levels by their longest path from a root, each edge
+ * running from a parent to a child, a node of several parents drawn once. A sankey's and a chord
+ * diagram's edges each give a `value`; the other displays' give one on every edge, the edges then as
+ * wide as their values, or on none. No edge joins a node to itself, and no two join the same nodes the
+ * same way (an arc diagram's and a network of lines' either way); a sankey's and a tangled tree's
+ * edges never lead back to a node they came from. Each node takes its own colour, else its group's,
+ * else a palette colour of its own, and each edge its source's; the legend lists the groups and the
+ * nodes outside them.
  */
 export type GraphSeries = SeriesBase & { type: 'graph' } & (
     | (Choices<'display', GraphOptions, typeof VALUED_DISPLAYS> & { data: readonly (GraphEdge & { value: number })[] })
     | (Choices<'display', GraphOptions, typeof OPTIONALLY_VALUED_DISPLAYS> & { data: readonly GraphEdge[] })
+    | (Choices<'display', NetworkOptions, typeof NETWORK_DISPLAYS> & { data: readonly GraphEdge[] })
   );
 
 /** A node as read, and where it is in the spec: `nodes[i]`, or the end of the edge that first names it. */
@@ -166,16 +196,17 @@ export function readGraph(r: Fields, path: string, reserve: (count: number) => v
     checkGroups(given);
   }
   const ends = given === undefined ? endsOf(reserve) : namedIn(given);
-  const readEdges = <V extends number | undefined>(readValue: (edge: Fields) => V): CheckedEdge<V>[] => {
+  // `oneBetween`, where given, says why no two edges may join the same two nodes either way.
+  const readEdges = <V extends number | undefined>(readValue: (edge: Fields) => V, oneBetween?: string): CheckedEdge<V>[] => {
     const edges = r.required('data', list(1, MAX_EDGES[display], (at, raw) => readEdge(at, raw, readValue, ends.resolve), reserve));
-    checkPairs(edges, ends.nodes, display === 'arc');
+    checkPairs(edges, ends.nodes, oneBetween);
     checkValues(edges, path);
     return edges;
   };
   switch (display) {
     case 'sankey': {
       const edges = readEdges(requiredValue);
-      checkAcyclic(ends.nodes, edges);
+      checkAcyclic(ends.nodes, edges, "a sankey's flows must run one way");
       return {
         display,
         nodes: ends.nodes,
@@ -196,7 +227,7 @@ export function readGraph(r: Fields, path: string, reserve: (count: number) => v
       };
     }
     case 'arc': {
-      const edges = readEdges(optionalValue);
+      const edges = readEdges(optionalValue, 'an arc diagram draws one arc between two nodes');
       return {
         display,
         nodes: ends.nodes,
@@ -204,6 +235,22 @@ export function readGraph(r: Fields, path: string, reserve: (count: number) => v
         // Every edge gives a value, or none does.
         valued: edges[0]!.value !== undefined,
         orientation: r.optional('orientation', oneOf(ORIENTATIONS)) ?? 'horizontal',
+      };
+    }
+    case 'network': {
+      const links = r.optional('links', oneOf(NETWORK_LINKS)) ?? 'line';
+      const edges = readEdges(optionalValue, links === 'line' ? 'a network of lines draws one line between two nodes' : undefined);
+      return { display, nodes: ends.nodes, edges, valued: edges[0]!.value !== undefined, links };
+    }
+    case 'tangledTree': {
+      const edges = readEdges(optionalValue);
+      checkAcyclic(ends.nodes, edges, "a tangled tree's edges must run from parent to child");
+      return {
+        display,
+        nodes: ends.nodes,
+        edges,
+        valued: edges[0]!.value !== undefined,
+        direction: r.optional('direction', oneOf(DIRECTIONS)) ?? 'right',
       };
     }
     default:
@@ -274,18 +321,19 @@ function endsOf(reserve: (count: number) => void): EndpointResolver {
 }
 
 /**
- * No two edges join the same nodes the same way: a second would draw over the first. An arc
- * diagram draws its edges without a direction, so there an edge back the other way is the same pair.
+ * No two edges join the same nodes the same way: a second would draw over the first. An arc diagram
+ * and a network of lines draw their edges without a direction, so there, where `oneBetween` says why,
+ * an edge back the other way is the same pair.
  */
-function checkPairs(edges: readonly CheckedEdge[], nodes: readonly CheckedGraphNode[], undirected: boolean): void {
+function checkPairs(edges: readonly CheckedEdge[], nodes: readonly CheckedGraphNode[], oneBetween: string | undefined): void {
   uniqueBy(
     edges,
-    ({ source, target }) => (undirected && target < source ? `${target} ${source}` : `${source} ${target}`),
+    ({ source, target }) => (oneBetween !== undefined && target < source ? `${target} ${source}` : `${source} ${target}`),
     (i, first) => {
       const { source, target, path } = edges[i]!;
       const [a, b] = [show(nodes[source]!.name), show(nodes[target]!.name)];
-      return fail(path, undirected
-        ? `joins ${a} and ${b}, as data[${first}] does: an arc diagram draws one arc between two nodes`
+      return fail(path, oneBetween !== undefined
+        ? `joins ${a} and ${b}, as data[${first}] does: ${oneBetween}`
         : `runs from ${a} to ${b}, as data[${first}] does: give each source and target one edge`);
     },
   );
@@ -325,11 +373,11 @@ function checkGroups(nodes: readonly CheckedGraphNode[]): void {
 }
 
 /**
- * A sankey's flows run one way. Walks from each node in turn, along its edges in the order given, and
- * fails at the first edge that leads back to a node on the way to it. The walk goes at most as deep as
- * a sankey has nodes.
+ * A sankey's flows and a tangled tree's edges run one way, as `oneWay` says. Walks from each node in
+ * turn, along its edges in the order given, and fails at the first edge that leads back to a node on the
+ * way to it. The walk goes at most as deep as the graph has nodes.
  */
-function checkAcyclic(nodes: readonly CheckedGraphNode[], edges: readonly CheckedEdge[]): void {
+function checkAcyclic(nodes: readonly CheckedGraphNode[], edges: readonly CheckedEdge[], oneWay: string): void {
   const out = nodes.map((): CheckedEdge[] => []);
   edges.forEach((edge) => out[edge.source]!.push(edge));
   // 0: not reached; 1: on the way to the node being walked from; 2: every edge after it walked.
@@ -338,7 +386,7 @@ function checkAcyclic(nodes: readonly CheckedGraphNode[], edges: readonly Checke
     state[node] = 1;
     for (const edge of out[node]!) {
       if (state[edge.target] === 1) {
-        fail(edge.path, `leads from ${show(nodes[edge.source]!.name)} back to ${show(nodes[edge.target]!.name)}, closing a circle: a sankey's flows must run one way`);
+        fail(edge.path, `leads from ${show(nodes[edge.source]!.name)} back to ${show(nodes[edge.target]!.name)}, closing a circle: ${oneWay}`);
       }
       if (state[edge.target] === 0) walk(edge.target);
     }

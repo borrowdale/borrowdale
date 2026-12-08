@@ -25,7 +25,7 @@ industry was found.
 | [`@borrowdale/core`](packages/core) | Deterministic hand-drawn shapes for SVG and canvas. Framework-agnostic, SSR-safe |
 | [`@borrowdale/fills`](packages/fills) | Hand-drawn pattern fills and backgrounds |
 | [`@borrowdale/text`](packages/text) | Hand-written text for SVG and canvas, measured with no DOM |
-| [`@borrowdale/charts`](packages/charts) | Hand-drawn charts: bar, line, area, range area, interval, x-range and Gantt, scatter, bubble, pie, donut, nested rings, radar, rose, radial bar, polar line, area and scatter, gauges, timelines, statistical and financial charts, heatmaps, polar and calendar heatmaps and horizon charts coloured through a colour axis, on linear, time, log and square-root axes; unit charts, funnels, liquid fills, Venn and Euler diagrams; treemaps, sunbursts, icicles, circle packing, trees and Voronoi treemaps; Voronoi diagrams, Delaunay meshes and convex hulls; and sankeys, chord diagrams and arc diagrams |
+| [`@borrowdale/charts`](packages/charts) | Hand-drawn charts: bar, line, area, range area, interval, x-range and Gantt, scatter, bubble, pie, donut, nested rings, radar, rose, radial bar, polar line, area and scatter, gauges, timelines, statistical and financial charts, heatmaps, polar and calendar heatmaps and horizon charts coloured through a colour axis, on linear, time, log and square-root axes; unit charts, funnels, liquid fills, Venn and Euler diagrams; treemaps, sunbursts, icicles, circle packing, trees and Voronoi treemaps; Voronoi diagrams, Delaunay meshes and convex hulls; and sankeys, chord diagrams, arc diagrams, networks and tangled trees |
 
 Planned: `@borrowdale/svg`, `@borrowdale/react`, `@borrowdale/elements`.
 

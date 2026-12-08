@@ -2,10 +2,11 @@
 // d3-hierarchy 3.1.3 (Copyright 2010-2026 Mike Bostock, ISC; see THIRD_PARTY_NOTICES.md): treemap,
 // squarify, binary, dice, slice and slice-dice from src/treemap/, partition from src/partition.js, and
 // pack, siblings and enclose from src/pack/, with its seeded linear congruential generator from
-// src/lcg.js. They use + − × ÷, sqrt, min, max and abs only, so every JavaScript engine places the
-// same nodes. Positions are in the units of the size given; a caller scales and moves them.
+// src/lcg.js (in `lcg.ts`). They use + − × ÷, sqrt, min, max and abs only, so every JavaScript engine
+// places the same nodes. Positions are in the units of the size given; a caller scales and moves them.
 import type { Circle } from './frame.js';
 import { eachAfter, eachBefore, largestFirst } from './hierarchy-walk.js';
+import { lcg } from './lcg.js';
 
 /** A node being laid out: its value, the sum of its leaves', and where a layout puts it. */
 export interface LaidOut<T> {
@@ -227,13 +228,6 @@ export function partition<T>(root: LaidOut<T>, dx: number, dy: number, padding: 
     node.x1 = x1;
     node.y1 = y1;
   });
-}
-
-
-/** d3's linear congruential generator: exact in doubles, as a × s + c stays below 2^53. */
-function lcg(): () => number {
-  let s = 1;
-  return () => (s = (1664525 * s + 1013904223) % 4294967296) / 4294967296;
 }
 
 /**

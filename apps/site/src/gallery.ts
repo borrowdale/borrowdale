@@ -97,8 +97,8 @@ function hierarchyTag(series: Extract<ChartSpec['series'][number], { type: 'hier
       return untaggedDisplay(series);
   }
 }
-// A graph by the diagram it makes: a sankey running down or up as a vertical one, and a chord diagram
-// by how it joins its nodes.
+// A graph by the diagram it makes: a sankey running down or up as a vertical one, a chord diagram by
+// how it joins its nodes, and a network of arrows as a directed one.
 function graphTag(series: Extract<ChartSpec['series'][number], { type: 'graph' }>): string {
   switch (series.display) {
     case 'sankey':
@@ -107,6 +107,10 @@ function graphTag(series: Extract<ChartSpec['series'][number], { type: 'graph' }
       return chordTags[series.links ?? 'ribbon'];
     case 'arc':
       return 'arc diagram';
+    case 'network':
+      return series.links === 'arrow' ? 'directed network' : 'network';
+    case 'tangledTree':
+      return 'tangled tree';
     default:
       return untaggedDisplay(series);
   }

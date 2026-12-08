@@ -92,7 +92,7 @@ default branch:
 | `liquid` | `value`, a level from 0 to 1 | `shape`: `circle` (default) or `rectangle`; `waves`; see [liquid fills](#liquid-fills) |
 | `venn` | `{ sets, value, color? }`: each set, and each overlap of sets | `dataLabels`; see [Venn diagrams](#venn-diagrams) |
 | `hierarchy` | `{ name, value?, color?, children?, length? }`, the root of a tree | `display`: `treemap`, `sunburst`, `icicle`, `pack`, `voronoi`, `tree`, `radialTree`, `indentedTree` or `wordTree`; `dataLabels`; see [hierarchies](#hierarchies) |
-| `graph` | `{ source, target, value? }` edges between named nodes | `display`: `sankey`, `chord` or `arc`; `nodes`; `dataLabels`; see [graphs](#graphs-sankey-chord-and-arc-diagrams) |
+| `graph` | `{ source, target, value? }` edges between named nodes | `display`: `sankey`, `chord`, `arc`, `network` or `tangledTree`; `nodes`; `dataLabels`; see [graphs](#graphs) |
 
 A slice's `offset` (0 to 0.5 of the radius) pulls it out from the centre. Give every slice of a pie
 a `radius`, or none: each slice then reaches out in proportion to it, the largest to the full
@@ -750,7 +750,7 @@ box, and edges and hulls as a line with the symbol. The triangulation is delauna
 orientation tests, and the cells are this package's own; both are worked out with the same
 arithmetic in every JavaScript engine.
 
-## Graphs: sankey, chord and arc diagrams
+## Graphs
 
 A `graph` series draws named nodes joined by edges. Its `data` lists the edges, each from the node
 named `source` to the node named `target`, with a `value` from 0 to 1e15 where the display takes one.
@@ -793,17 +793,22 @@ const spec = {
 | `sankey` | columns of nodes, each as tall as the larger of what flows in and out of it, joined by bands as wide as their values | `direction`: `right` (default), `down`, `left` or `up`; `align`: `justify` (default), `start`, `center` or `end`; `padding`, the room between the nodes of a column, 0 to 50 units (default 8), at most half the tallest column in all |
 | `chord` | each node as an arc of a ring, as long as its share of the flows, the nodes joined across the ring | `links`: `ribbon` (default), `arrow` or `line`; `padding`, the room between the nodes along the ring's outer edge, 0 to 50 units (default 4) |
 | `arc` | the nodes as dots along a line, in order, each edge as half an ellipse between them | `orientation`: `horizontal` (default), arcs above the line, or `vertical`, arcs to its right |
+| `network` | the nodes as dots placed by a force layout, each edge a line between them | `links`: `line` (default), or `arrow`, each edge ending in an arrowhead at its target |
+| `tangledTree` | the nodes in levels by their longest path from a root, each a short stroke across the flow, each edge a curve from a parent to a child | `direction`: `right` (default), `down`, `left` or `up` |
 
-Every display takes `dataLabels`, which writes each node's value after its name. A sankey's and a
-chord diagram's edges each give a `value`. An arc diagram's give one on every edge, each arc then as
-wide as its value is of the largest, the largest 8 units, or give none, each arc then a line of the
-default width. No edge joins a node to itself, and no two edges run from the same source to the same
-target; in an arc diagram, which draws its edges without a direction, no two join the same two nodes
-either way. Values of 0 are allowed, but not every value 0: an edge of 0 draws nothing, as a node
-with no edges above 0 draws nothing, and each keeps its tooltip. The values add up to at least 1e-300,
-as a hierarchy's do: scale smaller values up, as only their proportions are drawn. An edge's tooltip
-is its source and target, `A → B`, and its value; a node's is its name, and its value where the edges
-give values.
+Every display takes `dataLabels`, which writes each node's value after its name. A sankey's and a chord
+diagram's edges each give a `value`. An arc diagram's, a network's and a tangled tree's give one on
+every edge, each edge then as wide as its value is of the largest, the largest 8 units, or give none,
+each edge then a line of the default width. No edge joins a node to itself, and no two edges run from
+the same source to the same target; in an arc diagram and a network of lines, which draw their edges
+without a direction, no two join the same two nodes either way. Values of 0 are allowed, but not every
+value 0: an edge of 0 draws nothing, as a node with no edges above 0 draws nothing except in a network,
+and each keeps its tooltip. The values add up to at least 1e-300, as a hierarchy's do: scale smaller
+values up, as only their proportions are drawn. An edge's tooltip is its source and target, `A → B`,
+and its value; a node's is its name, and its value where the edges give values. A node's value is what
+its edges carry: in an arc diagram, a network or a tangled tree, its edges' values added up, those in
+and those out; in a sankey, the larger of what flows in and what flows out, as d3-sankey's is; in a
+chord diagram, what its arc holds.
 
 Each node takes its own `color`, else its group's palette colour and hatching, else a palette colour
 of its own, and each edge takes its source's. The legend lists each group, if one of its nodes has no
@@ -814,19 +819,19 @@ palette's pairs, draw without a colour for each node. Edges are drawn first, the
 them, each with its name beside it where the name fits without crossing another name or leaving the
 plot; a name that does not fit is cut short or left to the tooltip.
 
-A sankey's edges must not run in a circle: an edge that leads back to a node it came from is an
-error at that edge, the first such edge a walk from each node in turn meets, taking each node's
-edges in the order given. Its columns run along `direction`, and `align` places each node along the
-flow: `justify` moves the nodes no edge leaves to the last column, `start` places each node by the
-edges before it, `end` by the edges after it, and `center` as `start`, except that a node no edge
-reaches sits just before the first node it flows to. The layout is d3-sankey's, ported: nodes 24
-units across the flow, and six rounds that move each node towards the nodes it joins, then apart
-from its neighbours. Its places match d3-sankey's exactly, worked out with the same arithmetic in
-every JavaScript engine, but for one rule: d3 shrinks the room between a column's nodes until it
-fills the tallest column, leaving every node no height, where here that room takes at most half the
-column. Each band's edges follow the curve of d3-sankey's link, half its width either side; d3
-strokes that curve with the band's width instead, which is the same where the band runs level and
-narrower where it slopes. A sankey's names go beside its nodes, towards the middle of the chart.
+A sankey's and a tangled tree's edges must not run in a circle: an edge that leads back to a node it
+came from is an error at that edge, the first such edge a walk from each node in turn meets, taking
+each node's edges in the order given. A sankey's columns run along `direction`, and `align` places each
+node along the flow: `justify` moves the nodes no edge leaves to the last column, `start` places each
+node by the edges before it, `end` by the edges after it, and `center` as `start`, except that a node
+no edge reaches sits just before the first node it flows to. The layout is d3-sankey's, ported: nodes
+24 units across the flow, and six rounds that move each node towards the nodes it joins, then apart
+from its neighbours. Its places match d3-sankey's exactly, worked out with the same arithmetic in every
+JavaScript engine, but for one rule: d3 shrinks the room between a column's nodes until it fills the
+tallest column, leaving every node no height, where here that room takes at most half the column. Each
+band's edges follow the curve of d3-sankey's link, half its width either side; d3 strokes that curve
+with the band's width instead, which is the same where the band runs level and narrower where it
+slopes. A sankey's names go beside its nodes, towards the middle of the chart.
 
 A chord diagram's `links` picks how it joins two nodes. `ribbon` draws one ribbon for each pair of
 nodes, its tooltip naming both edges, each end as wide as what that end's node sends the other, so a
@@ -842,6 +847,50 @@ An arc diagram spaces its nodes evenly along the line, in order, and keeps up to
 plot across the line for their names: below a horizontal line, turned to read upwards, or to the left
 of a vertical one. One factor sets every arc's height from its span, so the arcs keep their order;
 they are half circles where the plot has room for the longest, and flatter where it does not.
+
+A network's layout is d3-force's, ported, with its link, many-body, x and y and collide forces and
+their defaults, run for 300 ticks, the number d3's schedule takes to settle: links pull their ends
+toward 30 units apart, every node repels every other, and the x and y forces pull every node toward the
+middle, which keeps a network of several parts together where d3's centring force would let them drift,
+and draws a layout a little rounder and tighter than that force would. The collide force keeps the
+nodes' centres 10 units apart, so their dots, 6 wide, stay apart unless the fit shrinks the layout
+below 0.6 of its size, as it can a dense network on a small chart. Its places are d3's, worked out with
+the same arithmetic in every JavaScript engine, but for where the nodes start: on d3's spiral, drawn
+with this package's portable sine and cosine, whose last bits can differ from the engine's, so the
+places can differ from d3's in their last bits. As d3's do, the places follow the order of the nodes
+and of the edges, and never the chart's `seed`, which varies the strokes alone. The layout is then
+fitted to the plot by one scale for both axes, filling it in its tighter direction, and centred, so its
+distances keep their proportions while dots, edges and names keep their sizes. Every node is laid out
+and drawn, one with no edge above 0 too: the forces place it as they place the others. An edge of 0
+draws nothing, so it pulls on nothing either: the links are the edges above 0. As only the many-body
+and x and y forces move a lone node, lone nodes settle round the rest and widen the layout, which the
+fit then draws smaller: 20 lone nodes added to the gallery's network of 10 take its scale from 4.6 to
+2.1. Each node is a dot with its name to its right, or else to its left, where it fits clear of the
+other names and dots. With `links: 'arrow'`, each edge ends at its target's dot in an arrowhead,
+shorter where the dots are closer than its length, and the two edges that join the same nodes both ways
+bow apart, each to its own side, so that neither hides the other. An arrow between dots that touch
+draws nothing but keeps its tooltip.
+
+A tangled tree puts each node in a level by its longest path from a root, a node no edge reaches, so an
+edge can skip levels, and draws a node of several parents once, with an edge from each. An edge of 0
+draws nothing, so it places nothing either: the levels follow the edges above 0, where a sankey's
+columns count every edge, as d3-sankey's do. The levels are evenly spaced along `direction`, the last
+keeping room at the end for its names. Within each level the nodes are ordered by 12 sweeps,
+alternately down the levels, each node placed at the mean of its parents' places, and up them, at the
+mean of its children's, keeping the order with the fewest crossings seen, the given order included: a
+crossing is two edges between the same two adjacent levels whose ends lie in opposite orders, so an
+edge that skips a level is not counted. Where such an edge would pass within 12 units of a node of a
+level between, it bends aside, away from that node: by 36 units for each level it skips, so that a
+longer edge arcs over a shorter one, and at most two thirds of the least room between the nodes of the
+levels it spans, so that at its middle it passes halfway between two nodes. Where nodes lie under
+16 units apart, the widest edges cannot pass between them, and a bent edge can still pass close to a
+node away from its middle or cross other edges. The sweeps set the order only: each level spreads its
+nodes evenly across the flow, so a child need not sit in line with its parent. Each node is a short
+stroke across the flow with its name after it, level with it across a flow that runs right or left and
+centred below or above it across one that runs down or up. Names are written over the edges, which can
+pass under them. Where the levels lie closer than a name needs, the name is left to its tooltip: on an
+800 × 600 chart flowing right, a chain writes all its names to 20 levels, 7 of 30 at 30 and only its
+last from 40, and its strokes touch from about 190 levels.
 
 ## Chart options
 
@@ -943,7 +992,8 @@ each more than a billionth of the largest, and draws a region of 3 sets within 5
 diagram's area of its size and at no less than a thousandth of its size, or fails. A Voronoi series
 has at most 1,000 points, whose cells fit the drawing budget on an 800 × 600 and a 1600 × 1200
 chart. A graph draws at most 100 nodes and 100 edges as a sankey, 100 nodes and 150 edges as a chord
-diagram, and 500 nodes and 400 edges as an arc diagram, each node and edge counting as a data point.
+diagram, 500 nodes and 400 edges as an arc diagram, and 300 nodes and 600 edges as a network or a
+tangled tree, each node and edge counting as a data point.
 The edges, and the nodes, are counted before they are read, and a node found as an edge's end is
 counted where the edge first names it. Measured with the default options on an 800 × 600 and a
 1600 × 1200 chart, with seeds 1 to 10, the densest graphs of several shapes up to these limits fit the
@@ -952,65 +1002,63 @@ first fail at 135 edges, a chord diagram's ribbons, each node sending to its nex
 arc diagram's arcs across nearly the whole line, between 300 nodes, fit at 484. A sankey's bands all
 of one value, each wide enough to hatch, fit too. Hatching depends on each mark's exact shape, so a
 graph below a limit can still reach the drawing budget. Laid out and written as SVG, the densest of
-each display took at most 80 ms in Node 24 and 70 ms in Chromium, Firefox and WebKit, the slowest of
-5 runs at each size. A hierarchy has at
-most 2,000 nodes and 10 levels below its root; the limits are checked as each list of children is
-read, before its entries are. A Voronoi treemap divides a parent among at most 100 children above 0, as each
+each of those three displays took at most 80 ms in Node 24 and 70 ms in Chromium, Firefox and WebKit,
+the slowest of 5 runs at each size. A network's limit is set by time instead: its densest shape fits
+the budget to 1,500 nodes, and the layout of a network of 300 nodes, its force layout's 300 ticks run
+before the budget counts a stroke, took at most 273 ms in Node 24, Chromium, Firefox and WebKit. A
+tangled tree's limit matches the network's: its densest shapes fit the budget to 1,000 nodes, and a
+wide fan of 300 nodes, two full levels of 150 joined by 600 edges, the most pairs for its crossing
+count, and 20 levels with 315 edges skipping 9 to 13 of them took at most 35 ms. A hierarchy has at
+most 2,000 nodes and 10 levels below its root; the limits are checked as each list of children is read,
+before its entries are. A Voronoi treemap divides a parent among at most 100 children above 0, as each
 round clips every cell by every other. Its rounds run before the drawing budget below counts a stroke:
-20 branches of 98 leaves took 0.6 to 1.1 seconds in Node 24, measured at 800 × 600 and at
-1600 × 1200. Each node's values add up to 0 or to at least 1e-300, and a packed
-tree's largest value is at least 1e-12, as circles are packed to within 1e-9: scale smaller values
-up, as only their proportions are drawn. The layouts work to d3-hierarchy's absolute tolerances, so
-values far below 1 are laid out less exactly: packed leaves near 1e-21 can be drawn outside their
-parent where there is no padding, and a squarified treemap near 1e-200 collapses into one strip at
-any padding. Values scaled nearer 1 are drawn truly. The drawing budget below can be reached first
-where a tree has many thin marks, and how soon depends on their shape and direction, so take these
-as a guide. Measured
-with the default options on 20 branches of equal leaf counts, adding a leaf to each branch until the
-first layout that does not fit, with every node drawn: a sunburst fits 1,061 nodes on an 800 × 600
-chart and 581 on a 1600 × 1200 one, an icicle 941 and 441 running down and 561 and 261 running
-right, and a treemap, circle packing and a Voronoi treemap 1,981, 98 leaves a branch, at both sizes.
-A tree running right fits 1,981 nodes on the smaller chart and 1,721 on the larger, a radial tree
-1,981 and 1,821, and an indented tree and a word tree 1,981 at both sizes: a larger chart draws
-longer links, of more strokes. These counts are for the default `roughness`; with `roughness: 0` a tree and a radial tree
-reach the budget sooner, at about 70% to 85% of them, and an indented tree and a word tree still fit
-1,981. A count past the
-first failure can fit again, as hatching depends on each mark's exact shape. A Marimekko chart's
-narrowest column is at least a millionth as wide as its widest. A hex heatmap's columns and rows
-are whole numbers within ±100,000. A calendar counts one point per day of its range, reserved before any cell
-is made, so a range of more than 100,000 days, about 273 years, is an error. The drawing budget
-below is reached first. Measured from 1 January, on a 2000 × 10000 chart and on a 10000 × 10000
-one, a calendar with a value on every day draws at most 34,703 days, about 95 years, and one with a
-single value 46,913 days. A smaller chart runs out of room sooner: from 1 January, a 1200 × 800
-chart holds 8,766 days, 24 years. A range of as many days starting on another day spans one more
-calendar year, and so holds fewer. A gauge's dial
-holds as many bar rings as fit outside its hub. Titles and stack names hold at most 1,000
-characters, and names, categories and colours at most 100. All of a chart's strokes share one
-budget of 400,000 units of drawing work, about a second at most, and a chart that needs more throws
-`Drawing too complex (more than 400000 operations)`. On a 600 × 400 chart that is about 5,000
-scatter points, or about 550 full-height hachured bars; solid bars stay within it up to the 1,000
-categories. Straight and stepped lines cost the same for each point however they turn: 100 lines of
-1,000 points that swing the full height at every point fit, as do 66 such `step` lines. A
-`monotone` line costs more the more it turns: some 18 such lines fit, and one that swings the full
-height fits only about 160 points.
-Data labels, image markers and the text marks of statistical charts (point-and-figure X and O,
-flags and stem-and-leaf rows) draw no strokes, so the budget does not count them: a chart holds at
-most 10,000 of them together, and more throws
-`Drawing too complex (more than 10000 data labels, text marks and images)`. The text of every label, title and
-tooltip is counted as it is written, escapes included (a `"` is written as `&quot;`, six
-characters): a chart holds at most 8,000,000 such characters, and more throws
-`Drawing too complex (more than 8000000 characters of labels and tooltips)`. The colours and dash
-lists that every drawn path repeats are counted the same way, up to 8,000,000 characters, past
-which a chart throws `Drawing too complex (more than 8000000 characters of colours and dashes)`:
-a series of many `segments`, each with a long colour and dash, reaches it. A gradient's
-`url(#…)`, written in place of a path's colour, is not counted; the stroke budget bounds those
-paths. These limits bound a
-chart's work and output; they do not make every chart small. 100 series of 1,000 interval marks,
-each with a short tooltip, already come to some 4 million characters of SVG. If you draw specs from
-people you do not trust, set your own limits as well: on the size of the spec you accept, the time
-a drawing may take, and the size of what it returns.
-Hachure fills are what costs most: about 7 KB of SVG for a 40 × 300 bar, against 0.6 KB with
-`style: { fillStyle: 'solid' }`.
+20 branches of 98 leaves took 0.6 to 1.1 seconds in Node 24, measured at 800 × 600 and at 1600 × 1200.
+Each node's values add up to 0 or to at least 1e-300, and a packed tree's largest value is at least
+1e-12, as circles are packed to within 1e-9: scale smaller values up, as only their proportions are
+drawn. The layouts work to d3-hierarchy's absolute tolerances, so values far below 1 are laid out less
+exactly: packed leaves near 1e-21 can be drawn outside their parent where there is no padding, and a
+squarified treemap near 1e-200 collapses into one strip at any padding. Values scaled nearer 1 are
+drawn truly. The drawing budget below can be reached first where a tree has many thin marks, and how
+soon depends on their shape and direction, so take these as a guide. Measured with the default options
+on 20 branches of equal leaf counts, adding a leaf to each branch until the first layout that does not
+fit, with every node drawn: a sunburst fits 1,061 nodes on an 800 × 600 chart and 581 on a 1600 × 1200
+one, an icicle 941 and 441 running down and 561 and 261 running right, and a treemap, circle packing
+and a Voronoi treemap 1,981, 98 leaves a branch, at both sizes. A tree running right fits 1,981 nodes
+on the smaller chart and 1,721 on the larger, a radial tree 1,981 and 1,821, and an indented tree and a
+word tree 1,981 at both sizes: a larger chart draws longer links, of more strokes. These counts are for
+the default `roughness`; with `roughness: 0` a tree and a radial tree reach the budget sooner, at about
+70% to 85% of them, and an indented tree and a word tree still fit 1,981. A count past the first
+failure can fit again, as hatching depends on each mark's exact shape. A Marimekko chart's narrowest
+column is at least a millionth as wide as its widest. A hex heatmap's columns and rows are whole
+numbers within ±100,000. A calendar counts one point per day of its range, reserved before any cell is
+made, so a range of more than 100,000 days, about 273 years, is an error. The drawing budget below is
+reached first. Measured from 1 January, on a 2000 × 10000 chart and on a 10000 × 10000 one, a calendar
+with a value on every day draws at most 34,703 days, about 95 years, and one with a single value 46,913
+days. A smaller chart runs out of room sooner: from 1 January, a 1200 × 800 chart holds 8,766 days, 24
+years. A range of as many days starting on another day spans one more calendar year, and so holds
+fewer. A gauge's dial holds as many bar rings as fit outside its hub. Titles and stack names hold at
+most 1,000 characters, and names, categories and colours at most 100. All of a chart's strokes share
+one budget of 400,000 units of drawing work, about a second at most, and a chart that needs more throws
+`Drawing too complex (more than 400000 operations)`. On a 600 × 400 chart that is about 5,000 scatter
+points, or about 550 full-height hachured bars; solid bars stay within it up to the 1,000 categories.
+Straight and stepped lines cost the same for each point however they turn: 100 lines of 1,000 points
+that swing the full height at every point fit, as do 66 such `step` lines. A `monotone` line costs more
+the more it turns: some 18 such lines fit, and one that swings the full height fits only about 160
+points. Data labels, image markers and the text marks of statistical charts (point-and-figure X and O,
+flags and stem-and-leaf rows) draw no strokes, so the budget does not count them: a chart holds at most
+10,000 of them together, and more throws `Drawing too complex (more than 10000 data labels, text marks
+and images)`. The text of every label, title and tooltip is counted as it is written, escapes included
+(a `"` is written as `&quot;`, six characters): a chart holds at most 8,000,000 such characters, and
+more throws `Drawing too complex (more than 8000000 characters of labels and tooltips)`. The colours
+and dash lists that every drawn path repeats are counted the same way, up to 8,000,000 characters, past
+which a chart throws `Drawing too complex (more than 8000000 characters of colours and dashes)`: a
+series of many `segments`, each with a long colour and dash, reaches it. A gradient's `url(#…)`,
+written in place of a path's colour, is not counted; the stroke budget bounds those paths. These limits
+bound a chart's work and output; they do not make every chart small. 100 series of 1,000 interval
+marks, each with a short tooltip, already come to some 4 million characters of SVG. If you draw specs
+from people you do not trust, set your own limits as well: on the size of the spec you accept, the time
+a drawing may take, and the size of what it returns. Hachure fills are what costs most: about 7 KB of
+SVG for a 40 × 300 bar, against 0.6 KB with `style: { fillStyle: 'solid' }`.
 
 ## Additional Cartesian marks
 
@@ -1173,10 +1221,11 @@ sets and one with a set apart. `apps/examples/hierarchy-cases.json` holds 25 hie
 sunburst and a rounded half sunburst; an icicle down, an icicle to the right, and a flame graph;
 circle packing; a nested and a flat Voronoi treemap; trees running right, down and up; a dendrogram; a radial tree and a half radial
 dendrogram; a phylogenetic tree; an organisation chart; an indented tree; and a word tree.
-`apps/examples/graph-cases.json` holds 9 graphs, rendered by `node apps/examples/graph.mjs`: sankeys
+`apps/examples/graph-cases.json` holds 15 graphs, rendered by `node apps/examples/graph.mjs`: sankeys
 flowing right, down, up and left, the last with its ends aligned and its values written; a chord
-diagram of ribbons, one of arrows and one of lines; and an arc diagram along a horizontal and a
-vertical line.
+diagram of ribbons, one of arrows and one of lines; an arc diagram along a horizontal and a vertical
+line; a network, one in two parts, one of arrows with its values written, and a force-directed tree;
+and a tangled tree flowing right and one flowing down.
 
 | Chart | Preparation and composition |
 |---|---|
@@ -1208,4 +1257,5 @@ Delaunay triangulation is ported from ISC-licensed delaunator, with the exact or
 robust-predicates, which is in the public domain, its edges and hull from ISC-licensed d3-delaunay,
 polygon areas, centroids and containment from ISC-licensed d3-polygon, the Voronoi treemap's rounds
 from BSD-3-Clause-licensed d3-voronoi-map, the sankey layout from BSD-3-Clause-licensed d3-sankey,
-and the chord layout from ISC-licensed d3-chord; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+the chord layout from ISC-licensed d3-chord, and the network's force layout and its quadtree from
+ISC-licensed d3-force and d3-quadtree; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

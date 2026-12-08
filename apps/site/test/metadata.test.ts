@@ -22,8 +22,8 @@ it('provides specific metadata and valid structured data on every static page', 
   expect(descriptions.size).toBe(allPaths().length);
 });
 it.each([
-  ['/docs/charts/', 'statistical and financial charts'],
-  ['/docs/charts/', 'Voronoi, sankey, chord and arc charts'],
+  ['/docs/charts/', 'cartesian, polar, statistical, financial'],
+  ['/docs/charts/', 'hierarchy, Voronoi and graph charts'],
   ['/docs/getting-started/', 'Install BorrowdaleJS from npm'],
   ['/docs/getting-started/', 'in Node.js 22 or later'],
   ['/examples/world/', 'with a fitted income and longevity curve'],

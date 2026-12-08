@@ -27,8 +27,9 @@ THIS SOFTWARE.
 The hierarchy layouts in `src/hierarchy-geometry.ts` (the treemap, its squarify, binary, dice, slice
 and slice-dice tilings, the partition behind icicles and sunbursts, and circle packing with its
 enclosing circle and seeded shuffle), in `src/tree-geometry.ts` (the tidy tree and the cluster
-behind trees, dendrograms and word trees) and in `src/hierarchy-walk.ts` (the orders the layouts visit
-nodes in) are ported from the following package. Its notice:
+behind trees, dendrograms and word trees), in `src/hierarchy-walk.ts` (the orders the layouts visit
+nodes in) and in `src/lcg.ts` (the seeded generator circle packing draws from) are ported from the
+following package. Its notice:
 
 ## d3-hierarchy 3.1.3
 
@@ -243,6 +244,53 @@ follow its `ribbon` and `ribbonArrow`. Its notice:
 ## d3-chord 3.0.2
 
 <https://github.com/d3/d3-chord>
+
+```
+Copyright 2010-2026 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+```
+
+The network's force layout in `src/force.ts` (the simulation, its link, many-body, x, y and collide
+forces, and the seeded generator in `src/lcg.ts`, the same as d3-hierarchy's) is ported from the
+following package. Its notice:
+
+## d3-force 3.0.1
+
+<https://github.com/d3/d3-force>
+
+```
+Copyright 2010-2026 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+```
+
+The quadtree in `src/quadtree.ts` (building it from points, and walking it before and after each node's
+children) is ported from the following package. Its notice:
+
+## d3-quadtree 3.0.2
+
+<https://github.com/d3/d3-quadtree>
 
 ```
 Copyright 2010-2026 Mike Bostock
