@@ -8,6 +8,28 @@ The four packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.11.0
+
+Published on 8 December 2026:
+
+- **`@borrowdale/charts`:** networks and tangled trees, two more displays of the `graph` series.
+  `display: 'network'` places the nodes with a force layout ported from d3-force, fits it to the plot,
+  and joins them by lines or, with `links: 'arrow'`, by arrows, the two edges between two nodes both ways
+  bowing apart; every node is drawn, one that no edge joins too, and names are kept clear of the other
+  dots. `display: 'tangledTree'` puts the nodes in levels by their longest path from a root, along a
+  `direction`, orders each level to keep few crossings, and joins parents to children by curves, an edge
+  that skips a level bending aside where it would pass over a node. Both take values on every edge or
+  none, drawn as edge widths, and draw at most 300 nodes and 600 edges. A stem-and-leaf display is now a
+  table: its rows run down from the top of the plot, a line apart, and a key below them reads a value
+  back, such as `1 | 2 = 12`.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+Everything else 0.10.0 offered works as before, but for one change to look for: a stem-and-leaf display
+whose rows, blank line and key do not fit the plot's height is now an error, so a short chart that drew
+before may need more height. The website's playground has six new examples: a network, one in two
+parts, one of arrows with its values written, a force-directed tree, and a tangled tree flowing right
+and one flowing down.
+
 ## 0.10.0
 
 Published on 8 December 2026:
