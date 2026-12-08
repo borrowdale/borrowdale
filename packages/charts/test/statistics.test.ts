@@ -687,13 +687,22 @@ it('shows the empty stems between the lowest and highest', () => {
     { label: '3 |' },
     { label: '4 |' },
     { label: '5 | 1' },
+    { label: '5 | 1 = 51' },
   ]);
+});
+
+it.each([
+  ['the smallest value of 10 or more', [15, 3, 27], '1 | 5 = 15'],
+  ['the smallest value, where none is 10 or more', [7, 3], '0 | 3 = 3'],
+])('ends a stem-and-leaf display with a key that reads %s back', (_, data, key) => {
+  expect(marks({ type: 'distribution', display: 'stemLeaf', name: 'S', data }).at(-1)).toMatchObject({ label: key });
 });
 
 it('rejects a stem-and-leaf display spanning more than 100 stems', () => {
   const series: Series = { type: 'distribution', display: 'stemLeaf', name: 'S', data: [0, 1000] };
   expect(outcome(spec(series))).toBe('Invalid chart: series[0] spans more than 100 stems');
-  expect(marks({ ...series, data: [0, 999] })).toHaveLength(100);
+  // 100 stems are accepted: 100 rows and the key.
+  expect(marks({ ...series, data: [0, 999] })).toHaveLength(101);
 });
 
 it('draws isotypes as stars and swarm markers as 7-unit circles by default', () => {
@@ -717,8 +726,8 @@ it('places the median of an odd sample at the zero normal quantile', () => {
 it('rejects a stem with more than 450 leaves', () => {
   const series: Series = { type: 'distribution', display: 'stemLeaf', name: 'S', data: new Array<number>(451).fill(7) };
   expect(outcome(spec(series))).toBe('Invalid chart: series[0] has more than 450 leaves on one stem');
-  // 450 are accepted; whether their row fits is a matter of the plot's width.
-  expect(marks({ ...series, data: new Array<number>(450).fill(7) })).toHaveLength(1);
+  // 450 are accepted, in one row and the key; whether the row fits is a matter of the plot's width.
+  expect(marks({ ...series, data: new Array<number>(450).fill(7) })).toHaveLength(2);
 });
 
 // 21 densities of 1,000 samples, each drawn with about 2,000 points: within the budget only while
@@ -1035,6 +1044,9 @@ const STEMS_X_FIXED: ChartSpec = { ...STEMS, axes: { x: { type: 'linear', min: 5
 // One stem, 1, with that many leaves of 7.
 const stemOf = (leaves: number): Series => ({ type: 'distribution', display: 'stemLeaf', name: 'T', data: new Array<number>(leaves).fill(17) });
 const ROW_TOO_WIDE = 'Invalid chart: series[0] has a row of text wider than the plot';
+// Stems 0 to `last`, one row each.
+const stemsTo = (last: number): Series => ({ type: 'distribution', display: 'stemLeaf', name: 'T', data: [0, last * 10] });
+const ROWS_TOO_MANY = 'Invalid chart: series[0] has more rows of text than the plot is tall enough for';
 
 describe('text marks of statistical series', () => {
   it('draws the top point-and-figure box at its value, on a free and a fixed end', () => {
@@ -1070,19 +1082,26 @@ describe('text marks of statistical series', () => {
     expect(flag.box.x + flag.box.width).toBeLessThanOrEqual(480 - 8);
   });
 
-  it('spaces stem rows evenly, the first and last included', () => {
-    const levels = rowLevels(STEMS);
-    expect(levels[1]! - levels[0]!).toBeCloseTo(levels[2]! - levels[1]!, 1);
-    expect(levels[3]! - levels[2]!).toBeCloseTo(levels[2]! - levels[1]!, 1);
+  it('draws stem rows one line apart, down from half a line below the top of the plot, and the key after a blank line', () => {
+    expect(rowLevels(STEMS)).toEqual([expect.closeTo(15.56, 2), expect.closeTo(30.68, 2), expect.closeTo(45.8, 2), expect.closeTo(60.92, 2), expect.closeTo(91.16, 2)]);
+    expect(rowTexts(STEMS).at(-1)).toBe('1 | 2 = 12');
   });
 
-  it('starts every stem row at the left edge of the plot', () => {
-    expect(rowStarts(STEMS)).toEqual([8, 8, 8, 8]);
+  it('draws stem rows at the same levels on a taller chart, leaving the room below them empty', () => {
+    expect(rowLevels({ ...STEMS, height: 600 })).toEqual(rowLevels(STEMS));
   });
 
-  it('keeps half a line of room above the top stem row and below the bottom one', () => {
-    expect(rowLevels(STEMS)[0]).toBeCloseTo(8 + 7.56, 2);
-    expect(rowLevels(STEMS)[3]).toBeCloseTo(300 - 8 - 7.56, 2);
+  it('starts every stem row and the key at the left edge of the plot', () => {
+    expect(rowStarts(STEMS)).toEqual([8, 8, 8, 8, 8]);
+  });
+
+  it('draws as many stem rows as the plot is tall enough for and rejects one row more', () => {
+    // The plot is 284 units tall: 18 lines of 15.12 units fit, 16 rows, a blank line and the key.
+    expect(outcome(onHiddenAxes(stemsTo(15)))).toBe('drawn');
+    expect(outcome(onHiddenAxes(stemsTo(16)))).toBe(ROWS_TOO_MANY);
+    // Two rows, a blank line and the key are 60.48 units tall: they fit a plot of 60.5 units, not 60.4.
+    expect(outcome({ ...onHiddenAxes(stemsTo(1)), height: 76.5 })).toBe('drawn');
+    expect(outcome({ ...onHiddenAxes(stemsTo(1)), height: 76.4 })).toBe(ROWS_TOO_MANY);
   });
 
   it('counts a stem-and-leaf display as x = 0 on the x axis', () => {
@@ -1090,7 +1109,7 @@ describe('text marks of statistical series', () => {
   });
 
   it('draws a stem row whole when it fits', () => {
-    expect(rowTexts(spec(stemOf(30)))).toEqual([`1 | ${'7 '.repeat(29)}7`]);
+    expect(rowTexts(spec(stemOf(30)))).toEqual([`1 | ${'7 '.repeat(29)}7`, '1 | 7 = 17']);
   });
 
   it('draws a stem row as wide as the plot allows and rejects one leaf more', () => {

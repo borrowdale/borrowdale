@@ -669,8 +669,13 @@ function drawGlyphs(
         node = drawing.label(mark.label, first[0], first[1], frame.plot, entry.path);
         break;
       case 'row': {
+        // A stem-and-leaf display is a table: its lines run down from the top of the plot, a line
+        // apart, whatever the y axis spans. A row's point is [0, -line], its line from the top.
+        const line = drawing.lineHeight();
+        const row = -mark.points[0]![1];
         if (drawing.width(mark.label) > frame.plot.right - frame.plot.left) fail(entry.path, 'has a row of text wider than the plot');
-        node = drawing.textMark(mark.label, { ...START, x: frame.plot.left, y: first[1] });
+        if (frame.plot.top + (row + 1) * line > frame.plot.bottom) fail(entry.path, 'has more rows of text than the plot is tall enough for');
+        node = drawing.textMark(mark.label, { ...START, x: frame.plot.left, y: frame.plot.top + (row + 0.5) * line });
         break;
       }
       case 'dot':

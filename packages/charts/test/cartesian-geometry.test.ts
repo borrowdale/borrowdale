@@ -37,10 +37,11 @@ const pointFigures = (n: number): ChartSpec => ({ width: 600, height: 400, legen
   axes: { x: { type: 'linear' }, y: { type: 'linear' } },
   series: Array.from({ length: n }, (_, i) => ({ type: 'market', display: 'pointFigure', name: `P${i}`, boxSize: 1, data: [0, 4000] })) } as ChartSpec);
 const TOO_COMPLEX = 'Drawing too complex (more than 10000 data labels, text marks and images)';
-// 8,000 X marks, then `boxes` more, then 100 stem-and-leaf rows: 10,000 placements with 1,900 boxes.
+// 8,000 X marks, then `boxes` more, then 100 stem-and-leaf rows and their key: 10,000 placements with
+// 1,899 boxes. The chart is tall enough for the rows and the key, a line apart.
 const withRows = (boxes: number): ChartSpec => {
   const chart = pointFigures(2);
-  return { ...chart, series: [...chart.series,
+  return { ...chart, height: 1700, series: [...chart.series,
     { type: 'market', display: 'pointFigure', name: 'P', boxSize: 1, data: [0, boxes] },
     { type: 'distribution', display: 'stemLeaf', name: 'T', data: Array.from({ length: 100 }, (_, i) => i * 10) }] } as ChartSpec;
 };
@@ -146,8 +147,8 @@ describe('data labels and image markers', () => {
   });
 
   it('counts stem-and-leaf rows toward the cap as well', () => {
-    expect(layingOut(withRows(1_900))).not.toThrow();
-    expect(layingOut(withRows(1_901))).toThrow(TOO_COMPLEX);
+    expect(layingOut(withRows(1_899))).not.toThrow();
+    expect(layingOut(withRows(1_900))).toThrow(TOO_COMPLEX);
   });
 
   it('rejects more than 8,000,000 characters of colours and dashes repeated by its paths', () => {
