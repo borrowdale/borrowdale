@@ -364,6 +364,9 @@ describe('graph checks', () => {
     ['two edges from one source to one target', graph('chord', [...BOTH_WAYS, BOTH_WAYS[0]!]), 'series[0].data[2] runs from "A" to "B", as data[0] does: give each source and target one edge'],
     ['a negative value', graph('chord', [{ ...EDGE, value: -1 }]), 'series[0].data[0].value must be a number from 0 to 1e15, got -1'],
     ['every value 0', graph('chord', [{ ...EDGE, value: 0 }]), 'series[0].data gives every edge a value of 0, so nothing can be drawn: at least one must be above 0'],
+    ['values a sankey would divide by to overflow', graph('sankey', [{ ...EDGE, value: 5e-324 }]), 'series[0].data has values adding up to 5e-324, too little to draw: they must add up to at least 1e-300'],
+    ['values a chord diagram would divide by to overflow', graph('chord', [{ ...EDGE, value: 1e-308 }]), 'series[0].data has values adding up to 1e-308, too little to draw: they must add up to at least 1e-300'],
+    ['values an arc diagram could draw, below the same least total', graph('arc', [{ ...EDGE, value: 1e-301 }]), 'series[0].data has values adding up to 1e-301, too little to draw: they must add up to at least 1e-300'],
     ['a group named like a node in no group', graph('arc', [EDGE], { nodes: [{ name: 'A' }, { name: 'B', group: 'A' }] }), 'series[0].nodes[1].group is "A", the name of series[0].nodes[0], a node in no group: a group and such a node need different names'],
     ['a node named twice', graph('arc', [EDGE], { nodes: [{ name: 'A' }, { name: 'B' }, { name: 'A' }] }), 'series[0].nodes[2].name repeats "A"'],
     ['a display it does not draw', graph('web', [EDGE]), 'series[0].display must be one of sankey, chord, arc, got "web"'],
@@ -371,5 +374,9 @@ describe('graph checks', () => {
     ['a second graph series', { ...graph('arc', [EDGE]), series: [SERIES, { ...SERIES, name: 'H' }] }, 'series of a graph must be one graph series, got 2'],
   ] as const)('rejects %s', (_, spec, message) => {
     expect(laying(spec)).toThrow(`Invalid chart: ${message}`);
+  });
+
+  it.each(['sankey', 'chord', 'arc'])('draws a %s whose values add up to the least total, 1e-300', (display) => {
+    expect(laying(graph(display, [{ ...EDGE, value: 1e-300 }]))).not.toThrow();
   });
 });

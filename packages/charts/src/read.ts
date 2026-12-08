@@ -9,6 +9,12 @@ const MAX_TEXT = 1000;
 const MAX_MESSAGE = 200;
 /** Large enough for any count or amount, and small enough that `toFixed` never uses exponent notation. */
 export const MAX_VALUE = 1e15;
+/**
+ * The least a hierarchy's or a graph's values may add up to: below it, a layout dividing the plot by
+ * the total overflows doubles. Values far from 1 are laid out with d3's absolute tolerances, so
+ * scaling them nearer to 1 draws them more truly.
+ */
+export const MIN_TOTAL = 1e-300;
 /** The most decimals a number is written with. */
 export const MAX_DECIMALS = 20;
 /** The keys every series has, whatever its type. */

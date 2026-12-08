@@ -3,7 +3,7 @@
 // an indented list or a word tree.
 import { checkSweep, MAX_CORNER_RADIUS, MAX_HOLE, MAX_NAME } from './check-axis.js';
 import { DIRECTIONS, type Direction } from './direction.js';
-import { boolean, color, fail, fields, list, MAX_VALUE, number, oneOf, text, unique, type Fields } from './read.js';
+import { boolean, color, fail, fields, list, MAX_VALUE, MIN_TOTAL, number, oneOf, text, unique, type Fields } from './read.js';
 import { readDisplay, type Choices } from './statistics/types.js';
 import type { SeriesBase } from './types.js';
 import type { CheckedChartBase, SeriesOf } from './validate.js';
@@ -14,12 +14,6 @@ const MAX_DEPTH = 10;
 const MAX_NODES = 2000;
 /** The most room, in units, between nodes. */
 const MAX_PADDING = 50;
-/**
- * The least the values may add up to: below it, a layout dividing the plot by the total overflows
- * doubles. Values far from 1 are laid out with d3's absolute tolerances, so scaling them nearer to 1
- * draws them more truly.
- */
-const MIN_TOTAL = 1e-300;
 /**
  * The least the largest value of a packed tree may be. Packing works to d3's fixed slack of 1e-9 in a
  * radius, the square root of a value, so radii of at least 1e-6 keep that slack a thousandth of them.

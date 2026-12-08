@@ -800,8 +800,10 @@ wide as its value is of the largest, the largest 8 units, or give none, each arc
 default width. No edge joins a node to itself, and no two edges run from the same source to the same
 target; in an arc diagram, which draws its edges without a direction, no two join the same two nodes
 either way. Values of 0 are allowed, but not every value 0: an edge of 0 draws nothing, as a node
-with no edges above 0 draws nothing, and each keeps its tooltip. An edge's tooltip is its source and
-target, `A → B`, and its value; a node's is its name, and its value where the edges give values.
+with no edges above 0 draws nothing, and each keeps its tooltip. The values add up to at least 1e-300,
+as a hierarchy's do: scale smaller values up, as only their proportions are drawn. An edge's tooltip
+is its source and target, `A → B`, and its value; a node's is its name, and its value where the edges
+give values.
 
 Each node takes its own `color`, else its group's palette colour and hatching, else a palette colour
 of its own, and each edge takes its source's. The legend lists each group, if one of its nodes has no

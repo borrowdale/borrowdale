@@ -4,7 +4,7 @@
 import { MAX_NAME } from './check-axis.js';
 import { DIRECTIONS, type Direction } from './direction.js';
 import { PALETTE_PAIRS } from './palette.js';
-import { color, fail, fields, list, MAX_VALUE, number, oneOf, show, text, unique, uniqueBy, type Fields } from './read.js';
+import { color, fail, fields, list, MAX_VALUE, MIN_TOTAL, number, oneOf, show, text, unique, uniqueBy, type Fields } from './read.js';
 import { readDisplay, unhandled, type Choices } from './statistics/types.js';
 import type { SeriesBase } from './types.js';
 import type { CheckedChartBase, SeriesOf } from './validate.js';
@@ -293,7 +293,8 @@ function checkPairs(edges: readonly CheckedEdge[], nodes: readonly CheckedGraphN
 
 /**
  * Where the edges give values, they give them all, and not all 0: the values size the edges, and
- * nothing of 0 can be drawn.
+ * nothing of 0 can be drawn. They add up to at least MIN_TOTAL, as a hierarchy's do: a sankey and a
+ * chord diagram divide the plot by them, and a smaller total overflows.
  */
 function checkValues(edges: readonly CheckedEdge[], path: string): void {
   const valued = edges[0]!.value !== undefined;
@@ -302,9 +303,10 @@ function checkValues(edges: readonly CheckedEdge[], path: string): void {
       fail(`${edge.path}.value`, valued ? 'is missing, but data[0] gives a value: give every edge one, or none' : 'is given, but data[0] gives none: give every edge one, or none');
     }
   });
-  if (valued && edges.every((edge) => edge.value === 0)) {
-    fail(`${path}.data`, 'gives every edge a value of 0, so nothing can be drawn: at least one must be above 0');
-  }
+  if (!valued) return;
+  const total = edges.reduce((sum, edge) => sum + edge.value!, 0);
+  if (total === 0) fail(`${path}.data`, 'gives every edge a value of 0, so nothing can be drawn: at least one must be above 0');
+  if (total < MIN_TOTAL) fail(`${path}.data`, `has values adding up to ${total}, too little to draw: they must add up to at least ${MIN_TOTAL}`);
 }
 
 /**
