@@ -123,7 +123,17 @@ const LONG_GROUP = 'g'.repeat(101);
 /** 13 angles, one more than a word cloud takes. */
 const THIRTEEN_ANGLES = Array(13).fill(0);
 
+/** Words that each have their own colour, so the legend has no entries. */
+const OWN_COLOURS = [{ name: 'bus', value: 62, color: '#1f77b4' }, { name: 'car', value: 40, color: '#ff7f0e' }];
+const legendAt = (legend: string) => layoutChart({ ...cloud(OWN_COLOURS), legend } as ChartSpec);
+
 describe('word cloud', () => {
+  // A legend with no entries, as where every word has its own colour, draws nothing and takes no room,
+  // wherever it is placed.
+  it.each(['right', 'top', 'bottom'])('lays out a word cloud with an empty legend at %s as with none', (legend) => {
+    expect(legendAt(legend)).toEqual(legendAt('none'));
+  });
+
   // The public types name a word cloud, a word and a shape.
   it('accepts its public types', () => {
     const word: WordCloudWord = { name: 'bus', value: 3, group: 'public' };

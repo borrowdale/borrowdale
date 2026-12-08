@@ -1041,7 +1041,7 @@ only as true as that guess, and the word may cross its neighbours.
 |---|---|---|
 | `width`, `height` | required | 1 to 10,000 user units |
 | `title` | none | drawn at the top, and the drawing's accessible name; cut short to fit, as below |
-| `legend` | `top` with two or more entries or a colour axis, else `none` | `top`, `bottom`, `right` or `none`; `right` takes one column, which must fit the height |
+| `legend` | `top` with two or more entries or a colour axis, else `none` | `top`, `bottom`, `right` or `none`; `right` takes one column, which must fit the height; a legend with no entries, as where every word or grouped node has its own colour, draws nothing and takes no room |
 | `seed` | 1 | a number, or a string of at most 100 characters; varies every stroke |
 | `fontSize` | 12 | 1 to 200 units, for every label; the title is 4 units larger |
 | `style` | none | core style options for every shape, under each series' own `style`, except that lines, the edges of areas, gridlines, axis lines, ticks and a gauge's track are never filled; `stroke` and `fill` are colours, as for `color`, and `strokeWidth` and `fillWeight` from 0 to 100; no `seed`: each mark gets its own from the chart `seed` |
