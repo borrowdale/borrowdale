@@ -1,6 +1,6 @@
 {
   "name": "@borrowdale/core",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Deterministic hand-drawn shapes for SVG and canvas.",
   "license": "MIT",
   "type": "module",
