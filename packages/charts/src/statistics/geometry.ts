@@ -9,8 +9,9 @@ export type Glyph = {
   /**
    * `valueText`, such as a point-and-figure X, is centred on its point and never moved: the axes keep
    * room for half its size, as for a dot. `dataLabel` is placed as a data label is, moved inside the
-   * plot. `row` is a line of text starting at the plot's left edge, at its point's level, and must fit
-   * across the plot; its x is kept at 0 and still counts on the x axis.
+   * plot. `row` is a line of a table of text: it starts at the plot's left edge, on the line below the
+   * plot's top that its point's y counts down to (0 the first, -1 the next), and must fit across and
+   * down the plot; its point still counts on both axes.
    */
   kind: 'line' | 'polygon' | 'dot' | 'valueText' | 'dataLabel' | 'row';
   points: XY[];

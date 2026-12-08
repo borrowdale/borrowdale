@@ -250,7 +250,10 @@ function swarmRoom(path: string, at: number, value: number, mirrored: boolean, h
 /** The most stems a stem-and-leaf display has, each a row of text. */
 const MAX_STEMS = 100;
 
-// One text row per tens stem from the lowest to the highest, empty stems included, so gaps show.
+// One text row per tens stem from the lowest to the highest, empty stems included, so gaps show,
+// then a blank line and a key that reads a value back: `1 | 2 = 12`. It shows the smallest value of
+// 10 or more, whose stem is not 0, else the smallest. The key has no words, so it reads the same in
+// any language. Each row's point is [0, -line], its line from the top.
 // 450 leaves keep a row within the 1,000 characters text lays out.
 function stemLeaf(path: string, sorted: readonly number[]): Glyph[] {
   const stems = new Map<number, number[]>();
@@ -264,12 +267,15 @@ function stemLeaf(path: string, sorted: readonly number[]): Glyph[] {
   const first = Math.floor(sorted[0]! / 10);
   const count = Math.floor(sorted.at(-1)! / 10) - first + 1;
   if (count > MAX_STEMS) fail(path, `spans more than ${MAX_STEMS} stems`);
-  return Array.from({ length: count }, (_, row): Glyph => {
+  const rows = Array.from({ length: count }, (_, row): Glyph => {
     const leaves = stems.get(first + row) ?? [];
     if (leaves.length > 450) fail(path, 'has more than 450 leaves on one stem');
     const label = leaves.length ? `${first + row} | ${leaves.join(' ')}` : `${first + row} |`;
     return { kind: 'row', label, points: [[0, -row]] };
   });
+  const example = sorted.find((v) => v >= 10) ?? sorted[0]!;
+  const key: Glyph = { kind: 'row', label: `${Math.floor(example / 10)} | ${example % 10} = ${example}`, points: [[0, -(count + 1)]] };
+  return [...rows, key];
 }
 
 export function readDistribution(r: Fields, path: string, reserve: (count: number) => void) {
