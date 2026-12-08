@@ -8,6 +8,28 @@ The four packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.10.0
+
+Published on 8 December 2026:
+
+- **`@borrowdale/charts`:** graphs: sankeys, chord diagrams and arc diagrams. A `graph` series draws
+  named nodes joined by edges: its `data` lists the edges, `{ source, target, value? }`, and `nodes`
+  the nodes, each with an optional `color` and `group`, or leave `nodes` out to take them from the
+  edges. `display: 'sankey'` draws columns of nodes joined by bands as wide as their values, flowing
+  right, down, left or up, with d3-sankey's four alignments; edges that run in a circle are an error.
+  `display: 'chord'` draws the nodes as arcs of a ring, joined by ribbons, by ribbons narrowing to an
+  arrowhead for each edge, or by lines. `display: 'arc'` lays the nodes along a line and joins them by
+  arcs, as wide as their values where the edges give them. The sankey and chord layouts are ported from
+  d3-sankey and d3-chord, and place the same nodes in every JavaScript engine. Nodes in a group share a
+  colour and a legend entry, and each edge takes its source's colour. A graph draws at most 100 nodes
+  and 100 edges as a sankey, 100 and 150 as a chord diagram, and 500 and 400 as an arc diagram, and its
+  values add up to at least 1e-300.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+Everything else 0.9.0 offered works as before. The website's playground has nine new examples: sankeys
+flowing right, down, up and from right to left, a chord diagram of ribbons, of arrows and of lines, and
+a horizontal and a vertical arc diagram.
+
 ## 0.9.0
 
 Published on 6 December 2026:
