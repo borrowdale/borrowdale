@@ -4,7 +4,7 @@
 import type { Point } from '@borrowdale/core';
 import type { Curve } from './types.js';
 
-interface Command {
+export interface Command {
   to: Point;
   /** Control points of a cubic Bézier; a straight line without them. */
   controls?: [Point, Point];
@@ -12,16 +12,13 @@ interface Command {
 
 /** SVG path data for a line through the points. */
 export function linePath(points: readonly Point[], curve: Curve, horizontal: boolean): string {
-  const rest = commands(points, curve).map((command) => draw(command, horizontal));
-  return `M${xy(points[0]!, horizontal)}${rest.join('')}`;
+  return pathThrough(points[0]!, commands(points, curve), horizontal);
 }
 
 /** SVG path data for the area between two lines over the same positions, `top` drawn first. */
 export function areaPath(top: readonly Point[], bottom: readonly Point[], curve: Curve, horizontal: boolean): string {
   const back = reversed(bottom, commands(bottom, curve));
-  return `M${xy(top[0]!, horizontal)}${[...commands(top, curve), { to: bottom.at(-1)! }, ...back]
-    .map((command) => draw(command, horizontal))
-    .join('')} Z`;
+  return `${pathThrough(top[0]!, [...commands(top, curve), { to: bottom.at(-1)! }, ...back], horizontal)} Z`;
 }
 
 /**
@@ -123,6 +120,11 @@ function draw({ to, controls }: Command, horizontal: boolean): string {
 
 function xy([along, value]: Point, horizontal: boolean): string {
   return horizontal ? `${coordinate(value)} ${coordinate(along)}` : `${coordinate(along)} ${coordinate(value)}`;
+}
+
+/** SVG path data from `start` through `steps`: points [x, y], or [y, x] on a `horizontal` chart. */
+export function pathThrough(start: Point, steps: readonly Command[], horizontal = false): string {
+  return `M${xy(start, horizontal)}${steps.map((step) => draw(step, horizontal)).join('')}`;
 }
 
 /** A number for path data: two decimals, as the stroke engine rounds its own output. */

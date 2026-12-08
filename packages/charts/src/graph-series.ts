@@ -5,7 +5,7 @@
 import { MAX_NAME } from './check-axis.js';
 import { DIRECTIONS, type Direction } from './direction.js';
 import { PALETTE_PAIRS } from './palette.js';
-import { color, fail, fields, list, MAX_VALUE, MIN_TOTAL, number, oneOf, show, text, unique, uniqueBy, type Fields } from './read.js';
+import { color, fail, fields, list, MAX_VALUE, MIN_TOTAL, number, oneOf, show, text, unique, uniqueBy, type Check, type Fields } from './read.js';
 import { readDisplay, unhandled, type Choices } from './statistics/types.js';
 import type { SeriesBase } from './types.js';
 import type { CheckedChartBase, SeriesOf } from './validate.js';
@@ -177,16 +177,18 @@ export interface CheckedGraphChart extends CheckedChartBase {
 }
 
 /**
- * Finds the node an edge's end names, as a place in `nodes`, or fails at `path`. `nodes` holds the
- * nodes given, or those the edges have named so far.
+ * How an edge's ends are read and found: `read` checks an end as the spec gives it, a name or a path of
+ * names, and `resolve` finds the node it names, as a place in `nodes`, or fails at `path`. `nodes`
+ * holds the nodes given, or those the edges have named so far.
  */
-export interface EndpointResolver {
-  resolve: (name: string, path: string) => number;
-  nodes: readonly CheckedGraphNode[];
+export interface EndpointResolver<E = string, N extends { name: string } = CheckedGraphNode> {
+  read: Check<E>;
+  resolve: (end: E, path: string) => number;
+  nodes: readonly N[];
 }
 
 const requiredValue = (edge: Fields): number => edge.required('value', number(0, MAX_VALUE));
-const optionalValue = (edge: Fields): number | undefined => edge.optional('value', number(0, MAX_VALUE));
+export const optionalValue = (edge: Fields): number | undefined => edge.optional('value', number(0, MAX_VALUE));
 
 export function readGraph(r: Fields, path: string, reserve: (count: number) => void) {
   const display = readDisplay(r, GRAPH_DISPLAYS);
@@ -196,16 +198,11 @@ export function readGraph(r: Fields, path: string, reserve: (count: number) => v
     checkGroups(given);
   }
   const ends = given === undefined ? endsOf(reserve) : namedIn(given);
-  // `oneBetween`, where given, says why no two edges may join the same two nodes either way.
-  const readEdges = <V extends number | undefined>(readValue: (edge: Fields) => V, oneBetween?: string): CheckedEdge<V>[] => {
-    const edges = r.required('data', list(1, MAX_EDGES[display], (at, raw) => readEdge(at, raw, readValue, ends.resolve), reserve));
-    checkPairs(edges, ends.nodes, oneBetween);
-    checkValues(edges, path);
-    return edges;
-  };
+  const readEdges = <V extends number | undefined>(readValue: (edge: Fields) => V, oneBetween?: string) =>
+    readEdgeList(r, 'data', MAX_EDGES[display], readValue, ends, path, reserve, oneBetween);
   switch (display) {
     case 'sankey': {
-      const edges = readEdges(requiredValue);
+      const { edges } = readEdges(requiredValue);
       checkAcyclic(ends.nodes, edges, "a sankey's flows must run one way");
       return {
         display,
@@ -217,7 +214,7 @@ export function readGraph(r: Fields, path: string, reserve: (count: number) => v
       };
     }
     case 'chord': {
-      const edges = readEdges(requiredValue);
+      const { edges } = readEdges(requiredValue);
       return {
         display,
         nodes: ends.nodes,
@@ -227,29 +224,28 @@ export function readGraph(r: Fields, path: string, reserve: (count: number) => v
       };
     }
     case 'arc': {
-      const edges = readEdges(optionalValue, 'an arc diagram draws one arc between two nodes');
+      const { edges, valued } = readEdges(optionalValue, 'an arc diagram draws one arc between two nodes');
       return {
         display,
         nodes: ends.nodes,
         edges,
-        // Every edge gives a value, or none does.
-        valued: edges[0]!.value !== undefined,
+        valued,
         orientation: r.optional('orientation', oneOf(ORIENTATIONS)) ?? 'horizontal',
       };
     }
     case 'network': {
       const links = r.optional('links', oneOf(NETWORK_LINKS)) ?? 'line';
-      const edges = readEdges(optionalValue, links === 'line' ? 'a network of lines draws one line between two nodes' : undefined);
-      return { display, nodes: ends.nodes, edges, valued: edges[0]!.value !== undefined, links };
+      const { edges, valued } = readEdges(optionalValue, links === 'line' ? 'a network of lines draws one line between two nodes' : undefined);
+      return { display, nodes: ends.nodes, edges, valued, links };
     }
     case 'tangledTree': {
-      const edges = readEdges(optionalValue);
+      const { edges, valued } = readEdges(optionalValue);
       checkAcyclic(ends.nodes, edges, "a tangled tree's edges must run from parent to child");
       return {
         display,
         nodes: ends.nodes,
         edges,
-        valued: edges[0]!.value !== undefined,
+        valued,
         direction: r.optional('direction', oneOf(DIRECTIONS)) ?? 'right',
       };
     }
@@ -270,24 +266,42 @@ function readNode(path: string, raw: unknown): CheckedGraphNode {
 }
 
 /**
- * Reads an edge, its value by `readValue` and its ends by `resolve`: the one reader of edges, whatever
- * names their ends.
+ * Reads the list of edges at `key`, 1 to `most` of them, each counted before it is read: each edge's
+ * value by `readValue` and its ends by `ends`, no two the same way (nor either way, where `oneBetween`
+ * says why not), and their values given on every edge or none. The one reader of edges, whatever names
+ * their ends: a graph's nodes or a hierarchy's leaves. `valued` says whether the edges give values.
  */
-export function readEdge<V extends number | undefined>(
+export function readEdgeList<E, V extends number | undefined>(
+  r: Fields,
+  key: string,
+  most: number,
+  readValue: (edge: Fields) => V,
+  ends: EndpointResolver<E, { name: string }>,
+  path: string,
+  reserve: (count: number) => void,
+  oneBetween?: string,
+): { edges: CheckedEdge<V>[]; valued: boolean } {
+  const edges = r.required(key, list(1, most, (at, raw) => readEdge(at, raw, readValue, ends), reserve));
+  checkPairs(edges, ends.nodes, oneBetween, key);
+  return { edges, valued: checkValues(edges, path, key) };
+}
+
+/** Reads an edge, its value by `readValue` and its ends by `ends`. */
+function readEdge<E, V extends number | undefined>(
   path: string,
   raw: unknown,
   readValue: (edge: Fields) => V,
-  resolve: EndpointResolver['resolve'],
+  ends: Pick<EndpointResolver<E, { name: string }>, 'read' | 'resolve'>,
 ): CheckedEdge<V> {
   const edge = fields(path, raw);
   edge.allow(['source', 'target', 'value']);
-  const sourceName = edge.required('source', text(MAX_NAME));
-  const targetName = edge.required('target', text(MAX_NAME));
+  const sourceEnd = edge.required('source', ends.read);
+  const targetEnd = edge.required('target', ends.read);
   const value = readValue(edge);
-  const source = resolve(sourceName, `${path}.source`);
-  const target = resolve(targetName, `${path}.target`);
+  const source = ends.resolve(sourceEnd, `${path}.source`);
+  const target = ends.resolve(targetEnd, `${path}.target`);
   if (source === target) {
-    fail(`${path}.target`, `is ${show(targetName)}, the edge's own source: an edge joins two different nodes`);
+    fail(`${path}.target`, `is ${show(targetEnd)}, the edge's own source: an edge joins two different nodes`);
   }
   return { source, target, value, path };
 }
@@ -295,7 +309,7 @@ export function readEdge<V extends number | undefined>(
 /** Finds each end among the nodes given. */
 function namedIn(nodes: readonly CheckedGraphNode[]): EndpointResolver {
   const places = new Map(nodes.map((node, i) => [node.name, i]));
-  return { nodes, resolve: (name, path) => places.get(name) ?? fail(path, `is ${show(name)}, which names no node in nodes`) };
+  return { nodes, read: text(MAX_NAME), resolve: (name, path) => places.get(name) ?? fail(path, `is ${show(name)}, which names no node in nodes`) };
 }
 
 /**
@@ -317,15 +331,15 @@ function endsOf(reserve: (count: number) => void): EndpointResolver {
     nodes.push({ name, color: undefined, group: undefined, path });
     return nodes.length - 1;
   };
-  return { nodes, resolve };
+  return { nodes, read: text(MAX_NAME), resolve };
 }
 
 /**
  * No two edges join the same nodes the same way: a second would draw over the first. An arc diagram
  * and a network of lines draw their edges without a direction, so there, where `oneBetween` says why,
- * an edge back the other way is the same pair.
+ * an edge back the other way is the same pair. `key` is the list the edges are in.
  */
-function checkPairs(edges: readonly CheckedEdge[], nodes: readonly CheckedGraphNode[], oneBetween: string | undefined): void {
+function checkPairs(edges: readonly CheckedEdge[], nodes: readonly { name: string }[], oneBetween: string | undefined, key: string): void {
   uniqueBy(
     edges,
     ({ source, target }) => (oneBetween !== undefined && target < source ? `${target} ${source}` : `${source} ${target}`),
@@ -333,8 +347,8 @@ function checkPairs(edges: readonly CheckedEdge[], nodes: readonly CheckedGraphN
       const { source, target, path } = edges[i]!;
       const [a, b] = [show(nodes[source]!.name), show(nodes[target]!.name)];
       return fail(path, oneBetween !== undefined
-        ? `joins ${a} and ${b}, as data[${first}] does: ${oneBetween}`
-        : `runs from ${a} to ${b}, as data[${first}] does: give each source and target one edge`);
+        ? `joins ${a} and ${b}, as ${key}[${first}] does: ${oneBetween}`
+        : `runs from ${a} to ${b}, as ${key}[${first}] does: give each source and target one edge`);
     },
   );
 }
@@ -342,19 +356,21 @@ function checkPairs(edges: readonly CheckedEdge[], nodes: readonly CheckedGraphN
 /**
  * Where the edges give values, they give them all, and not all 0: the values size the edges, and
  * nothing of 0 can be drawn. They add up to at least MIN_TOTAL, as a hierarchy's do: a sankey and a
- * chord diagram divide the plot by them, and a smaller total overflows.
+ * chord diagram divide the plot by them, and a smaller total overflows. `key` is the list the edges are
+ * in. Says whether they give values.
  */
-function checkValues(edges: readonly CheckedEdge[], path: string): void {
+function checkValues(edges: readonly CheckedEdge[], path: string, key: string): boolean {
   const valued = edges[0]!.value !== undefined;
   edges.forEach((edge) => {
     if ((edge.value !== undefined) !== valued) {
-      fail(`${edge.path}.value`, valued ? 'is missing, but data[0] gives a value: give every edge one, or none' : 'is given, but data[0] gives none: give every edge one, or none');
+      fail(`${edge.path}.value`, valued ? `is missing, but ${key}[0] gives a value: give every edge one, or none` : `is given, but ${key}[0] gives none: give every edge one, or none`);
     }
   });
-  if (!valued) return;
+  if (!valued) return false;
   const total = edges.reduce((sum, edge) => sum + edge.value!, 0);
-  if (total === 0) fail(`${path}.data`, 'gives every edge a value of 0, so nothing can be drawn: at least one must be above 0');
-  if (total < MIN_TOTAL) fail(`${path}.data`, `has values adding up to ${total}, too little to draw: they must add up to at least ${MIN_TOTAL}`);
+  if (total === 0) fail(`${path}.${key}`, 'gives every edge a value of 0, so nothing can be drawn: at least one must be above 0');
+  if (total < MIN_TOTAL) fail(`${path}.${key}`, `has values adding up to ${total}, too little to draw: they must add up to at least ${MIN_TOTAL}`);
+  return true;
 }
 
 /**

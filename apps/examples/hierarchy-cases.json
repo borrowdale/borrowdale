@@ -1207,6 +1207,70 @@
   }
  },
  {
+  "name": "packed-bubbles",
+  "spec": {
+   "width": 520,
+   "height": 420,
+   "title": "Garden birds counted, as bubbles",
+   "series": [
+    {
+     "type": "hierarchy",
+     "name": "Garden birds counted",
+     "display": "pack",
+     "data": {
+      "name": "Garden birds",
+      "children": [
+       {
+        "name": "Blue tit",
+        "value": 41
+       },
+       {
+        "name": "Chaffinch",
+        "value": 34
+       },
+       {
+        "name": "Blackbird",
+        "value": 30
+       },
+       {
+        "name": "Great tit",
+        "value": 27
+       },
+       {
+        "name": "Goldfinch",
+        "value": 21
+       },
+       {
+        "name": "Robin",
+        "value": 19
+       },
+       {
+        "name": "Long-tailed tit",
+        "value": 14
+       },
+       {
+        "name": "Wren",
+        "value": 11
+       },
+       {
+        "name": "Coal tit",
+        "value": 9
+       },
+       {
+        "name": "Greenfinch",
+        "value": 8
+       },
+       {
+        "name": "Song thrush",
+        "value": 6
+       }
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
   "name": "voronoi-treemap",
   "spec": {
    "width": 480,
@@ -2184,6 +2248,388 @@
        }
       ]
      }
+    }
+   ]
+  }
+ },
+ {
+  "name": "edge-bundling",
+  "spec": {
+   "width": 640,
+   "height": 520,
+   "title": "Imports between the modules of an app (illustrative)",
+   "series": [
+    {
+     "type": "hierarchy",
+     "name": "Imports",
+     "display": "edgeBundling",
+     "data": {
+      "name": "app",
+      "children": [
+       {
+        "name": "core",
+        "children": [
+         {
+          "name": "math"
+         },
+         {
+          "name": "random"
+         },
+         {
+          "name": "shapes"
+         },
+         {
+          "name": "paths"
+         },
+         {
+          "name": "sketch"
+         }
+        ]
+       },
+       {
+        "name": "text",
+        "children": [
+         {
+          "name": "fonts"
+         },
+         {
+          "name": "measure"
+         },
+         {
+          "name": "layout"
+         },
+         {
+          "name": "fit"
+         }
+        ]
+       },
+       {
+        "name": "charts",
+        "children": [
+         {
+          "name": "read"
+         },
+         {
+          "name": "axes"
+         },
+         {
+          "name": "legend"
+         },
+         {
+          "name": "layout"
+         },
+         {
+          "name": "trees"
+         },
+         {
+          "name": "graphs"
+         },
+         {
+          "name": "forces"
+         }
+        ]
+       },
+       {
+        "name": "site",
+        "children": [
+         {
+          "name": "gallery"
+         },
+         {
+          "name": "editor"
+         },
+         {
+          "name": "playground"
+         },
+         {
+          "name": "pages"
+         }
+        ]
+       }
+      ]
+     },
+     "edges": [
+      {
+       "source": [
+        "text",
+        "measure"
+       ],
+       "target": [
+        "core",
+        "math"
+       ]
+      },
+      {
+       "source": [
+        "text",
+        "layout"
+       ],
+       "target": [
+        "text",
+        "measure"
+       ]
+      },
+      {
+       "source": [
+        "text",
+        "fit"
+       ],
+       "target": [
+        "text",
+        "measure"
+       ]
+      },
+      {
+       "source": [
+        "text",
+        "layout"
+       ],
+       "target": [
+        "text",
+        "fonts"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "read"
+       ],
+       "target": [
+        "core",
+        "math"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "axes"
+       ],
+       "target": [
+        "core",
+        "math"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "axes"
+       ],
+       "target": [
+        "text",
+        "measure"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "legend"
+       ],
+       "target": [
+        "text",
+        "fit"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "read"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "axes"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "legend"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "text",
+        "layout"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "trees"
+       ],
+       "target": [
+        "core",
+        "shapes"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "graphs"
+       ],
+       "target": [
+        "charts",
+        "forces"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "forces"
+       ],
+       "target": [
+        "core",
+        "random"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "graphs"
+       ],
+       "target": [
+        "core",
+        "paths"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "trees"
+       ]
+      },
+      {
+       "source": [
+        "charts",
+        "layout"
+       ],
+       "target": [
+        "charts",
+        "graphs"
+       ]
+      },
+      {
+       "source": [
+        "core",
+        "shapes"
+       ],
+       "target": [
+        "core",
+        "sketch"
+       ]
+      },
+      {
+       "source": [
+        "core",
+        "sketch"
+       ],
+       "target": [
+        "core",
+        "paths"
+       ]
+      },
+      {
+       "source": [
+        "core",
+        "sketch"
+       ],
+       "target": [
+        "core",
+        "random"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "gallery"
+       ],
+       "target": [
+        "charts",
+        "layout"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "editor"
+       ],
+       "target": [
+        "charts",
+        "read"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "playground"
+       ],
+       "target": [
+        "site",
+        "editor"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "editor"
+       ],
+       "target": [
+        "site",
+        "playground"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "pages"
+       ],
+       "target": [
+        "site",
+        "gallery"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "pages"
+       ],
+       "target": [
+        "text",
+        "fonts"
+       ]
+      },
+      {
+       "source": [
+        "site",
+        "gallery"
+       ],
+       "target": [
+        "core",
+        "sketch"
+       ]
+      }
+     ]
     }
    ]
   }

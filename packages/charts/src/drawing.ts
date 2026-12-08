@@ -41,6 +41,8 @@ export const START = { anchor: 'start', baseline: 'middle' } as const;
 
 /** A drawn shape: what `shape` and `outline` return. */
 export type SketchNode = Extract<ChartNode, { kind: 'sketch' }>;
+/** A written text: what `text`, `label`, `inside` and `textMark` return. */
+export type TextNode = Extract<ChartNode, { kind: 'text' }>;
 
 /** What tells one mark's strokes from another's: its series, category, part and the like. */
 export type SeedKey = readonly (string | number)[];
@@ -148,7 +150,7 @@ export class Drawing {
     });
   }
 
-  text(text: string, options: TextOptions): ChartNode {
+  text(text: string, options: TextOptions): TextNode {
     const fontSize = options.fontSize ?? this.#chart.fontSize;
     const layout = layoutText(text, { ...options, font: this.#chart.font, fontSize });
     this.#write(layout.text);
@@ -160,7 +162,7 @@ export class Drawing {
   }
 
   /** A centred data label, fitted and kept inside the supplied plotting rectangle. */
-  label(text: string, x: number, y: number, rect: Rect, path: string): ChartNode {
+  label(text: string, x: number, y: number, rect: Rect, path: string): TextNode {
     this.#place();
     const spot = this.labelSpot(text, x, y, rect, path);
     return this.text(spot.text, { ...CENTRED, x: spot.x, y: spot.y });
@@ -188,7 +190,7 @@ export class Drawing {
    * `...` for a font without it), or a line of it does not fit the box's height. For marks too small
    * to name, which keep their tooltips.
    */
-  inside(text: string, box: Rect, start = false): ChartNode | undefined {
+  inside(text: string, box: Rect, start = false): TextNode | undefined {
     const fitted = this.fittedName(text, box.right - box.left);
     if (fitted === undefined) return undefined;
     const extent = this.extent(fitted, start ? START : CENTRED);
@@ -213,7 +215,7 @@ export class Drawing {
    * Text drawn as `text` draws it, never moved or cut, and counted toward the cap on placed text as a
    * data label is. Its caller keeps the room for it.
    */
-  textMark(text: string, options: TextOptions): ChartNode {
+  textMark(text: string, options: TextOptions): TextNode {
     this.#place();
     return this.text(text, options);
   }

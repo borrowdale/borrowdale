@@ -24,7 +24,7 @@ type PlacedTreeNode = PlacedNode<CheckedTreeNode>;
 /** The room kept between a name and the edges of its box, in units. */
 const INSET = 2;
 /** How far a name is written from its node's centre: past the dot, and a little more. */
-const OFFSET = POINT_SIZE / 2 + INSET;
+export const NAME_OFFSET = POINT_SIZE / 2 + INSET;
 /** How far each level of an indented tree is set in, at most, in units. */
 const INDENT = 14;
 /** How many times the chart's font size a word tree writes its largest value at. */
@@ -157,7 +157,7 @@ function dotTreeView({ drawing, series, rect, root, nodes, name }: Context): Vie
   const { horizontal, across, along } = axesOf(direction, rect);
   const forward = runsForward(direction) ? 1 : -1;
   const line = drawing.lineHeight();
-  const room = (named: readonly PlacedTreeNode[]) => Math.min(along * MOST_NAME_ROOM, OFFSET + INSET + (horizontal ? widest(drawing, named.map(name)) : line));
+  const room = (named: readonly PlacedTreeNode[]) => Math.min(along * MOST_NAME_ROOM, NAME_OFFSET + INSET + (horizontal ? widest(drawing, named.map(name)) : line));
   const start = room([root]);
   spread(series, root, separation, across, along - start - room(nodes.filter(isLeaf)));
   const frame = towardFrame(direction, rect, start);
@@ -182,20 +182,20 @@ function dotTreeView({ drawing, series, rect, root, nodes, name }: Context): Vie
       const sides = (away: Spot, other: Spot): Spot[] => (side === 0 || links === 'elbow' ? [away, other] : [away]);
       if (!horizontal) {
         const { before, after, centred } = rooms.get(node)!;
-        if (leaf) return { x, y: y + forward * OFFSET, anchor: 'middle', baseline: forward > 0 ? 'top' : 'bottom', room: centred - INSET };
+        if (leaf) return { x, y: y + forward * NAME_OFFSET, anchor: 'middle', baseline: forward > 0 ? 'top' : 'bottom', room: centred - INSET };
         const baseline = forward > 0 ? 'bottom' : 'top';
-        const left: Spot = { x: x - OFFSET, y: y - forward * INSET, anchor: 'end', baseline, room: before - OFFSET - INSET };
-        const right: Spot = { x: x + OFFSET, y: y - forward * INSET, anchor: 'start', baseline, room: after - OFFSET - INSET };
+        const left: Spot = { x: x - NAME_OFFSET, y: y - forward * INSET, anchor: 'end', baseline, room: before - NAME_OFFSET - INSET };
+        const right: Spot = { x: x + NAME_OFFSET, y: y - forward * INSET, anchor: 'start', baseline, room: after - NAME_OFFSET - INSET };
         // The name runs to the right, unless its parent lies there.
         return side > 0 ? sides(left, right) : sides(right, left);
       }
       if (leaf) {
-        const from = x + forward * OFFSET;
+        const from = x + forward * NAME_OFFSET;
         return { x: from, y, anchor: forward > 0 ? 'start' : 'end', baseline: 'middle', room: forward > 0 ? rect.right - from : from - rect.left };
       }
       // The root's name runs to the edge of the plot; another parent's stops short of its parent.
-      const from = x - forward * OFFSET;
-      const room = node.parent === undefined ? (forward > 0 ? from - rect.left : rect.right - from) : Math.abs(x - at(node.parent)[0]) - 2 * OFFSET;
+      const from = x - forward * NAME_OFFSET;
+      const room = node.parent === undefined ? (forward > 0 ? from - rect.left : rect.right - from) : Math.abs(x - at(node.parent)[0]) - 2 * NAME_OFFSET;
       const anchor = forward > 0 ? 'end' : 'start';
       const above: Spot = { x: from, y: y - INSET, anchor, baseline: 'bottom', room };
       const below: Spot = { x: from, y: y + INSET, anchor, baseline: 'top', room };
@@ -247,6 +247,36 @@ function boxTreeView({ drawing, series, rect, root, nodes, name }: Context): Vie
       return { x, y, anchor: 'middle', baseline: 'middle', room, height: tall };
     },
   };
+}
+
+/**
+ * A ring for leaves round a circle: the sweep fitted to the plot, and the room kept at its rim for their
+ * names.
+ */
+interface Ring {
+  center: Point;
+  radius: number;
+  /** The room kept outside the leaves for their names, in units. */
+  kept: number;
+  /** How far the leaves lie from the centre, in units. */
+  rim: number;
+  /** The point `distance` from the centre, `degrees` clockwise from the top. */
+  point: (degrees: number, distance: number) => Point;
+  /** The angle, in degrees, of a place `across` the sweep, from 0 at its start to 1 at its end. */
+  angle: (across: number) => number;
+}
+
+/**
+ * The ring a radial tree and an edge bundling place their leaves on, from `startAngle` to `endAngle`,
+ * its leaves named `names`: room at the rim for the names, as wide as the widest, or a line tall for one
+ * at the top or the bottom of an upright ring, at most MOST_NAME_ROOM of the radius; a longer name is
+ * cut short.
+ */
+export function ringOf(drawing: Drawing, rect: Rect, startAngle: number, endAngle: number, names: readonly string[]): Ring {
+  const { center, radius } = fitSweep(rect, startAngle, endAngle, 0);
+  const kept = Math.min(radius * MOST_NAME_ROOM - NAME_OFFSET, Math.max(widest(drawing, names), lineOf(drawing)));
+  const { point } = polarFrame(center, radius, 0);
+  return { center, radius, kept, rim: radius - NAME_OFFSET - kept, point, angle: (across) => startAngle + across * (endAngle - startAngle) };
 }
 
 /** How tall a line of text is, as `writeName` measures a name: rounded as text layout rounds it. */
@@ -318,14 +348,8 @@ function linkShape(links: TreeLinks, { project, run }: Frame, [fromAcross, fromA
  */
 function radialView({ drawing, series, rect, root, nodes, name }: Context): View {
   const { startAngle, endAngle, links } = series;
-  const { center, radius } = fitSweep(rect, startAngle, endAngle, 0);
-  // Room at the rim for the leaves' names: as wide as the widest, or a line tall for one at the top or
-  // the bottom, at most MOST_NAME_ROOM of the radius.
-  const kept = Math.min(radius * MOST_NAME_ROOM - OFFSET, Math.max(widest(drawing, nodes.filter(isLeaf).map(name)), lineOf(drawing)));
-  const rim = radius - OFFSET - kept;
+  const { center, radius, kept, rim, point, angle } = ringOf(drawing, rect, startAngle, endAngle, nodes.filter(isLeaf).map(name));
   spread(series, root, radialSeparation, 1, rim);
-  const { point } = polarFrame(center, radius, 0);
-  const angle = (across: number) => startAngle + across * (endAngle - startAngle);
   const frame: Frame = {
     project: (across, along) => point(angle(across), along),
     // An arc, drawn through points at most ARC_STEP degrees apart.
@@ -345,20 +369,20 @@ function radialView({ drawing, series, rect, root, nodes, name }: Context): View
       if (node.parent === undefined) {
         const [cx, cy] = center;
         return [
-          { x: cx, y: cy + OFFSET, anchor: 'middle', baseline: 'top', room: rim },
-          { x: cx - OFFSET, y: cy, anchor: 'end', baseline: 'middle', room: rim },
-          { x: cx + OFFSET, y: cy, anchor: 'start', baseline: 'middle', room: rim },
-          { x: cx, y: cy - OFFSET, anchor: 'middle', baseline: 'bottom', room: rim },
-          { x: cx + OFFSET, y: cy - OFFSET, anchor: 'start', baseline: 'bottom', room: rim },
-          { x: cx - OFFSET, y: cy - OFFSET, anchor: 'end', baseline: 'bottom', room: rim },
-          { x: cx + OFFSET, y: cy + OFFSET, anchor: 'start', baseline: 'top', room: rim },
-          { x: cx - OFFSET, y: cy + OFFSET, anchor: 'end', baseline: 'top', room: rim },
+          { x: cx, y: cy + NAME_OFFSET, anchor: 'middle', baseline: 'top', room: rim },
+          { x: cx - NAME_OFFSET, y: cy, anchor: 'end', baseline: 'middle', room: rim },
+          { x: cx + NAME_OFFSET, y: cy, anchor: 'start', baseline: 'middle', room: rim },
+          { x: cx, y: cy - NAME_OFFSET, anchor: 'middle', baseline: 'bottom', room: rim },
+          { x: cx + NAME_OFFSET, y: cy - NAME_OFFSET, anchor: 'start', baseline: 'bottom', room: rim },
+          { x: cx - NAME_OFFSET, y: cy - NAME_OFFSET, anchor: 'end', baseline: 'bottom', room: rim },
+          { x: cx + NAME_OFFSET, y: cy + NAME_OFFSET, anchor: 'start', baseline: 'top', room: rim },
+          { x: cx - NAME_OFFSET, y: cy + NAME_OFFSET, anchor: 'end', baseline: 'top', room: rim },
         ];
       }
       const leaf = isLeaf(node);
       const degrees = angle(node.x);
-      const [x, y] = point(degrees, node.y + (leaf ? OFFSET : -OFFSET));
-      const room = leaf ? Math.max(kept, radius - node.y - OFFSET) : node.y - node.parent.y - 2 * OFFSET;
+      const [x, y] = point(degrees, node.y + (leaf ? NAME_OFFSET : -NAME_OFFSET));
+      const room = leaf ? Math.max(kept, radius - node.y - NAME_OFFSET) : node.y - node.parent.y - 2 * NAME_OFFSET;
       return { x, y, ...alignTowards(degrees, leaf), room };
     },
   };
@@ -385,7 +409,7 @@ function indentedView({ rect, nodes }: Context): View {
     },
     spot: (node) => {
       const [x, y] = at(node);
-      return { x: x + OFFSET, y, anchor: 'start', baseline: 'middle', room: rect.right - x - OFFSET, height: row };
+      return { x: x + NAME_OFFSET, y, anchor: 'start', baseline: 'middle', room: rect.right - x - NAME_OFFSET, height: row };
     },
   };
 }

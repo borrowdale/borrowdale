@@ -10,6 +10,28 @@ const ANGLES = [-41, 49, -11, 79];
 /** How many entries the palette tells apart, each by its colour and hatching. */
 export const PALETTE_PAIRS = COLORS.length * ANGLES.length;
 
+/**
+ * The palette's colours as text on white, in the same order: each mixed towards black, as little as
+ * reaches a contrast of 4.5:1, the least WCAG asks of text, its hue kept; the blue already reaches it.
+ * A word cloud writes its words in them, and they carry no hatching, so it tells only these seven apart.
+ */
+const TEXT_COLORS = ['#9e6d00', '#3c7da2', '#008763', '#0072b2', '#c35600', '#a46186', '#7f7923'];
+/** How many entries a word cloud tells apart: its words show their colour alone. */
+export const TEXT_PAIRS = TEXT_COLORS.length;
+
+/** Colours taken in turn, then again at each next hachure angle. */
+export interface Palette {
+  colors: readonly string[];
+  angles: readonly number[];
+}
+/** The palette marks are drawn in. */
+const PALETTE: Palette = { colors: COLORS, angles: ANGLES };
+/**
+ * The palette words are written in: the colours for text, at one angle, which only legend swatches
+ * show.
+ */
+export const TEXT_PALETTE: Palette = { colors: TEXT_COLORS, angles: [ANGLES[0]!] };
+
 /** The colour of axes, ticks and text. */
 export const INK = '#333';
 /** The colour of gridlines. */
@@ -26,19 +48,21 @@ export interface Paint {
 
 /**
  * A colour and hachure angle for each entry, in order: its own colour when it has one, else the next
- * pair of the palette. Throws rather than hand out a palette pair twice, which would make two entries
+ * pair of `palette`. Throws rather than hand out a palette pair twice, which would make two entries
  * look the same; an entry's own colour is the caller's choice and is not checked against the others.
  */
-export function paints(entries: readonly { color: string | undefined; path: string }[]): Paint[] {
+export function paints(entries: readonly { color: string | undefined; path: string }[], palette: Palette = PALETTE): Paint[] {
+  const { colors, angles } = palette;
+  const pairs = colors.length * angles.length;
   let next = 0;
   return entries.map(({ color, path }) => {
     if (color !== undefined) {
       return ownPaint(color);
     }
-    if (next >= PALETTE_PAIRS) {
-      fail(path, `needs a color: the ${PALETTE_PAIRS} colour and hatching pairs of the palette are used up`);
+    if (next >= pairs) {
+      fail(path, `needs a color: the ${pairs} colour and hatching pairs of the palette are used up`);
     }
-    const paint = { color: COLORS[next % COLORS.length]!, hachureAngle: ANGLES[Math.floor(next / COLORS.length)]! };
+    const paint = { color: colors[next % colors.length]!, hachureAngle: angles[Math.floor(next / colors.length)]! };
     next++;
     return paint;
   });

@@ -70,8 +70,13 @@ function seriesRows(series: ChartSpec['series'][number], categories: readonly st
       return named(series.data);
     case 'venn':
       return series.data.map((area) => [series.name, area.sets.join(' ∩ '), format(area.value)]);
-    case 'hierarchy':
-      return leafRows(series.data, []).map(([path, value]) => [series.name, path, written(value, format)]);
+    case 'hierarchy': {
+      const leaves = leafRows(series.data, []).map(([path, value]) => [series.name, path, written(value, format)]);
+      return series.display === 'edgeBundling' ? [...leaves, ...bundleRows(series, format)] : leaves;
+    }
+    case 'wordCloud':
+      // A word in a group is named with it, as its tooltip names it.
+      return series.data.map((word) => [series.name, word.group === undefined ? word.name : `${word.name} (${word.group})`, format(word.value)]);
     case 'graph':
       return graphRows(series, format);
     case 'relationship':
@@ -123,6 +128,12 @@ function graphRows(series: Extract<ChartSpec['series'][number], { type: 'graph' 
   const edges = series.data.map((edge) => [series.name, `${edge.source} → ${edge.target}`, edge.value === undefined ? '' : format(edge.value)]);
   const alone = (series.nodes ?? []).filter((node) => !named.has(node.name)).map((node) => [series.name, node.name, valued ? format(0) : '']);
   return [...edges, ...alone];
+}
+// One row per edge of an edge bundling, after its leaves, named as its tooltip names it: each end by its
+// path from the root's children down, with its value where the edges give values. An edge and one the
+// other way get a row each, though the chart draws them as one curve under one tooltip naming both.
+function bundleRows(series: Extract<ChartSpec['series'][number], { display: 'edgeBundling' }>, format: (value: number) => string): string[][] {
+  return series.edges.map((edge) => [series.name, `${hierarchyPath(edge.source)} → ${hierarchyPath(edge.target)}`, edge.value === undefined ? '' : format(edge.value)]);
 }
 // One row per leaf below the root, named by its path from the root's children down, as its tooltip is,
 // with no data for a tree's leaf that gives no value. It walks the spec as given, so it relies on the

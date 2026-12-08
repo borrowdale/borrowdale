@@ -18,6 +18,8 @@ Missing values are supported only where documented for the series type. For exam
 
 Cells coloured by value carry their values in colour alone. Turn on `dataLabels` where a heatmap's exact values matter, or give the data alongside the chart.
 
+A word cloud shows a word's group by its colour alone: its words carry no hatching, and the group is named only in each word's tooltip. Some of its colours come close for readers with colour blindness, so where the groups matter, name them in the text or give the data alongside the chart.
+
 Stacked areas require nonnegative values. Chart families have specific axis requirements and cannot all be mixed together. Consult the [chart reference](../../../packages/charts/README.md) before composing series.
 
 ## Scope and verification

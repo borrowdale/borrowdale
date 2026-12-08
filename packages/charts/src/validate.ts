@@ -21,6 +21,7 @@ import {
   categoryOf,
   checkSweep,
   checkY2Axis,
+  MAX_FONT_SIZE,
   MAX_NAME,
   readerOn,
   type CheckedAngleAxis,
@@ -65,6 +66,7 @@ import { checkLiquidChart, readLiquid, type CheckedLiquidChart } from './liquid-
 import { checkVennChart, readVenn, type CheckedVennChart } from './venn-series.js';
 import { checkGraphChart, GRAPH_DISPLAYS, readGraph, type CheckedGraphChart } from './graph-series.js';
 import { checkHierarchyChart, HIERARCHY_DISPLAYS, readHierarchy, type CheckedHierarchyChart } from './hierarchy-series.js';
+import { checkWordCloudChart, readWordCloud, type CheckedWordCloudChart } from './word-cloud-series.js';
 import type { ColorScale } from './color-scale.js';
 import {
   CURVES,
@@ -79,7 +81,6 @@ import {
 // by one Budget for the whole chart (see drawing.ts).
 const MAX_SIZE = 10_000;
 const MAX_SERIES = 100;
-const MAX_FONT_SIZE = 200;
 /** The most points of one Voronoi series: each draws a cell, so the drawing budget runs out soon after. */
 const MAX_VORONOI_POINTS = 1000;
 // Every mark's seed starts with the chart seed, and hashing it is work the budget does not see.
@@ -91,7 +92,7 @@ const MIN_NEEDLE = 0.1;
 const DEFAULT_NEEDLE = 0.8;
 const MAX_BANDS = 100;
 
-export type System = 'cartesian' | 'polar' | 'pie' | 'gauge' | 'timeline' | 'calendar' | 'units' | 'funnel' | 'liquid' | 'venn' | 'hierarchy' | 'graph';
+export type System = 'cartesian' | 'polar' | 'pie' | 'gauge' | 'timeline' | 'calendar' | 'units' | 'funnel' | 'liquid' | 'venn' | 'hierarchy' | 'graph' | 'wordCloud';
 
 type ReservePoints = (count: number) => void;
 const categoryValues = (reserve: ReservePoints) =>
@@ -380,6 +381,7 @@ const SERIES_RULES = {
   venn: { system: 'venn', keys: ['data', 'dataLabels'], read: readVenn },
   hierarchy: { system: 'hierarchy', keys: displayKeys(HIERARCHY_DISPLAYS), read: readHierarchy },
   graph: { system: 'graph', keys: displayKeys(GRAPH_DISPLAYS), read: readGraph },
+  wordCloud: { system: 'wordCloud', keys: ['data', 'fontSizes', 'angles', 'shape'], read: readWordCloud },
 } as const satisfies Record<SeriesType, Rule>;
 
 type Rules = typeof SERIES_RULES;
@@ -493,7 +495,8 @@ export type CheckedChart =
   | CheckedLiquidChart
   | CheckedVennChart
   | CheckedHierarchyChart
-  | CheckedGraphChart;
+  | CheckedGraphChart
+  | CheckedWordCloudChart;
 
 /**
  * Throws a named error, starting "Invalid chart:" and naming the place in the spec, for anything that
@@ -559,6 +562,8 @@ function checkSystem(r: Fields, base: CheckedChartBase, series: CheckedSeries[],
       return checkHierarchyChart(r, base, seriesOf(series, 'hierarchy'));
     case 'graph':
       return checkGraphChart(r, base, seriesOf(series, 'graph'));
+    case 'wordCloud':
+      return checkWordCloudChart(r, base, seriesOf(series, 'wordCloud'));
   }
 }
 
