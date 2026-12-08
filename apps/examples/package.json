@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@borrowdale/charts": "0.10.0",
-    "@borrowdale/core": "0.10.0",
-    "@borrowdale/fills": "0.10.0",
-    "@borrowdale/text": "0.10.0"
+    "@borrowdale/charts": "0.11.0",
+    "@borrowdale/core": "0.11.0",
+    "@borrowdale/fills": "0.11.0",
+    "@borrowdale/text": "0.11.0"
   }
 }

@@ -1,5 +1,17 @@
 # @borrowdale/charts
 
+## 0.11.0
+
+### Minor Changes
+
+- 9546367: Add networks and tangled trees to the `graph` series. `display: 'network'` places the nodes with d3-force's layout, ported (link, many-body, x and y, and collide forces, 300 ticks), fits it to the plot by one scale, and draws each edge as a line or, with `links: 'arrow'`, an arrow to its target, the two edges joining two nodes both ways bowing apart; disjoint parts stay together, and a tree's edges draw a force-directed tree. Every node of a network is drawn, one that no edge joins too, each name is kept clear of the other dots, and an arrowhead shortens where two dots are close. `display: 'tangledTree'` puts the nodes in levels by their longest path from a root, along a `direction`, orders each level to keep few crossings, and draws each edge as a curve from parent to child, a node of several parents once; an edge that skips a level bends aside where it would pass over a node. Both take values on every edge or none, drawn as edge widths; an edge of 0 draws nothing and takes no part in the layout, and a node's value is its edges' values in and out. A tangled tree's edges, like a sankey's, must not run in a circle. Each draws at most 300 nodes and 600 edges. `NetworkLinks` is exported.
+- daa8897: Draw a stem-and-leaf display as a table, with a key. Its rows now run down from the top of the plot, a line apart, where they were spread over the plot's height by the y axis, which left two stems at the top and the bottom of the plot with nothing between them. A blank line below them, a key reads a value back, such as `1 | 2 = 12`, so a reader can tell what a stem and a leaf stand for. Lines that do not fit the plot's height are an error, as a row wider than the plot already was: make the chart taller, or show fewer stems. For the axes' ranges each line counts as x = 0, and as y = 0 for the first and one less for each next, the blank line and the key included.
+
+### Patch Changes
+
+- @borrowdale/core@0.11.0
+  - @borrowdale/text@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
