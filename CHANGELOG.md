@@ -8,6 +8,26 @@ The four packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.13.0
+
+Published on 9 December 2026:
+
+- **`@borrowdale/charts`:** stream graphs and bump charts. A linear value axis takes `baseline`: `zero`
+  (the default), `silhouette`, which centres each category's areas on 0, or `wiggle`, a stream graph
+  whose baseline moves to keep the layers' slopes level, both ported from d3-shape; the areas stack on it
+  in series order, and a stream whose layers reach past ±10¹⁵ on its baseline is an error. A new `bump`
+  series is ranked in each category against the other bump series, the largest value first and equal
+  values in series order, and drawn at its rank on a new `y` axis of `type: 'rank'`, rank 1 at the top:
+  as a line or, with `display: 'area'`, as a band as thick as its value. A new `bump` curve, d3-shape's
+  `curveBumpX`, is the bump series' default and is open to line, area and range-area series too, and
+  `bumpRanks` gives the ranks as a chart gives them.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+Everything else 0.12.0 offered works as before, but for one change to look for: a range area whose low and
+high are equal at a lone category is now drawn as a dot, where it was a line of no length. The website's
+playground has four new examples, drawn from World Bank data: two stream graphs, on a wiggle and on a
+silhouette, and a bump chart drawn as lines and as bands.
+
 ## 0.12.0
 
 Published on 9 December 2026:
