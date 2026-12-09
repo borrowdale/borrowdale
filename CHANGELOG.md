@@ -8,6 +8,23 @@ The four packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.14.0
+
+Published on 9 December 2026:
+
+- **`@borrowdale/charts`:** parallel coordinates and parallel sets. A chart takes `axes: { dimensions }`:
+  2 to 12 dimensions, each `linear`, `log` or `band`, drawn as vertical axes evenly spaced from left to
+  right and titled by their names. A new `parallelCoordinates` series draws each row, one value per
+  dimension, as a line in its series' colour, a `null` breaking it. A new `parallelSets` series, alone on
+  band dimensions, counts its rows into bars as tall as their counts and joins adjacent dimensions with
+  ribbons, split and coloured by their category of the first dimension and laid out by the sankey layout
+  with no rounds of moving nodes. The labels of the axes after the first sit on white plates, and names
+  are cut short to the room their axes leave.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+Everything else 0.13.0 offered works as before. The website's playground has two new examples: the Palmer
+penguins as parallel coordinates, and the Titanic's passengers and crew as parallel sets.
+
 ## 0.13.0
 
 Published on 9 December 2026:
