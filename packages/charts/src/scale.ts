@@ -1,6 +1,6 @@
 import { escaped } from '@borrowdale/core/internal';
 import { log } from '@borrowdale/core/math';
-import type { CheckedFormat, CheckedLinearAxis, CheckedTick } from './check-axis.js';
+import type { AxisKind, CheckedFormat, CheckedLinearAxis, CheckedTick } from './check-axis.js';
 import { decimalsOf, writesExactly } from './decimals.js';
 import { bound, fail, MAX_DECIMALS, MAX_TICKS, MAX_VALUE } from './read.js';
 import { formatTick, formatTime, timeScale, writtenOn } from './time.js';
@@ -40,7 +40,10 @@ export interface Scale {
   ticks: number[];
   /** The ticks written in the axis format. */
   labels: string[];
-  /** Where a value lies along the domain: 0 at its start, 1 at its end. */
+  /**
+   * Where a value lies along the axis, from 0 to 1: rising from the start of the domain to its end, or,
+   * on a rank axis, falling, so that rank 1 lies at the axis' end.
+   */
   fraction: (value: number) => number;
   /**
    * The indices of the ticks to label when their centres must be `room` apart where `at` puts them.
@@ -71,20 +74,56 @@ export function scaleOf(axis: CheckedLinearAxis, extent: [number, number], lengt
       return logScale(axis, extent, length);
     case 'time':
       return timeScale(axis, extent, length);
+    case 'rank':
+      return rankScale(axis, extent);
   }
 }
 
 /**
+ * Ranks 1 to the most ranked, a tick at each, with half a rank of room before the first and after the
+ * last; the axis' end is rank 1, so a rank y axis runs down from the top.
+ */
+function rankScale(axis: CheckedLinearAxis, [, highest]: [number, number]): Scale {
+  // The fewest ranks whose room, half a rank past the last, takes in the highest value: the most
+  // ranked, the edge of a band reaching past it, or an annotation.
+  const count = Math.max(1, Math.ceil(highest - 0.5));
+  const ticks = integersBetween(1, count);
+  const domain: [number, number] = [0.5, count + 0.5];
+  return {
+    domain,
+    ticks,
+    labels: ticks.map((tick) => formatValue(tick, axis.format)),
+    // From the end of the domain, so rank 1 is near the axis' end.
+    fraction: (value) => (domain[1] - value) / (domain[1] - domain[0]),
+    labelled: (room, at) => keptApart(ticks, room, at),
+  };
+}
+
+/**
  * The extent of an axis with nothing on it: its listed ticks', where there are two or more, or else
- * its fixed end, or 0, or 1 on a log axis, which a lone listed tick then extends. Listed ticks are
+ * its fixed end, or 0, or 1 on a log or rank axis, which a lone listed tick then extends. Listed ticks are
  * within the fixed ends, so they never pass them.
  */
 export function emptyExtent(axis: CheckedLinearAxis): [number, number] {
   if (axis.ticks !== undefined && axis.ticks.length > 1) {
     return [axis.ticks[0]!.value, axis.ticks.at(-1)!.value];
   }
-  const end = axis.min ?? axis.max ?? (axis.kind === 'log' ? 1 : 0);
+  const end = axis.min ?? axis.max ?? emptyEnd(axis.kind);
   return [end, end];
+}
+
+// Where an axis with nothing on it and no fixed end stands: 1 on a log axis, which cannot show 0,
+// and 1 on a rank axis, its first rank; 0 on any other.
+function emptyEnd(kind: AxisKind): number {
+  switch (kind) {
+    case 'log':
+    case 'rank':
+      return 1;
+    case 'linear':
+    case 'sqrt':
+    case 'time':
+      return 0;
+  }
 }
 
 /** A scale with a place: `at` maps a value to a position. */
@@ -196,7 +235,15 @@ export function listedTicks(axis: CheckedLinearAxis, listed: readonly CheckedTic
 
 // A listed tick's value, written as the axis writes its ticks.
 function tickText(axis: CheckedLinearAxis, value: number): string {
-  return axis.kind === 'time' ? formatTick(value, axis.months) : formatValue(value, axis.format);
+  switch (axis.kind) {
+    case 'time':
+      return formatTick(value, axis.months);
+    case 'linear':
+    case 'log':
+    case 'sqrt':
+    case 'rank':
+      return formatValue(value, axis.format);
+  }
 }
 
 /** Unevenly spaced ticks to label: the first, then each at least `room` past the last one kept. */
@@ -386,7 +433,7 @@ export function tickCountFor(length: number): number {
   return Math.min(MAX_TICKS / 2, Math.max(2, Math.floor(length / TICK_SPACING)));
 }
 
-/** Gives a scale its place, from `from` at the start of the domain to `to` at its end. */
+/** Gives a scale its place, from `from` where its fraction is 0 to `to` where it is 1. */
 export function place(scale: Scale, [from, to]: [number, number]): PlacedScale {
   return { ...scale, at: (value) => from + scale.fraction(value) * (to - from) };
 }
@@ -573,7 +620,15 @@ export function formatShare(share: number): string {
 
 /** Raw data values keep the value axis' format, without a percent-stack suffix; times are written by formatTime. */
 export function formatAxisValue(value: number, axis: CheckedLinearAxis): string {
-  return axis.kind === 'time' ? formatTime(value) : formatValue(value, { ...axis.format, suffix: axis.percent ? '' : axis.format.suffix });
+  switch (axis.kind) {
+    case 'time':
+      return formatTime(value);
+    case 'linear':
+    case 'log':
+    case 'sqrt':
+    case 'rank':
+      return formatValue(value, { ...axis.format, suffix: axis.percent ? '' : axis.format.suffix });
+  }
 }
 
 /** A point's tooltip: its series' name, then its x and y as their axes write them. */

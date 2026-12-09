@@ -1,7 +1,7 @@
 import { placeSwarm } from './statistics/swarm.js';
 import { labelOf, type Glyph } from './statistics/geometry.js';
 import { unhandled } from './statistics/types.js';
-import { drawXYLine, drawXYArea } from './cartesian-paths.js';
+import { drawArea, drawLine, drawXYLine, drawXYArea } from './cartesian-paths.js';
 import { drawVoronoi } from './voronoi-marks.js';
 import { drawHeatmap, drawHorizon, type PlaceName } from './cells.js';
 import type { ColorScale } from './color-scale.js';
@@ -18,12 +18,13 @@ import {
   type Reserve,
 } from './cartesian-axes.js';
 import type { CheckedAxis, CheckedLinearAxis } from './check-axis.js';
+import { bumpSpans } from './bump.js';
 import { areaPath, linePath, straightPoints } from './curves.js';
 import { CENTRED, START, type Drawing, type SeedKey } from './drawing.js';
 import { assertRoom, BAND_PADDING, type Rect } from './frame.js';
-import { loneDot, piecesOf, POINT_SIZE, runsOf, solid } from './marks.js';
+import { POINT_SIZE, solid } from './marks.js';
 import { countDensity, hatched, LINE_WIDTH, roleFill, roleStroke, type Paint } from './palette.js';
-import { fail } from './read.js';
+import { fail, MAX_VALUE, show } from './read.js';
 import { stackGroup, stackSpans, type Span } from './stack.js';
 import { bandScale, emptyExtent, formatAxisValue, formatShare, formatValue, place, pointTitle, scaleOf, type BandScale, type PlacedScale } from './scale.js';
 import { markerNode } from './symbols.js';
@@ -119,6 +120,12 @@ const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = 
   bar: { zero: true, slot: true, legend: (entry) => (entry.shape === 'pictorial' ? { line: false, symbol: entry.symbol } : BOX), reach: none, draw: drawBars },
   line: { zero: false, slot: false, legend: marked(true), reach: (_size, entry) => entry.symbol ? POINT_SIZE / 2 : 0, draw: drawLine },
   area: { zero: true, slot: false, legend: boxed, reach: none, draw: drawArea },
+  bump: {
+    zero: false, slot: false, legend: (entry) => (entry.display === 'area' ? BOX : marked(true)(entry)),
+    reach: (_size, entry) => (entry.symbol ? POINT_SIZE / 2 : 0),
+    // A line through its ranks, or bands about them: a line's and a range area's drawing, at the ranks.
+    draw: (context, placed, paint) => (placed.entry.display === 'area' ? drawArea : drawLine)(context, placed, paint),
+  },
   rangeArea: { zero: false, slot: false, legend: boxed, reach: none, draw: drawArea },
   interval: { zero: false, slot: true, legend: boxed, reach: () => POINT_SIZE / 2, draw: drawIntervals },
   xRange: { zero: false, slot: true, legend: boxed, reach: () => MILESTONE / 2, draw: drawXRange },
@@ -191,10 +198,18 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     'axis' in entry && entry.axis === 'y2' ? 'y2' : horizontal ? 'x' : 'y';
   const spans = spansOf(series, valueAxisOf, linear);
   const cuts = areaCutsOf(series, valueAxisOf);
+  const lowEdges = lowEdgesOf(series, valueAxisOf, linear);
   // A linear axis with nothing drawn on it spans its listed ticks, or starts at its fixed end, at 0,
   // or at 1 on a log axis.
   const extentOf = (key: AxisKey): [number, number] => {
     const data = extent(key, series, spans, valueAxisOf);
+    // A stream's baseline moves with its data, so its edges can pass the most an axis shows, though
+    // every value is within it.
+    const axis = linear[key];
+    if (axis && axis.baseline !== 'zero' && data && (data[0] < -MAX_VALUE || data[1] > MAX_VALUE)) {
+      const reach = data[0] < -MAX_VALUE ? data[0] : data[1];
+      fail(`${axis.path}.baseline`, `is ${show(axis.baseline)}, but its streams reach ${reach}, past ±1e15`);
+    }
     const values = chart.annotations.flatMap(annotationValues).filter((item) => item.axis === key && typeof item.value === 'number').map((item) => item.value as number);
     if (values.length === 0) return data ?? emptyExtent(linear[key]!);
     return [Math.min(data?.[0] ?? Infinity, ...values), Math.max(data?.[1] ?? -Infinity, ...values)];
@@ -322,6 +337,7 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
       spans: spans.get(entry) ?? [],
       slot: slots.slotOf(entry),
       cuts: entry.type === 'area' ? cuts.get(stackOf(entry, valueAxisOf)) : undefined,
+      low: lowEdges.get(entry) ?? noLowEdge,
     };
     markOf(entry).draw(context, placed, paints[i]!);
   });
@@ -361,6 +377,12 @@ export interface Placed<S extends CartesianSeries = CartesianSeries> {
   slot: number;
   /** Where a stacked monotone area splits its runs (`areaCutsOf`); undefined for every other series. */
   cuts: ReadonlySet<number> | undefined;
+  /**
+   * Whether it outlines the lower edge of its areas at a category, which no axis or layer below draws
+   * there: a range area and a bump band everywhere, and a stream's layer where no layer before it in
+   * its stack has a value. `drawArea` draws each stretch of lower edge that touches such a category.
+   */
+  low: (category: number) => boolean;
 }
 
 /** What every series of the chart is drawn in. */
@@ -448,8 +470,9 @@ function makeFrame(plot: Rect, horizontal: boolean, bands: BandScale | undefined
 
 /**
  * Where each bar and area of each category starts and ends on its value axis: stacked by stack name
- * (stacked areas have no negative values), as shares of each stack's total on a percent axis. Lines
- * span one value and range areas their pair.
+ * (stacked areas have no negative values), as shares of each stack's total on a percent axis, and
+ * from the axis' baseline where it has one. Lines span one value and range areas their pair; bump
+ * series span their rank, or the band about it.
  */
 function spansOf(
   series: readonly CartesianSeries[],
@@ -457,25 +480,77 @@ function spansOf(
   linear: Record<AxisKey, CheckedLinearAxis | undefined>,
 ): Map<CartesianSeries, Span[]> {
   const stacking = series.filter(isStacking);
-  const spans: Map<CartesianSeries, Span[]> = stackSpans(
-    stacking,
-    (entry) => stackOf(entry, valueAxisOf),
-    (entry) => linear[valueAxisOf(entry)]?.percent ?? false,
-  );
+  const spans = new Map<CartesianSeries, Span[]>([
+    ...stackSpans(
+      stacking,
+      (entry) => stackOf(entry, valueAxisOf),
+      (entry) => linear[valueAxisOf(entry)]?.percent ?? false,
+      (entry) => linear[valueAxisOf(entry)]?.baseline ?? 'zero',
+    ),
+    ...bumpSpans(series.filter((entry) => entry.type === 'bump')),
+  ]);
   for (const entry of series) {
-    if (entry.type === 'line') {
-      spans.set(
-        entry,
-        entry.data.map((value) => (value === null ? null : [value, value])),
-      );
-    } else if (entry.type === 'rangeArea' || entry.type === 'interval') {
-      spans.set(
-        entry,
-        entry.data.map((pair) => pair && [pair[0], pair[1]]),
-      );
+    switch (entry.type) {
+      case 'line':
+        spans.set(entry, entry.data.map((value) => (value === null ? null : [value, value])));
+        break;
+      case 'rangeArea':
+      case 'interval':
+        spans.set(entry, entry.data.map((pair) => pair && [pair[0], pair[1]]));
+        break;
+      // Stacked or ranked above.
+      case 'bar':
+      case 'area':
+      case 'histogram':
+      case 'bump':
+        break;
+      // Placed by their own points, values or geometry, not by spans.
+      case 'xRange':
+      case 'distribution':
+      case 'relationship':
+      case 'market':
+      case 'xyLine':
+      case 'xyArea':
+      case 'scatter':
+      case 'voronoi':
+      case 'bubble':
+      case 'heatmap':
+      case 'horizon':
+        break;
+      default:
+        unhandled(entry);
     }
   }
   return spans;
+}
+
+const noLowEdge = (): boolean => false;
+
+/**
+ * Where each series that draws lower edges owns one (`Placed.low`): a range area and a bump band at
+ * every category, and an area on a baseline other than 0 where it stands on the baseline, at the
+ * categories where no area listed before it in its stack has a value.
+ */
+function lowEdgesOf(
+  series: readonly CartesianSeries[],
+  valueAxisOf: (entry: CartesianSeries) => AxisKey,
+  linear: Record<AxisKey, CheckedLinearAxis | undefined>,
+): Map<CartesianSeries, (category: number) => boolean> {
+  const lowEdges = new Map<CartesianSeries, (category: number) => boolean>();
+  // For each stack on a baseline, the categories where an area listed so far has a value.
+  const taken = new Map<string, boolean[]>();
+  for (const entry of series) {
+    if (entry.type === 'rangeArea' || (entry.type === 'bump' && entry.display === 'area')) {
+      lowEdges.set(entry, () => true);
+    } else if (entry.type === 'area' && (linear[valueAxisOf(entry)]?.baseline ?? 'zero') !== 'zero') {
+      const stack = stackOf(entry, valueAxisOf);
+      const below = taken.get(stack) ?? [];
+      const owns = entry.data.map((value, i) => value !== null && !below[i]);
+      lowEdges.set(entry, (i) => owns[i] ?? false);
+      taken.set(stack, entry.data.map((value, i) => value !== null || (below[i] ?? false)));
+    }
+  }
+  return lowEdges;
 }
 
 /**
@@ -529,7 +604,10 @@ function stackOf(
   return stackGroup(entry, valueAxisOf(entry));
 }
 
-/** The lowest and highest value drawn on the axis, counting zero where a series stands on it. */
+/**
+ * The lowest and highest value drawn on the axis, counting zero where a series stands on it. A stream
+ * graph's areas take in zero too: a silhouette is centred on it, and a wiggle starts from it.
+ */
 function extent(
   key: AxisKey,
   series: readonly CartesianSeries[],
@@ -853,67 +931,6 @@ function pictorialBar(
   return [drawing.clip(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0), symbols)];
 }
 
-function drawLine(
-  context: MarkContext,
-  placed: Placed<Extract<CartesianSeries, { type: 'line' }>>,
-  paint: Paint,
-): void {
-  const { drawing, frame } = context;
-  const { entry, scale } = placed;
-  const points = entry.data.map((value, i): Point | null =>
-    value === null ? null : [frame.center(i), scale.at(value)],
-  );
-  const runs = runsOf(points);
-  const style = { stroke: paint.color, strokeWidth: LINE_WIDTH, ...(entry.dash ? { strokeLineDash: entry.dash } : {}) };
-  const nodes = runs.map((run, r) => lineOrDot(drawing, frame, run, entry.curve, style, [entry.name, 'line', r], entry.style));
-  points.forEach((point, i) => {
-    if (!point) return;
-    const [x, y] = frame.point(point);
-    if (entry.symbol) nodes.push(markerNode(drawing, entry.symbol, [x, y], POINT_SIZE,
-      solid(paint.color), [entry.name, 'point', i], entry.style));
-    if (entry.dataLabels) nodes.push(drawing.label(formatAxisValue(entry.data[i]!, placed.axis), x, y,
-      frame.plot, `${entry.path}.dataLabels`));
-  });
-  drawing.mark(entry.name, nodes);
-}
-
-function drawArea(
-  context: MarkContext,
-  placed: Placed<Extract<CartesianSeries, { type: 'area' | 'rangeArea' }>>,
-  paint: Paint,
-): void {
-  const { drawing, frame } = context;
-  const { entry, scale } = placed;
-  const outline = { stroke: paint.color, strokeWidth: LINE_WIDTH };
-  const edges = placed.spans.map((span, i) => {
-    const along = frame.center(i);
-    return span && { from: [along, scale.at(span[0])] as Point, to: [along, scale.at(span[1])] as Point };
-  });
-  const nodes = piecesOf(edges, placed.cuts).flatMap(({ points: run, run: r, piece }) => {
-    const to = run.map((edge) => edge.to);
-    const from = run.map((edge) => edge.from);
-    const key = [entry.name, 'area', r, piece];
-    if (run.length === 1) {
-      // A range at one category is the line from its low to its high value; a stacked area's lower
-      // edge is the series below, so it shows as its top point, as a line would.
-      return [
-        entry.type === 'rangeArea'
-          ? drawing.outline(frame.line([from[0]!, to[0]!], 'linear'), outline, key, entry.style)
-          : lineOrDot(drawing, frame, to, entry.curve, outline, key, entry.style),
-      ];
-    }
-    const fill = frame.area(to, from, entry.curve);
-    return [
-      drawing.shape(fill, { ...hatched(paint), stroke: 'none' }, [...key, 'fill'], entry.style),
-      drawing.outline(frame.line(to, entry.curve), outline, [...key, 'high'], entry.style),
-      ...(entry.type === 'rangeArea'
-        ? [drawing.outline(frame.line(from, entry.curve), outline, [...key, 'low'], entry.style)]
-        : []),
-    ];
-  });
-  drawing.mark(entry.name, nodes);
-}
-
 function drawPoints(
   context: MarkContext,
   placed: Placed<Extract<CartesianSeries, { type: 'scatter' | 'bubble' }>>,
@@ -943,20 +960,4 @@ function drawPoints(
         `${entry.path}.dataLabels`)] : []),
     ]);
   });
-}
-
-/** A run of two or more points as a line; a lone point, which a line cannot show, as a dot. */
-function lineOrDot(
-  drawing: Drawing,
-  frame: Frame,
-  run: readonly Point[],
-  curve: Curve,
-  style: { stroke: string; strokeWidth: number },
-  key: SeedKey,
-  own: SketchStyle,
-): ChartNode {
-  if (run.length === 1) {
-    return loneDot(drawing, frame.point(run[0]!), style.stroke, key, own);
-  }
-  return drawing.outline(frame.line(run, curve), style, key, own);
 }

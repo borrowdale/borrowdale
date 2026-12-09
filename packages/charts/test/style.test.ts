@@ -34,6 +34,14 @@ const filledLines: ChartSpec = {
     { type: 'rangeArea', name: 'Range', curve: 'monotone', data: [[1, 2], [3, 5]] },
   ],
 };
+// Bump series of the bump curve bend, so their lines and band edges are paths, which core would fill.
+const filledBumps = (display: string): ChartSpec => ({
+  width: 400,
+  height: 260,
+  style: filledStyle,
+  axes: { x: { type: 'band', categories: ['a', 'b', 'c'] }, y: { type: 'rank' } },
+  series: [{ type: 'bump', name: 'A', display, curve: 'bump', data: [3, 1, 2] }, { type: 'bump', name: 'B', display, curve: 'bump', data: [1, 2, 3] }],
+}) as ChartSpec;
 const filledRadarLine: ChartSpec = {
   width: 300,
   height: 300,
@@ -84,6 +92,14 @@ describe('chart strokes and fills', () => {
 
   it('fills a range area under a chart style with a fill, but not its edges', () => {
     expect(filledPathsOf(layoutChart(filledLines), 'Range')).toBe(1);
+  });
+
+  it('fills no part of a bump line under a chart style with a fill', () => {
+    expect(fillsOf(layoutChart(filledBumps('line')), 'A')).toEqual(['none']);
+  });
+
+  it('fills a bump band once under a chart style with a fill, but not its edges', () => {
+    expect(filledPathsOf(layoutChart(filledBumps('area')), 'A')).toBe(1);
   });
 
   it.each([

@@ -16,6 +16,7 @@ const axis: CheckedLinearAxis = {
   interval: undefined,
   ticks: undefined,
   percent: false,
+  baseline: 'zero',
   grid: true,
   hidden: false,
   labelAngle: 0,

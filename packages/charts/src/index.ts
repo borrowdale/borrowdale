@@ -13,6 +13,8 @@ export type {
   BandAxis,
   BarSeries,
   BubbleSeries,
+  BumpDisplay,
+  BumpSeries,
   CalendarSeries,
   CellPlace,
   CartesianAxes,
@@ -49,6 +51,7 @@ export type {
   RadiusBandAxis,
   RadiusLinearAxis,
   RangeAreaSeries,
+  RankAxis,
   IntervalSeries,
   XYLineSeries,
   XYAreaSeries,
@@ -57,6 +60,7 @@ export type {
   RoseSeries,
   ScatterSeries,
   SqrtAxis,
+  StackBaseline,
   Series,
   SeriesType,
   Sweep,
@@ -83,3 +87,4 @@ export type { BundleEdge, HierarchyDisplay, HierarchyNode, HierarchySeries, Tree
 export type { ChordLinks, GraphDisplay, GraphEdge, GraphNode, GraphSeries, NetworkLinks } from './graph-series.js';
 export type { WordCloudSeries, WordCloudShape, WordCloudWord } from './word-cloud-series.js';
 export { hierarchyPath } from './hierarchy-walk.js';
+export { bumpRanks } from './bump.js';

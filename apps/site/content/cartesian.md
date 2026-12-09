@@ -1,6 +1,6 @@
 # Cartesian charts and annotations
 
-Build charts from values, intervals or ordered numeric points, then add the marks that explain the data. The playground includes 33 editable compositions alongside the reference charts. Search for names such as **waterfall**, **bullet**, **dumbbell**, **gradient line**, **variwide** or **annotations**, or filter by the `interval`, `xyLine` and `xyArea` families.
+Build charts from values, intervals or ordered numeric points, then add the marks that explain the data. The playground includes 41 editable compositions alongside the reference charts. Search for names such as **waterfall**, **bullet**, **dumbbell**, **gradient line**, **variwide** or **annotations**, or filter by the `interval`, `xyLine` and `xyArea` families.
 
 ## Intervals: two endpoints per category
 

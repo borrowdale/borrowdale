@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { layoutChart, type ChartLayout, type ChartSpec } from '@borrowdale/charts';
 import type { ChartNode } from '../src/types.js';
 import type { Point } from '@borrowdale/core';
+import { pathCounts } from './support/layout.js';
 
 // Compare actual rendered Bézier geometry, not only vertices: the original defect had identical
 // endpoints but different tangents between them. Core emits M/C paths, including for straight edges.
@@ -56,14 +57,16 @@ interface StackOptions {
   horizontal?: boolean;
   percent?: boolean;
   secondAxis?: boolean;
-  curve?: 'monotone' | 'linear';
+  curve?: 'monotone' | 'linear' | 'bump';
+  /** A stream: the stack stands on this baseline, its axis' ends free, as a stream reaches below 0. */
+  baseline?: 'silhouette' | 'wiggle';
 }
 
 function stacked(data: (number | null)[], options: StackOptions = {}): ChartSpec {
-  const { horizontal = false, percent = false, secondAxis = false, curve = 'monotone' } = options;
+  const { horizontal = false, percent = false, secondAxis = false, curve = 'monotone', baseline } = options;
   const categories = data.map((_, i) => String.fromCharCode(65 + i));
   const band = { type: 'band' as const, categories };
-  const value = { type: 'linear' as const, min: 0, max: percent ? 100 : 20, percent };
+  const value = baseline ? { type: 'linear' as const, baseline } : { type: 'linear' as const, min: 0, max: percent ? 100 : 20, percent };
   return {
     width: 600, height: 500, legend: 'none', style: { roughness: 0, fillStyle: 'solid' },
     axes: horizontal ? { x: value, y: band } : { x: band, y: value, ...(secondAxis ? { y2: value } : {}) },
@@ -160,19 +163,28 @@ function stackedAfter(data: (number | null)[], before: ChartSpec['series']): Cha
   return { ...spec, series: [...before, { ...lower!, color: '#123456' }, { ...upper!, color: '#654321' }] };
 }
 
+// Where the upper layer is missing, and how many edges it then shares with the layer below.
+const GAP_PATTERNS = [
+  ['leading', [null, 2, 2, 2], 2],
+  ['trailing', [2, 2, 2, null], 2],
+  ['interior', [2, 2, null, 2, 2], 2],
+  ['continuous', [2, 2, 2, 2], 3],
+] as const;
+
 describe('stacked area boundaries', () => {
-  it.each([
-    ['leading', [null, 2, 2, 2], 2],
-    ['trailing', [2, 2, 2, null], 2],
-    ['interior', [2, 2, null, 2, 2], 2],
-    ['continuous', [2, 2, 2, 2], 3],
-  ] as const)('shares the entire smoothed edge with the %s missing-value pattern', (_name, data, count) => {
+  it.each(GAP_PATTERNS)('shares the entire smoothed edge with the %s missing-value pattern', (_name, data, count) => {
     sharedEdges(layoutChart(stacked([...data])), count);
+  });
+
+  // A bump segment depends on its two ends alone, so a stack of bump areas needs no cuts at its gaps.
+  it.each(GAP_PATTERNS)('shares the entire bump edge with the %s missing-value pattern', (_name, data, count) => {
+    sharedEdges(layoutChart(stacked([...data], { curve: 'bump' })), count);
   });
 
   it.each([
     { horizontal: true }, { percent: true }, { horizontal: true, percent: true }, { secondAxis: true },
-  ])('shares edges with %o', (options) => {
+    { baseline: 'silhouette' }, { baseline: 'wiggle' }, { baseline: 'wiggle', horizontal: true }, { baseline: 'wiggle', curve: 'bump' },
+  ] as const)('shares edges with %o', (options) => {
     sharedEdges(layoutChart(stacked([null, 2, 2, 2], options)), 2);
   });
 
@@ -225,7 +237,7 @@ describe('stacked area boundaries', () => {
   it('keeps a lone value as a dot, and cuts the other layers where it stands, as at any run end', () => {
     const layout = layoutChart(stacked([null, 2, null, null]));
     expect(nodesOf(layout, 'lower')).toBe(4); // Two runs, cut at B: two fills and two outlines.
-    expect(nodesOf(layout, 'upper')).toBe(1); // The lone dot.
+    expect(pathCounts(layout, 'upper')).toEqual([2]); // The lone dot: one shape, filled and outlined.
   });
 
   it('adds no dot where a run starts after a gap', () => {
@@ -266,5 +278,24 @@ describe('stacked area boundaries', () => {
 
     expect(nodesOf(gapped, 'lower')).toBe(nodesOf(whole, 'lower') + 2);
     expect(lastShapes(gapped, 'lower', 2)).toEqual(lastShapes(whole, 'lower', 2));
+  });
+});
+
+// A range area owns its lower edge, so it draws it; where low and high meet it has no thickness.
+const flatRange = (data: ([number, number] | null)[]): ChartLayout => layoutChart({
+  width: 400,
+  height: 300,
+  legend: 'none',
+  style: { roughness: 0 },
+  axes: { x: { type: 'band', categories: ['a', 'b', 'c'] }, y: { type: 'linear' } },
+  series: [{ type: 'rangeArea', name: 'R', data }],
+} as ChartSpec);
+
+describe('a range area of no thickness', () => {
+  it.each<[string, ([number, number] | null)[], number[]]>([
+    ['as its fill and both edges, three shapes, along a run', [[1, 1], [2, 2], [3, 3]], [1, 1, 1]],
+    ['as a dot, at a lone category', [[1, 1], null, null], [2]],
+  ])('draws %s', (_case, data, expected) => {
+    expect(pathCounts(flatRange(data), 'R')).toEqual(expected);
   });
 });

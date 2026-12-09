@@ -75,7 +75,7 @@ describe('chart data validation budget', () => {
   });
 
   it.each([
-    ['bar', 1], ['line', 1], ['area', 1], ['rangeArea', [0, 1]],
+    ['bar', 1], ['line', 1], ['area', 1], ['bump', 1], ['rangeArea', [0, 1]],
     ['scatter', [1, 1]], ['voronoi', [1, 1]], ['bubble', [1, 1, 1]], ['radar', 1], ['rose', 1],
     ['radialBar', 1], ['polarLine', 1], ['polarArea', 1], ['polarScatter', [1, 1]],
     ['pie', { name: 'slice', value: 1 }],

@@ -23,6 +23,8 @@ export const SERIES_FIELDS = ['type', 'name', 'color', 'style'] as const;
 export const MAX_POINTS = 100_000;
 /** The most ticks an axis may have, whether listed in `ticks` or made by its `step`. */
 export const MAX_TICKS = 1_000;
+/** The most series of a chart, and so the most ranks of a rank axis. */
+export const MAX_SERIES = 100;
 // The longest string read where a time may be given: "2026-11-01T09:30:15.250+01:00" is 29.
 const MAX_TIME_TEXT = 40;
 

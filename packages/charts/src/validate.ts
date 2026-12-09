@@ -1,7 +1,7 @@
 import { stackStatistics } from './statistics/stacks.js';
 import { stackWeights } from './stack-weights.js';
 import { checkHistogramEdges, readHistogram } from './statistics/histogram.js';
-import { displayKeys, DISTRIBUTIONS, MARKET_DISPLAYS, RELATIONSHIPS } from './statistics/types.js';
+import { displayKeys, DISTRIBUTIONS, MARKET_DISPLAYS, RELATIONSHIPS, unhandled } from './statistics/types.js';
 import { readDistribution } from './statistics/distribution.js';
 import { readRelationship } from './statistics/relationship.js';
 import { readMarket } from './statistics/market.js';
@@ -40,6 +40,7 @@ import {
   integer,
   list,
   MAX_POINTS,
+  MAX_SERIES,
   MAX_VALUE,
   color,
   nullable,
@@ -69,6 +70,8 @@ import { checkHierarchyChart, HIERARCHY_DISPLAYS, readHierarchy, type CheckedHie
 import { checkWordCloudChart, readWordCloud, type CheckedWordCloudChart } from './word-cloud-series.js';
 import type { ColorScale } from './color-scale.js';
 import {
+  BUMP_CURVES,
+  BUMP_DISPLAYS,
   CURVES,
   LEGEND_POSITIONS,
   VORONOI_DISPLAYS,
@@ -80,7 +83,6 @@ import {
 // Bounds on what a chart may ask for. The drawing work of everything within them is bounded again
 // by one Budget for the whole chart (see drawing.ts).
 const MAX_SIZE = 10_000;
-const MAX_SERIES = 100;
 /** The most points of one Voronoi series: each draws a cell, so the drawing budget runs out soon after. */
 const MAX_VORONOI_POINTS = 1000;
 // Every mark's seed starts with the chart seed, and hashing it is work the budget does not see.
@@ -120,6 +122,14 @@ function readBar(r: Fields, path: string, reserve: ReservePoints) {
 }
 const readDash = (r: Fields) => r.optional('dash', checkDash);
 const readValues = (r: Fields, reserve: ReservePoints) => r.required('data', categoryValues(reserve));
+// A bump band's values, as thick as each is: none may be negative.
+function readBumpBandValues(r: Fields, path: string, reserve: ReservePoints): (number | null)[] {
+  const data = readValues(r, reserve);
+  data.forEach((point, i) => {
+    if (point !== null && point < 0) fail(`${path}.data[${i}]`, `is negative, ${point}, which a bump band, as thick as its value, cannot show`);
+  });
+  return data;
+}
 const readPoints =
   <const N extends readonly [string, string]>(names: N, max = MAX_POINTS) =>
   (r: Fields, reserve: ReservePoints) =>
@@ -194,6 +204,27 @@ const SERIES_RULES = {
     keys: ['axis', 'data', 'stack', 'curve'],
     // Whether the spec gave the curve: the check that a stack shares one names it only then.
     read: (r: Fields, _path: string, reserve: ReservePoints) => ({ axis: readAxis(r), stack: readStack(r), curve: readCurve(r), curveGiven: r.has('curve'), data: readValues(r, reserve) }),
+  },
+  bump: {
+    system: 'cartesian',
+    axes: 'band',
+    keys: ['display', 'curve', 'symbol', 'dash', 'data'],
+    // Always on the main value axis, so every check of a series drawn one value per category applies.
+    read: (r: Fields, path: string, reserve: ReservePoints) => {
+      const display = r.optional('display', oneOf(BUMP_DISPLAYS)) ?? 'line';
+      // A dash is a line's, as on a line series: bands, as areas, take none.
+      if (display === 'area' && r.has('dash')) fail(`${path}.dash`, 'must be left out: a bump series of display "area" draws bands, which take no dash');
+      return {
+        axis: 'y' as const,
+        // Drawn by the line drawer as a line is, writing no data labels.
+        dataLabels: false as const,
+        display,
+        curve: r.optional('curve', oneOf(BUMP_CURVES)) ?? 'bump',
+        symbol: r.optional('symbol', checkMarker),
+        dash: readDash(r),
+        data: display === 'area' ? readBumpBandValues(r, path, reserve) : readValues(r, reserve),
+      };
+    },
   },
   rangeArea: {
     system: 'cartesian',
@@ -671,11 +702,18 @@ function checkCartesianChart(
   const x = axes.required('x', checkAxis(CARTESIAN_KEYS, true));
   const y = axes.required('y', checkAxis(CARTESIAN_KEYS, true));
   const y2 = axes.optional('y2', checkY2Axis);
+  if (x.type === 'linear' && x.kind === 'rank') fail(`${x.path}.type`, 'is "rank", which only a y axis can be');
   const roles = rolesOf(x, y, y2, series);
+  if (y.type === 'linear' && y.kind === 'rank' && roles.kind !== 'band') {
+    fail(`${y.path}.type`, 'is "rank", which needs a band x axis and bump series drawn on it');
+  }
   const band = roles.kind === 'band' ? roles.band : roles.kind === 'cells' ? roles.x : undefined;
   for (const linear of [x, y, y2]) {
     if (linear?.type === 'linear' && linear.percent && !band) {
       fail(`${linear.path}.percent`, `needs a band axis: only stacking series (${STACKING}) use it`);
+    }
+    if (linear?.type === 'linear' && linear.baseline !== 'zero' && !band) {
+      fail(`${linear.path}.baseline`, `is ${show(linear.baseline)}, which needs a band axis: only area series stand on a baseline`);
     }
   }
   // The first area of each stack, by value axis and stack name.
@@ -688,6 +726,16 @@ function checkCartesianChart(
       const which = `a percent axis, which only stacking series (${STACKING}) can use`;
       fail(entry.path, `is ${aSeries(entry.type)} on ${onAxis.path}, ${which}`);
     }
+    const onBaseline = onAxis && onAxis.baseline !== 'zero';
+    if (onBaseline && entry.type !== 'area') {
+      const which = `whose baseline is ${show(onAxis.baseline)}: only area series stand on a baseline`;
+      fail(entry.path, `is ${aSeries(entry.type)} on ${onAxis.path}, ${which}`);
+    }
+    // Only bump series are drawn on a rank axis, and a bump series only on one.
+    if (onAxis && (onAxis.kind === 'rank') !== (entry.type === 'bump')) {
+      const which = entry.type === 'bump' ? `a ${onAxis.kind} axis, but it needs a rank axis` : 'a rank axis, which only bump series can use';
+      fail(entry.path, `is ${aSeries(entry.type)} on ${onAxis.path}, ${which}`);
+    }
     if (!('axis' in entry)) {
       continue;
     }
@@ -695,12 +743,16 @@ function checkCartesianChart(
       const categories = `${band.path}.categories has ${band.categories.length}`;
       fail(`${entry.path}.data`, `has ${entry.data.length} values, but ${categories}`);
     }
-    if (entry.type === 'area' && entry.stack !== undefined) {
+    // An area on a baseline is stacked by it, alone or with others, so it is held to a stack's rule.
+    if (entry.type === 'area' && (entry.stack !== undefined || onBaseline)) {
+      const which = onBaseline ? `an area on a ${onAxis.baseline} baseline` : 'a stacked area';
       entry.data.forEach((point, i) => {
         if (point !== null && point < 0) {
-          fail(`${entry.path}.data[${i}]`, `is negative, ${point}, which a stacked area cannot show`);
+          fail(`${entry.path}.data[${i}]`, `is negative, ${point}, which ${which} cannot show`);
         }
       });
+    }
+    if (entry.type === 'area' && entry.stack !== undefined) {
       // Each area of a stack starts at the edge of the one below, so they must share a curve.
       const first = stacked.get(`${entry.axis}|${entry.stack}`) ?? entry;
       if (first.curve !== entry.curve) {
@@ -711,6 +763,14 @@ function checkCartesianChart(
       }
       stacked.set(`${entry.axis}|${entry.stack}`, first);
     }
+  }
+  for (const linear of [x, y, y2]) {
+    if (linear?.type === 'linear' && linear.baseline !== 'zero' && !series.some((entry) => roles.kind === 'band' && valueAxisOf(entry, roles) === linear)) {
+      fail(`${linear.path}.baseline`, `is ${show(linear.baseline)}, but no area series is drawn on ${linear.path}`);
+    }
+  }
+  if (y.type === 'linear' && y.kind === 'rank' && !series.some((entry) => entry.type === 'bump')) {
+    fail(`${y.path}.type`, `is "rank", but no bump series is drawn on ${y.path}`);
   }
   resolveValues(series, roles, { x, y });
   // Weights given as "stacks" are the bars' stack totals, known once the series are checked.
@@ -823,11 +883,26 @@ function valueAxisOf(entry: SeriesOf<'cartesian'>, roles: Extract<AxisRoles, { k
 
 // The values of a series drawn one per category against `axis`.
 function resolveOnAxis(entry: Extract<SeriesOf<'cartesian'>, { axis: unknown }>, axis: CheckedLinearAxis): void {
-  if (axis.kind === 'time' && entry.type !== 'interval') {
-    fail(entry.path, `is ${aSeries(entry.type)} on ${axis.path}, a time axis, which only interval and xRange series can use`);
-  }
-  if (axis.kind === 'log' && (entry.type === 'bar' || entry.type === 'area')) {
-    fail(entry.path, `is ${aSeries(entry.type)} on ${axis.path}, a log axis, which cannot show the 0 it stands on`);
+  switch (axis.kind) {
+    case 'time':
+      if (entry.type !== 'interval') {
+        fail(entry.path, `is ${aSeries(entry.type)} on ${axis.path}, a time axis, which only interval and xRange series can use`);
+      }
+      break;
+    case 'log':
+      if (entry.type === 'bar' || entry.type === 'area') {
+        fail(entry.path, `is ${aSeries(entry.type)} on ${axis.path}, a log axis, which cannot show the 0 it stands on`);
+      }
+      break;
+    // Only bump series are on a rank axis (checkCartesianChart), and their values are what they rank,
+    // read with the series, not places on the axis.
+    case 'rank':
+      return;
+    case 'linear':
+    case 'sqrt':
+      break;
+    default:
+      unhandled(axis.kind);
   }
   const value = readerOn(axis);
   if (entry.type === 'interval' || entry.type === 'rangeArea') {

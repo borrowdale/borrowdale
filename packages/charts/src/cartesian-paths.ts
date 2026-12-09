@@ -1,13 +1,17 @@
+// The lines and areas of a cartesian chart: of series drawn one value per category, and of x-y series.
 import type { Point, SketchStyle } from '@borrowdale/core';
+import type { Frame, MarkContext, Placed as PlacedSeries } from './cartesian.js';
 import type { CheckedLinearAxis } from './check-axis.js';
-import type { Drawing } from './drawing.js';
+import type { Drawing, SeedKey } from './drawing.js';
 import type { Rect } from './frame.js';
-import { loneDot, POINT_SIZE, runsOf, solid } from './marks.js';
+import { loneDot, piecesOf, POINT_SIZE, runsOf, solid } from './marks.js';
 import { hatched, LINE_WIDTH, type Paint } from './palette.js';
 import { formatAxisValue, type PlacedScale } from './scale.js';
 import { markerNode } from './symbols.js';
-import type { ChartNode } from './types.js';
+import type { ChartNode, Curve } from './types.js';
 import type { SeriesOf } from './validate.js';
+
+type CartesianSeries = SeriesOf<'cartesian'>;
 
 type XYLine = Extract<SeriesOf<'cartesian'>, { type: 'xyLine' }>;
 type XYArea = Extract<SeriesOf<'cartesian'>, { type: 'xyArea' }>;
@@ -110,4 +114,103 @@ export function drawXYArea({ drawing, x }: Context, { entry, scale }: Placed<XYA
     }
   });
   drawing.mark(entry.name, nodes);
+}
+
+/** A line series, or a bump series as a line through its ranks: its runs, symbols and data labels. */
+export function drawLine(
+  context: MarkContext,
+  placed: PlacedSeries<Extract<CartesianSeries, { type: 'line' | 'bump' }>>,
+  paint: Paint,
+): void {
+  const { drawing, frame } = context;
+  const { entry, scale } = placed;
+  // A line's span is its value, and a bump line's its rank.
+  const points = placed.spans.map((span, i): Point | null => span && [frame.center(i), scale.at(span[1])]);
+  const runs = runsOf(points);
+  const style = { stroke: paint.color, strokeWidth: LINE_WIDTH, ...(entry.dash ? { strokeLineDash: entry.dash } : {}) };
+  const nodes = runs.map((run, r) => lineOrDot(drawing, frame, run, entry.curve, style, [entry.name, 'line', r], entry.style));
+  points.forEach((point, i) => {
+    if (!point) return;
+    const [x, y] = frame.point(point);
+    if (entry.symbol) nodes.push(markerNode(drawing, entry.symbol, [x, y], POINT_SIZE,
+      solid(paint.color), [entry.name, 'point', i], entry.style));
+    if (entry.dataLabels) nodes.push(drawing.label(formatAxisValue(entry.data[i]!, placed.axis), x, y,
+      frame.plot, `${entry.path}.dataLabels`));
+  });
+  drawing.mark(entry.name, nodes);
+}
+
+/**
+ * An area, a range area or a bump series as bands: each run filled and outlined above, and below where
+ * it owns its lower edge (`Placed.low`); a bump band's symbols at its ranks.
+ */
+export function drawArea(
+  context: MarkContext,
+  placed: PlacedSeries<Extract<CartesianSeries, { type: 'area' | 'rangeArea' | 'bump' }>>,
+  paint: Paint,
+): void {
+  const { drawing, frame } = context;
+  const { entry, scale } = placed;
+  const outline = { stroke: paint.color, strokeWidth: LINE_WIDTH };
+  const edges = placed.spans.map((span, i) => {
+    const along = frame.center(i);
+    return span && { from: [along, scale.at(span[0])] as Point, to: [along, scale.at(span[1])] as Point, i };
+  });
+  // Whether the lower edge from category i to the next is the series' to draw: whether it touches a
+  // category where the series owns its lower edge.
+  const lowSegment = (i: number): boolean => placed.low(i) || placed.low(i + 1);
+  // A cut where that changes, so that each piece draws all of its lower edge or none of it.
+  const lowCuts = edges.flatMap((edge, i) => (edge && edges[i - 1] && edges[i + 1] && lowSegment(i - 1) !== lowSegment(i) ? [i] : []));
+  const nodes = piecesOf(edges, new Set([...(placed.cuts ?? []), ...lowCuts])).flatMap(({ points: run, run: r, piece }) => {
+    const to = run.map((edge) => edge.to);
+    const from = run.map((edge) => edge.from);
+    const key = [entry.name, 'area', r, piece];
+    const owned = run.length === 1 ? placed.low(run[0]!.i) : lowSegment(run[0]!.i);
+    if (!owned) {
+      // A stacked area's lower edge is the top of the series below, so at one category it shows as its
+      // top point, as a line would.
+      if (run.length === 1) return [lineOrDot(drawing, frame, to, entry.curve, outline, key, entry.style)];
+      return [
+        drawing.shape(frame.area(to, from, entry.curve), { ...hatched(paint), stroke: 'none' }, [...key, 'fill'], entry.style),
+        drawing.outline(frame.line(to, entry.curve), outline, [...key, 'high'], entry.style),
+      ];
+    }
+    const flat = run.every((edge) => edge.from[1] === edge.to[1]);
+    // At one category, a series that owns its lower edge is the line from that edge to its top, or a dot
+    // where they meet.
+    if (run.length === 1) return [lineOrDot(drawing, frame, flat ? to : [from[0]!, to[0]!], 'linear', outline, key, entry.style)];
+    // A bump band or a stream layer of no thickness all along is its one line; a range area keeps its fill
+    // and both edges.
+    if (flat && (entry.type === 'bump' || entry.type === 'area')) return [lineOrDot(drawing, frame, to, entry.curve, outline, key, entry.style)];
+    return [
+      drawing.shape(frame.area(to, from, entry.curve), { ...hatched(paint), stroke: 'none' }, [...key, 'fill'], entry.style),
+      drawing.outline(frame.line(to, entry.curve), outline, [...key, 'high'], entry.style),
+      drawing.outline(frame.line(from, entry.curve), outline, [...key, 'low'], entry.style),
+    ];
+  });
+  // A bump band's symbol marks its rank, in the middle of the band.
+  const symbol = entry.type === 'bump' ? entry.symbol : undefined;
+  if (symbol) {
+    edges.forEach((edge, i) => {
+      if (edge) nodes.push(markerNode(drawing, symbol, frame.point([edge.from[0], (edge.from[1] + edge.to[1]) / 2]),
+        POINT_SIZE, solid(paint.color), [entry.name, 'point', i], entry.style));
+    });
+  }
+  drawing.mark(entry.name, nodes);
+}
+
+/** A run of two or more points as a line; a lone point, which a line cannot show, as a dot. */
+function lineOrDot(
+  drawing: Drawing,
+  frame: Frame,
+  run: readonly Point[],
+  curve: Curve,
+  style: { stroke: string; strokeWidth: number },
+  key: SeedKey,
+  own: SketchStyle,
+): ChartNode {
+  if (run.length === 1) {
+    return loneDot(drawing, frame.point(run[0]!), style.stroke, key, own);
+  }
+  return drawing.outline(frame.line(run, curve), style, key, own);
 }

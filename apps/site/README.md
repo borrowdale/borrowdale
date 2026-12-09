@@ -14,7 +14,7 @@ Open http://127.0.0.1:5173/. The server binds to loopback only. `npm run site:bu
 
 ## Collection and playgrounds
 
-The collection includes every case of the packages' golden corpora, among them the 33 Cartesian compositions and the 12 time, log, square-root and timeline ones, plus composed UI recipes. These cover the supported families and reference edge cases, rather than every possible combination of options. UI recipes combine native HTML with BorrowdaleJS primitives; they are not a separate component package.
+The collection includes every case of the packages' golden corpora, among them the 41 Cartesian compositions and the 12 time, log, square-root and timeline ones, plus composed UI recipes. These cover the supported families and reference edge cases, rather than every possible combination of options. UI recipes combine native HTML with BorrowdaleJS primitives; they are not a separate component package.
 
 Click anywhere on an example card to open its own URL. Edit JavaScript on the left and see the SVG or HTML preview on the right. Run, automatic execution, Reset, Copy, and Command/Control+Enter are supported. Drafts remain in memory while navigating and are lost on reload. The collection can also preview charts using Canvas; the interactive editor uses SVG/HTML output.
 
@@ -22,7 +22,7 @@ The playground accepts named imports from the four local packages and `@borrowda
 
 ## Open-data dashboards
 
-Each chart includes a table of its data and its copyable chart spec. A histogram's table lists its bins and counts, a sample its observations, and a fitted curve one row naming the fit. A heatmap's table lists one row per cell, named by its place, a calendar's one row per day, and a unit chart's one row per category. Controls use stored snapshots; no live data service is needed. Download buttons export the corresponding saved JSON.
+Each chart includes a table of its data and its copyable chart spec. A histogram's table lists its bins and counts, a sample its observations, and a fitted curve one row naming the fit. A heatmap's table lists one row per cell, named by its place, a calendar's one row per day, and a unit chart's one row per category. A bump chart's table gives each value with the rank it is drawn at. Controls use stored snapshots; no live data service is needed. Download buttons export the corresponding saved JSON.
 
 - **World atlas:** World Bank World Development Indicators, CC BY 4.0. Twelve selected countries, 2010–2024; GDP per capita in current US dollars, life expectancy, and population. Missing observations remain missing; country comparisons do not represent the entire world. Source query is stored in `src/data/world.json`.
 - **Climate notebook:** NASA GISS GISTEMP v4 global land–ocean anomalies, relative to 1951–1980. Annual and monthly values from the official CSV are stored in `src/data/climate.json`; incomplete annual values are excluded from annual charts. The monthly envelope is a range, not an uncertainty estimate. Cite GISTEMP Team (2026), and Lenssen et al. (2024), https://doi.org/10.1029/2023JD040179.
