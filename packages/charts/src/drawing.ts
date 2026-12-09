@@ -5,7 +5,7 @@ import { INK } from './palette.js';
 import { fail } from './read.js';
 import type { ChartNode } from './types.js';
 import type { CheckedChart } from './validate.js';
-import type { Rect } from './frame.js';
+import { rectangle, type Rect } from './frame.js';
 
 // Bounds the stroke engine's work for the whole chart: twice what one `sketch` call may do. Measured,
 // a work unit takes 0.4 to 2.3 µs depending on the fill, so this stays under about a second; 200
@@ -134,6 +134,15 @@ export class Drawing {
    */
   outline(shape: Shape, defaults: SketchStyle, key: SeedKey, own: SketchStyle = {}): SketchNode {
     return this.#sketch(shape, { ...defaults, ...this.#chart.style, ...own, fill: 'none' }, key);
+  }
+
+  /**
+   * A white box behind a label, over the marks and under its text, so the label stays legible where
+   * lines or ribbons run beneath it. It is the page behind the text, so, as text, it takes neither the
+   * chart's style nor a series' own.
+   */
+  plate(box: Rect, key: SeedKey): SketchNode {
+    return this.#sketch(rectangle(box), { stroke: 'none', fill: '#ffffff', fillStyle: 'solid', roughness: 0 }, key);
   }
 
   /**

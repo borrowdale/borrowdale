@@ -65,6 +65,8 @@ default branch:
 | `hierarchy`, one | none |
 | `graph`, one | none |
 | `wordCloud`, one | none |
+| `parallelCoordinates`, any number | `dimensions`: 2 to 12, each `linear`, `log` or `band` |
+| `parallelSets`, one | `dimensions`: 2 to 12, all `band` |
 
 | `type` | `data` | Options |
 |---|---|---|
@@ -97,6 +99,8 @@ default branch:
 | `hierarchy` | `{ name, value?, color?, children?, length? }`, the root of a tree | `display`: `treemap`, `sunburst`, `icicle`, `pack`, `voronoi`, `tree`, `radialTree`, `indentedTree`, `wordTree` or `edgeBundling`; `edges`; `dataLabels`; see [hierarchies](#hierarchies) |
 | `graph` | `{ source, target, value? }` edges between named nodes | `display`: `sankey`, `chord`, `arc`, `network` or `tangledTree`; `nodes`; `dataLabels`; see [graphs](#graphs) |
 | `wordCloud` | `{ name, value, color?, group? }` words | `fontSizes`, `angles`, `shape`; see [word clouds](#word-clouds) |
+| `parallelCoordinates` | `{ name?, values }` rows: a number, a category's name or `null` per dimension | see [parallel coordinates](#parallel-coordinates) |
+| `parallelSets` | `{ values, count? }` rows: a category per dimension, and how many the row stands for | see [parallel sets](#parallel-sets) |
 
 A slice's `offset` (0 to 0.5 of the radius) pulls it out from the centre. Give every slice of a pie
 a `radius`, or none: each slice then reaches out in proportion to it, the largest to the full
@@ -215,6 +219,120 @@ their values as a chart does, and throws an `InvalidChartError` naming the place
 series, a series of more than 1,000 values, series of different lengths, or a value that is not a
 number within ±10¹⁵ or `null`; it does not read `display`, so it ranks a band's negative value,
 which a chart refuses.
+
+## Parallel coordinates and parallel sets
+
+Parallel coordinates and parallel sets, the parallel charts, take `axes: { dimensions }`: 2 to 12
+dimensions, drawn as vertical axes evenly spaced from left to right in their order, each titled with
+its `name` above it. A name is unique and at most 100 characters; one wider than the room between axes
+is cut short, and one where not even "…" fits is an error at its place. A dimension is `linear`, with
+`min`, `max`, `step`, `ticks` and `format` as a linear axis takes them; `log`, with `min`, `max`,
+`ticks` and `format`; or `band`, with `categories`, from the top of the axis down. It takes no `title`,
+`grid`, `labelAngle`, `percent` or `baseline`. Without `min` and `max`, a linear dimension reaches the
+values of every series on it, rounded out to ticks, and reaches 0 only where they do, or where they are
+all one value, which is shown against 0; a dimension with no values runs from 0 to 1, or from 1 to 10
+on a log one. Each axis is labelled on its left, and half a line is kept past both ends of every axis,
+as a label can be centred at either end. The first axis has room of its own; the others' labels, where
+lines and ribbons run, are cut short to the room before their axis and drawn on a white plate, which
+hides what runs beneath it, tooltips included: every chart's ink is dark grey, for a light page. An
+empty label, as a listed tick's `label: ''`, draws nothing, and has no plate. A label that does not fit
+even cut short is an error at its place, as on other axes, so a chart needs room for every axis'
+labels: on band dimensions whose categories are "Alpha" and "Bravo", 400 units high and with no legend,
+at least 95 units of width for 2 dimensions and 352 for 12, and parallel sets, whose bars take room of
+their own, at least 103 and 430 units. Give such a chart fewer dimensions, shorter categories or more
+width. A dimension cannot be turned upside down.
+
+### Parallel coordinates
+
+A `parallelCoordinates` series is a group of rows, such as one species, each `{ name?, values }` with
+one value per dimension in their order: a number on a linear or log dimension, a category's name on a
+band one, or `null` for none. Each row is a line across the axes, 1 unit wide, in its series' colour; a
+`null` breaks it, and a value alone between breaks is a dot. Any number of series share a chart. Lines
+are opaque, and draw series by series and each series' rows in order, so later rows lie over earlier
+ones. A row's tooltip names its series, then its `name`, or `Row` and its place in the series' data
+from 1, then every dimension's value, "no value" for a `null`; rows may share a name. The legend shows
+each series by a line. Lines carry no hatching, so they tell apart the palette's seven colours only:
+give each series past the seventh its own `color`, or dash its rows with its `style.strokeLineDash`,
+which dashes its legend line too.
+
+```js
+const spec = {
+  width: 640,
+  height: 400,
+  axes: {
+    dimensions: [
+      { name: 'Island', type: 'band', categories: ['Biscoe', 'Dream', 'Torgersen'] },
+      { name: 'Bill length (mm)', type: 'linear' },
+      { name: 'Flipper length (mm)', type: 'linear' },
+      { name: 'Body mass (g)', type: 'linear' },
+    ],
+  },
+  series: [
+    { type: 'parallelCoordinates', name: 'Adélie', data: [
+      { values: ['Torgersen', 39.1, 181, 3750] },
+      { values: ['Dream', 39.5, 178, 3250] },
+    ] },
+    { type: 'parallelCoordinates', name: 'Gentoo', data: [
+      { values: ['Biscoe', 46.1, 211, 4500] },
+      { values: ['Biscoe', null, null, null] },
+    ] },
+  ],
+};
+```
+
+The second Gentoo was not measured, so it is a dot on the island axis alone.
+
+### Parallel sets
+
+A `parallelSets` series is the only series of its chart, on band dimensions only. Its rows,
+`{ values, count? }`, give a category per dimension and how many the row stands for: `count` is 0 to
+10¹⁵, fractions allowed, and 1 by default, so rows may be single observations or a table of counts.
+The counts must add up to more than 0, at least 1e-300, and to at most 10¹⁵. In each dimension a
+category's rows make a bar as tall as their count, in the dimension's category order; a category whose
+rows add up to 0 has no bar. The room between a dimension's bars is a sankey's, 8 units, less where it
+would take more than half the axis; one height per count holds for every dimension, so the dimension
+with the most bars fills the axis, and the others' room to spare is spread evenly before, between and
+after their bars.
+
+Between each pair of adjacent dimensions, the rows that share a category of the first dimension and one
+of each of the pair make one ribbon, as wide as their count, drawn as a sankey's band. The ribbons
+leaving a bar stack from its top in the next dimension's category order, and those reaching a bar in
+the previous dimension's, each then in the first dimension's order. Ribbons are hatched in the colour
+of their category of the first dimension, whose bars are hatched in the same colours, so they key the
+ribbons; the other bars are filled pale and outlined. A ribbon too thin to hatch is outlined in its
+colour, so it shows at least a stroke's width, about 1 unit, and its colour alone tells it apart. A
+ribbon of count 0 is its tooltip alone. The legend lists the first dimension's categories whose rows
+add up to more than 0, at most 28, the palette's colour and hatching pairs; the series takes no
+`color`. Tooltips give each bar's and each ribbon's count, with up to 20 decimals, as every tooltip
+writes a value.
+
+```js
+const spec = {
+  width: 640,
+  height: 400,
+  axes: {
+    dimensions: [
+      { name: 'Class', type: 'band', categories: ['First', 'Second', 'Third', 'Crew'] },
+      { name: 'Outcome', type: 'band', categories: ['Saved', 'Lost'] },
+    ],
+  },
+  series: [
+    { type: 'parallelSets', name: 'People on board', data: [
+      { values: ['First', 'Saved'], count: 203 },
+      { values: ['First', 'Lost'], count: 122 },
+      { values: ['Second', 'Saved'], count: 118 },
+      { values: ['Second', 'Lost'], count: 167 },
+      { values: ['Third', 'Saved'], count: 178 },
+      { values: ['Third', 'Lost'], count: 528 },
+      { values: ['Crew', 'Saved'], count: 212 },
+      { values: ['Crew', 'Lost'], count: 673 },
+    ] },
+  ],
+};
+```
+
+These are the Titanic's 2,201 people by class and whether they were saved, as the British inquiry
+counted them in 1912.
 
 ## Histograms
 
@@ -1338,6 +1456,39 @@ categories reached the drawing budget within 233 ms on a silhouette or a wiggle,
 standing on 0, and 100 bump series within 45 ms; 100 layers over 200 categories drew within 140 ms,
 and a league of 20 teams over 38 weeks within 5 ms as lines and 25 ms as bands.
 
+Parallel charts take the chart's limits, and at most 12 dimensions. Each value of a row counts as a
+data point, and a row with no values as 1, so a chart holds at most 100,000 values: 8,333 rows of 12
+dimensions, or 50,000 of 2; a set's `count` is not a data point. Measured with the default options and
+no legend, with values that change from row to row and dimension to dimension, rows of parallel
+coordinates draw within the drawing budget up to those limits at every dimension count, on an 800 × 600
+and a 1600 × 1200 chart. A value alone between `null`s is drawn as a dot: about 5,200 such dots fit,
+873 rows of 12 dimensions with every other value `null` on an 800 × 600 chart and 870 on a 1600 × 1200
+one, so a dot costs about as much as 38 straight segments of a row. Ribbons of parallel sets cost more,
+by their length and, once wide enough to hatch, by their area. On 2 dimensions, the first of 28
+categories and the second of 1,000, rows of count 1 where row i joins the first dimension's category i
+mod 28 to the second's ⌊i / 28⌋, counting from 0, so that each ribbon joins a pair of its own, first
+fail at 632 ribbons on an 800 × 600 chart and at 103 on a 1600 × 1200 one. Every combination of 12
+dimensions of 2 categories, 4,096 rows, fits on charts up to 3000 × 2000, and of 8 dimensions on a
+10,000 × 10,000 one, where 10 do not. Hatching depends on each ribbon's exact shape, so a chart below
+these counts can still reach the budget. Rows whose categories are drawn uniformly at random, with a
+fixed seed, every category equally likely, are the worst case, as nearly every combination then has a
+ribbon: 1,000 such rows on 3 dimensions of 10 categories, 745 ribbons, reach the budget on an 800 × 600
+chart, and 1,000 rows on 2 dimensions of 10, 100 ribbons, on a 1600 × 1200 one, while 500 rows on 4
+dimensions of 4, 144 ribbons, draw at both sizes; the Titanic table of the gallery, 24 rows on 4
+dimensions, makes 34 ribbons. Ribbons wide enough to hatch cost most: with `style: { fillStyle: 'solid'
+}` both random-row charts that reach the budget draw, and fewer categories, fewer dimensions or a
+smaller chart make fewer or narrower ribbons. Laid out and written as SVG, the slowest of 3 runs in
+Node 24, Chromium, Firefox and WebKit, each browser case in a page of its own, at 800 × 600, 1600 ×
+1200 and 10,000 × 10,000: 50,000 rows of 2 dimensions were laid out and written within 697 ms, and
+8,333 rows of 12 within 422 ms. The slowest charts measured draw the most text: 50,000 rows of 2
+dimensions, each row named in 100 characters, took up to 1,247 ms, and one row over 12 band dimensions
+of 1,000 categories of 100 characters, in a font of size 1 on a 1000 × 10,000 chart where every label
+is cut short, up to 1,493 ms. Charts that reach the drawing budget, as rows of 12 dimensions with every
+other value `null`, 28,000 ribbons on 2 dimensions, or 8,333 rows of 12 dimensions as sets, or the
+limit on tooltip text, as 8,333 rows of 12 whose series, rows and dimensions have names of 100
+characters, stopped within 340 ms. The Titanic table of the gallery took at most 75 ms at 10,000 ×
+10,000.
+
 ## Additional Cartesian marks
 
 `interval` draws one `[from, to]` pair per category. Endpoints may descend; `null`
@@ -1508,6 +1659,8 @@ flowing right, down, up and left, the last with its ends aligned and its values 
 diagram of ribbons, one of arrows and one of lines; an arc diagram along a horizontal and a vertical
 line; a network, one in two parts, one of arrows with its values written, and a force-directed tree;
 and a tangled tree flowing right and one flowing down.
+`apps/examples/parallel-cases.json` holds 2 charts, rendered by `node apps/examples/parallel.mjs`: the
+Palmer penguins as parallel coordinates, and the Titanic's passengers and crew as parallel sets.
 
 | Chart | Preparation and composition |
 |---|---|
@@ -1538,7 +1691,8 @@ circle-packing, tidy tree and cluster layouts are ported from ISC-licensed d3-hi
 Delaunay triangulation is ported from ISC-licensed delaunator, with the exact orientation test of
 robust-predicates, which is in the public domain, its edges and hull from ISC-licensed d3-delaunay,
 polygon areas, centroids and containment from ISC-licensed d3-polygon, the Voronoi treemap's rounds
-from BSD-3-Clause-licensed d3-voronoi-map, the sankey layout from BSD-3-Clause-licensed d3-sankey,
+from BSD-3-Clause-licensed d3-voronoi-map, the sankey layout, which also lays out parallel sets,
+from BSD-3-Clause-licensed d3-sankey,
 the chord layout from ISC-licensed d3-chord, the network's force layout and its quadtree from
 ISC-licensed d3-force and d3-quadtree, and the edge bundling's curve, the stream graphs' offsets
 and the bump curve from ISC-licensed d3-shape; see

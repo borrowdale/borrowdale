@@ -68,6 +68,14 @@ import { checkVennChart, readVenn, type CheckedVennChart } from './venn-series.j
 import { checkGraphChart, GRAPH_DISPLAYS, readGraph, type CheckedGraphChart } from './graph-series.js';
 import { checkHierarchyChart, HIERARCHY_DISPLAYS, readHierarchy, type CheckedHierarchyChart } from './hierarchy-series.js';
 import { checkWordCloudChart, readWordCloud, type CheckedWordCloudChart } from './word-cloud-series.js';
+import {
+  checkParallelCoordinatesChart,
+  checkParallelSetsChart,
+  readParallelCoordinates,
+  readParallelSets,
+  type CheckedParallelCoordinatesChart,
+  type CheckedParallelSetsChart,
+} from './parallel-series.js';
 import type { ColorScale } from './color-scale.js';
 import {
   BUMP_CURVES,
@@ -94,7 +102,7 @@ const MIN_NEEDLE = 0.1;
 const DEFAULT_NEEDLE = 0.8;
 const MAX_BANDS = 100;
 
-export type System = 'cartesian' | 'polar' | 'pie' | 'gauge' | 'timeline' | 'calendar' | 'units' | 'funnel' | 'liquid' | 'venn' | 'hierarchy' | 'graph' | 'wordCloud';
+export type System = 'cartesian' | 'polar' | 'pie' | 'gauge' | 'timeline' | 'calendar' | 'units' | 'funnel' | 'liquid' | 'venn' | 'hierarchy' | 'graph' | 'wordCloud' | 'parallelCoordinates' | 'parallelSets';
 
 type ReservePoints = (count: number) => void;
 const categoryValues = (reserve: ReservePoints) =>
@@ -413,6 +421,8 @@ const SERIES_RULES = {
   hierarchy: { system: 'hierarchy', keys: displayKeys(HIERARCHY_DISPLAYS), read: readHierarchy },
   graph: { system: 'graph', keys: displayKeys(GRAPH_DISPLAYS), read: readGraph },
   wordCloud: { system: 'wordCloud', keys: ['data', 'fontSizes', 'angles', 'shape'], read: readWordCloud },
+  parallelCoordinates: { system: 'parallelCoordinates', keys: ['data'], read: readParallelCoordinates },
+  parallelSets: { system: 'parallelSets', keys: ['data'], read: readParallelSets },
 } as const satisfies Record<SeriesType, Rule>;
 
 type Rules = typeof SERIES_RULES;
@@ -527,7 +537,9 @@ export type CheckedChart =
   | CheckedVennChart
   | CheckedHierarchyChart
   | CheckedGraphChart
-  | CheckedWordCloudChart;
+  | CheckedWordCloudChart
+  | CheckedParallelCoordinatesChart
+  | CheckedParallelSetsChart;
 
 /**
  * Throws a named error, starting "Invalid chart:" and naming the place in the spec, for anything that
@@ -595,6 +607,10 @@ function checkSystem(r: Fields, base: CheckedChartBase, series: CheckedSeries[],
       return checkGraphChart(r, base, seriesOf(series, 'graph'));
     case 'wordCloud':
       return checkWordCloudChart(r, base, seriesOf(series, 'wordCloud'));
+    case 'parallelCoordinates':
+      return checkParallelCoordinatesChart(r, base, seriesOf(series, 'parallelCoordinates'));
+    case 'parallelSets':
+      return checkParallelSetsChart(r, base, seriesOf(series, 'parallelSets'));
   }
 }
 

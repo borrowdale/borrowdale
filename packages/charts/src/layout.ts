@@ -17,6 +17,7 @@ import { layoutGraph } from './graph.js';
 import { graphLegendItems } from './graph-nodes.js';
 import { layoutHierarchy } from './hierarchy.js';
 import { layoutPie } from './pie.js';
+import { layoutParallelCoordinates, layoutParallelSets } from './parallel.js';
 import { layoutPolar, polarLegendOf } from './polar.js';
 import { fail } from './read.js';
 import { markerNode } from './symbols.js';
@@ -117,6 +118,12 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
     case 'wordCloud':
       layoutWordCloud(drawing, chart, rect, paintOf);
       break;
+    case 'parallelCoordinates':
+      layoutParallelCoordinates(drawing, chart, rect, entryPaints);
+      break;
+    case 'parallelSets':
+      layoutParallelSets(drawing, chart, rect, paintOf);
+      break;
     default:
       unknownSystem(chart);
   }
@@ -149,6 +156,8 @@ const LEGENDS = {
   hierarchy: 'names',
   graph: 'names',
   wordCloud: 'names',
+  parallelCoordinates: 'series',
+  parallelSets: 'names',
 } as const satisfies Record<System, 'names' | 'series'>;
 
 type NamedSystem = { [S in System]: (typeof LEGENDS)[S] extends 'names' ? S : never }[System];
@@ -159,35 +168,57 @@ type NamedSystem = { [S in System]: (typeof LEGENDS)[S] extends 'names' ? S : ne
  */
 const LEGEND_PALETTES: Partial<Record<System, Palette>> = { wordCloud: TEXT_PALETTE };
 
-const listsNames = (chart: CheckedChart): chart is Extract<CheckedChart, { system: NamedSystem }> =>
-  LEGENDS[chart.system] === 'names';
+/** A chart whose legend lists names. */
+type NamedChart = Extract<CheckedChart, { system: NamedSystem }>;
+
+const listsNames = (chart: CheckedChart): chart is NamedChart => LEGENDS[chart.system] === 'names';
 
 /**
  * What a series lists in the legend by name: its data, then the parts a pie breaks a slice out into,
  * each with the symbol a unit chart draws its units as. A ring draws segments, shown by a box.
  */
-function namedItems(entry: Extract<CheckedChart, { system: NamedSystem }>['series'][number]) {
+function namedItems(entry: NamedChart['series'][number]): NamedItem[] {
+  // A legend item whose error path ends at `.name`.
+  const named = (item: { name: string; color: string | undefined; path: string }) =>
+    ({ ...item, namePath: `${item.path}.name`, symbol: undefined });
   // A Venn diagram lists its sets, not the overlaps its data also holds.
   if (entry.type === 'venn') {
-    return entry.sets.map((set) => ({ name: set.name, color: set.color, path: `${entry.path}.data[${set.index}]`, symbol: undefined }));
+    return entry.sets.map((set) => named({ name: set.name, color: set.color, path: `${entry.path}.data[${set.index}]` }));
   }
   // A hierarchy lists the branches below its root, which every node below takes its colour from.
   if (entry.type === 'hierarchy') {
-    return entry.root.children.map((branch) => ({ name: branch.name, color: branch.color, path: branch.path, symbol: undefined }));
+    return entry.root.children.map((branch) => named({ name: branch.name, color: branch.color, path: branch.path }));
   }
   // A graph lists its groups and the nodes outside them, which every node and edge takes its colour from.
   if (entry.type === 'graph') {
-    return graphLegendItems(entry.nodes).map((item) => ({ ...item, symbol: undefined }));
+    return graphLegendItems(entry.nodes).map(named);
   }
   if (entry.type === 'wordCloud') {
-    return wordCloudLegendItems(entry).map((item) => ({ ...item, symbol: undefined }));
+    return wordCloudLegendItems(entry).map(named);
+  }
+  // Parallel sets list the first dimension's categories whose rows add up to more than 0, which colour the
+  // ribbons: each name is the category itself, and takes no colour of its own.
+  if (entry.type === 'parallelSets') {
+    return entry.legendCategories.map(({ name, path }) => ({ name, color: undefined, path, namePath: path, symbol: undefined }));
   }
   const symbolOf = (item: { symbol?: Marker | undefined }) =>
     entry.type === 'units' && entry.display !== 'ring' ? unitSymbol(entry.display, item.symbol) : undefined;
   const items = (data: readonly { name: string; color: string | undefined; symbol?: Marker | undefined }[], path: string) =>
-    data.map((item, i) => ({ name: item.name, color: item.color, path: `${path}.data[${i}]`, symbol: symbolOf(item) }));
+    data.map((item, i) => ({ ...named({ name: item.name, color: item.color, path: `${path}.data[${i}]` }), symbol: symbolOf(item) }));
   const parts = 'breakout' in entry && entry.breakout ? items(entry.breakout.data, `${entry.path}.breakout`) : [];
   return [...items(entry.data, entry.path), ...parts];
+}
+
+/**
+ * A name a legend lists: its colour, if its own, `path` where a colour would go, `namePath` where its name
+ * is, and the symbol it is drawn with.
+ */
+interface NamedItem {
+  name: string;
+  color: string | undefined;
+  path: string;
+  namePath: string;
+  symbol: Marker | undefined;
 }
 
 /**
@@ -196,7 +227,7 @@ function namedItems(entry: Extract<CheckedChart, { system: NamedSystem }>['serie
  */
 export function legendEntries(chart: CheckedChart): LegendEntry[] {
   if (listsNames(chart)) {
-    const first = new Map<string, { name: string; color: string | undefined; path: string; style: SketchStyle; symbol: Marker | undefined }>();
+    const first = new Map<string, NamedItem & { style: SketchStyle }>();
     for (const entry of chart.series) {
       for (const item of namedItems(entry)) {
         if (!first.has(item.name)) {
@@ -207,7 +238,7 @@ export function legendEntries(chart: CheckedChart): LegendEntry[] {
     const named = [...first.values()];
     return paints(named, LEGEND_PALETTES[chart.system]).map((paint, i) => ({
       name: named[i]!.name,
-      path: `${named[i]!.path}.name`,
+      path: named[i]!.namePath,
       paint,
       line: false,
       dash: undefined,
@@ -215,13 +246,7 @@ export function legendEntries(chart: CheckedChart): LegendEntry[] {
       symbol: named[i]!.symbol,
     }));
   }
-  const symbolOf = (entry: CheckedChart['series'][number]) => legendSymbol('symbol' in entry ? entry.symbol : undefined);
-  const shapes: LegendShape[] =
-    chart.system === 'cartesian'
-      ? chart.series.map(legendOf)
-      : chart.system === 'polar'
-        ? chart.series.map((entry) => ({ line: polarLegendOf(entry) === 'line', symbol: symbolOf(entry) }))
-        : chart.series.map((entry) => ({ line: false, symbol: symbolOf(entry) }));
+  const shapes = legendShapes(chart);
   const series: readonly CheckedChart['series'][number][] = chart.series;
   // A series coloured by value takes its colours from the colour axis, so it takes no palette pair.
   const painted = paints(series.filter((entry) => encodingOf(entry) === undefined));
@@ -232,6 +257,30 @@ export function legendEntries(chart: CheckedChart): LegendEntry[] {
     const { line, symbol } = shapes[i]!;
     return { name: entry.name, path: `${entry.path}.name`, paint, line, dash, style: entry.style, symbol };
   });
+}
+
+/**
+ * How each series of a chart whose legend lists its series is shown there: a cartesian series as it is
+ * drawn, a polar one by a line or its symbol, a parallel coordinates series by a line, and any other by
+ * its symbol or a hatched box. A system missing here fails to compile.
+ */
+function legendShapes(chart: Exclude<CheckedChart, NamedChart>): LegendShape[] {
+  const symbolOf = (entry: CheckedChart['series'][number]) => legendSymbol('symbol' in entry ? entry.symbol : undefined);
+  switch (chart.system) {
+    case 'cartesian':
+      return chart.series.map(legendOf);
+    case 'polar':
+      return chart.series.map((entry) => ({ line: polarLegendOf(entry) === 'line', symbol: symbolOf(entry) }));
+    case 'parallelCoordinates':
+      return chart.series.map(() => ({ line: true, symbol: undefined }));
+    case 'gauge':
+    case 'timeline':
+    case 'calendar':
+    case 'liquid':
+      return chart.series.map((entry) => ({ line: false, symbol: symbolOf(entry) }));
+    default:
+      return unknownSystem(chart);
+  }
 }
 
 function unknownSystem(chart: never): never {

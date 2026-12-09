@@ -12,7 +12,7 @@ import { edgeTitle, NAME_GAP, nodeName, type GraphOf } from './graph-nodes.js';
 import { LabelRoom, markNode, type Spot } from './label-room.js';
 import { valueLabel } from './named-values.js';
 import { hatchable, hatched, hatchedLightly, type Paint } from './palette.js';
-import { sankey, type SankeyLink, type SankeyNode } from './sankey-geometry.js';
+import { sankey, type SankeyNode } from './sankey-geometry.js';
 
 /** How wide each node is along the flow, in units: d3-sankey's. */
 const NODE_WIDTH = 24;
@@ -50,7 +50,7 @@ export function layoutSankey(drawing: Drawing, series: GraphOf<'sankey'>, rect: 
       continue;
     }
     const paint = paints[link.source.index]!;
-    const { shape, corners } = band(link, project);
+    const { shape, corners } = band({ from: link.source.x1, to: link.target.x0, y0: link.y0, y1: link.y1, width: link.width }, project);
     const style = hatchable(corners) ? hatchedLightly(paint) : { stroke: paint.color, fill: 'none' };
     drawing.mark(title, [drawing.shape(shape, style, [series.name, 'edge', link.index], series.style)]);
   }
@@ -71,15 +71,26 @@ export function layoutSankey(drawing: Drawing, series: GraphOf<'sankey'>, rect: 
 }
 
 /**
- * An edge's band: its two sides each the cubic curve d3-sankey's link follows, from the source's end
- * to the target's start with both control points halfway between, the band's width apart. The
- * corners say how thick it is.
+ * Where a band runs, in a layout's frame: from `from` to `to` along the flow, its middle at `y0` across
+ * it at the start and at `y1` at the end, `width` across. A sankey's edge runs from its source's end to
+ * its target's start; a parallel sets ribbon from one dimension's bar to the next one's.
  */
-function band(link: SankeyLink, project: Frame['project']): { shape: Shape; corners: Point[] } {
-  const [from, to] = [link.source.x1, link.target.x0];
+export interface Band {
+  from: number;
+  to: number;
+  y0: number;
+  y1: number;
+  width: number;
+}
+
+/**
+ * A band: its two sides each the cubic curve d3-sankey's link follows, from its start to its end with
+ * both control points halfway between, its width apart. The corners say how thick it is.
+ */
+export function band({ from, to, y0, y1, width }: Band, project: (across: number, along: number) => Point): { shape: Shape; corners: Point[] } {
   const middle = (from + to) / 2;
-  const half = link.width / 2;
-  const [top0, top1, bottom0, bottom1] = [link.y0 - half, link.y1 - half, link.y0 + half, link.y1 + half];
+  const half = width / 2;
+  const [top0, top1, bottom0, bottom1] = [y0 - half, y1 - half, y0 + half, y1 + half];
   const at = (across: number, along: number): string => {
     const [x, y] = project(across, along);
     return `${coordinate(x)} ${coordinate(y)}`;

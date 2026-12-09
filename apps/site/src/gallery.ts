@@ -40,7 +40,8 @@ export const chartExamples = [...chartCases, ...presentationExamples, ...statist
  * name, a hierarchy by its display, a pack as circle packing (packed bubbles where it packs leaves
  * alone) and an upward icicle as a flame graph, a tree by the chart it makes, a Voronoi series by what
  * it draws, a graph by the diagram it makes, a word cloud by name, an area on a centred or wiggling
- * baseline as a stream graph, a bump series by the chart it makes, else its type.
+ * baseline as a stream graph, a bump series by the chart it makes, parallel coordinates and parallel
+ * sets by name, else its type.
  */
 function seriesTag(series: ChartSpec['series'][number], spec: ChartSpec): string {
   switch (series.type) {
@@ -70,6 +71,10 @@ function seriesTag(series: ChartSpec['series'][number], spec: ChartSpec): string
       return (baselineOf(spec, series.axis) ?? 'zero') === 'zero' ? series.type : 'stream graph';
     case 'bump':
       return series.display === 'area' ? 'area bump chart' : 'bump chart';
+    case 'parallelCoordinates':
+      return 'parallel coordinates';
+    case 'parallelSets':
+      return 'parallel sets';
     default:
       return untagged(series);
   }

@@ -46,6 +46,11 @@ export interface SankeyInput {
   nodeWidth: number;
   /** The room between the nodes of a column, shrunk where the tallest column has no room for it. */
   nodePadding: number;
+  /**
+   * d3-sankey's `iterations`: how many rounds move nodes towards the nodes they join: none, which keeps each
+   * column in the order its nodes are given, or the 6 d3-sankey runs by default, one per entry of ALPHAS.
+   */
+  iterations?: 0 | 6;
 }
 
 /**
@@ -53,7 +58,7 @@ export interface SankeyInput {
  * it. Multiplying by 0.99 round by round would not do: it gives 0.9702989999999999 for the fourth,
  * where `Math.pow` gives 0.970299.
  */
-const ALPHAS = [1, 0.99, 0.9801, 0.970299, 0.96059601, 0.9509900498999999];
+const ALPHAS = [1, 0.99, 0.9801, 0.970299, 0.96059601, 0.9509900498999999] as const;
 const ITERATIONS = ALPHAS.length;
 
 /** The column of a node among `n`, by each alignment: d3's `justify`, `left`, `center` and `right`. */
@@ -65,7 +70,9 @@ const ALIGNMENTS = {
 } as const satisfies Record<SankeyAlign, (node: SankeyNode, n: number) => number>;
 
 /** Places the nodes and edges in the box. The edges must not run in a circle. */
-export function sankey({ nodes: count, links: input, align, extent, nodeWidth: dx, nodePadding: dy }: SankeyInput): { nodes: SankeyNode[]; links: SankeyLink[] } {
+export function sankey(
+  { nodes: count, links: input, align, extent, nodeWidth: dx, nodePadding: dy, iterations = ITERATIONS }: SankeyInput,
+): { nodes: SankeyNode[]; links: SankeyLink[] } {
   const [x0, y0, x1, y1] = extent;
   let py = dy;
   const nodes: SankeyNode[] = Array.from({ length: count }, (_, index) => ({
@@ -168,9 +175,9 @@ export function sankey({ nodes: count, links: input, align, extent, nodeWidth: d
     // d3 has it.
     py = Math.min(dy, (y1 - y0) / 2 / (greatest(columns, (c) => c.length)! - 1));
     initializeNodeBreadths(columns);
-    for (let i = 0; i < ITERATIONS; ++i) {
+    for (let i = 0; i < iterations; ++i) {
       const alpha = ALPHAS[i]!;
-      const beta = Math.max(1 - alpha, (i + 1) / ITERATIONS);
+      const beta = Math.max(1 - alpha, (i + 1) / iterations);
       relaxRightToLeft(columns, alpha, beta);
       relaxLeftToRight(columns, alpha, beta);
     }

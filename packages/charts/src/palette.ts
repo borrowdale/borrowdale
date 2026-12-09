@@ -36,6 +36,12 @@ export const TEXT_PALETTE: Palette = { colors: TEXT_COLORS, angles: [ANGLES[0]!]
 export const INK = '#333';
 /** The colour of gridlines. */
 export const GRID = '#c8c8c8';
+/**
+ * The fill of a bar that stands for no series' colour, such as a bar of parallel sets after the first
+ * dimension: pale and solid, so the bar reads as one and the whole of it takes the pointer, where an
+ * outline alone takes it on its stroke only.
+ */
+export const BAR_FILL = '#f0f0f0';
 /** The stroke width of lines, area edges and radar outlines. */
 export const LINE_WIDTH = 2;
 /** The stroke width of gridlines and spokes. */

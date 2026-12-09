@@ -201,7 +201,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 The sankey layout in `src/sankey-geometry.ts` (each node's value, depth and height, its column by
 alignment, the rounds that move nodes towards the nodes they join and apart from their neighbours,
-and the place of each link at its ends) is ported from the following package. Its notice:
+and the place of each link at its ends) is ported from the following package. The parallel sets in
+`src/parallel.ts` are laid out with that port, with no rounds of moving nodes, and draw their ribbons as
+its links are drawn. Its notice:
 
 ## d3-sankey 0.12.3
 

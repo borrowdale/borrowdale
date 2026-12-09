@@ -4,7 +4,7 @@ import { InvalidChartError, layoutChart, type ChartLayout, type ChartSpec } from
 import { textBounds } from '@borrowdale/text';
 import { PAD } from '../src/frame.js';
 import { handFont } from '../../text/test/support/hand-font.js';
-import { labelsOutside, mark, pointsOnCurves, pointsOutside, texts, titles } from './support/layout.js';
+import { labelsOutside, laying, mark, pointsOnCurves, pointsOutside, texts, titles } from './support/layout.js';
 
 const months = { type: 'band', categories: ['Jan', 'Feb'] } as const;
 const revenue: ChartSpec = {
@@ -757,5 +757,19 @@ describe('hidden polar axes and offset pie fitting', () => {
     });
     expect(titles(layout)).toHaveLength(4);
     expect(pointsOutside(layout)).toBe(0);
+  });
+});
+
+// A legend on the right of a chart too narrow for any entry: the error names where the entry's text is.
+const NARROW_LEGEND = { width: 40, height: 300, legend: 'right' };
+
+describe('a legend entry too wide for its room', () => {
+  it.each([
+    ['a pie slice', { ...NARROW_LEGEND, series: [{ type: 'pie', name: 'P', data: [{ name: 'Slice', value: 1 }, { name: 'Other', value: 2 }] }] }, 'Invalid chart: series[0].data[0].name does not fit even cut short'],
+    ['a graph node', { ...NARROW_LEGEND, series: [{ type: 'graph', name: 'G', display: 'sankey', nodes: [{ name: 'Alpha' }, { name: 'Beta' }], data: [{ source: 'Alpha', target: 'Beta', value: 1 }] }] }, 'Invalid chart: series[0].nodes[0].name does not fit even cut short'],
+    ['a branch of a hierarchy', { ...NARROW_LEGEND, series: [{ type: 'hierarchy', name: 'H', display: 'treemap', data: { name: 'Root', children: [{ name: 'Alpha', value: 1 }, { name: 'Beta', value: 2 }] } }] }, 'Invalid chart: series[0].data.children[0].name does not fit even cut short'],
+    ['a word cloud', { ...NARROW_LEGEND, series: [{ type: 'wordCloud', name: 'W', data: [{ name: 'Alpha', value: 2 }, { name: 'Beta', value: 1 }] }] }, 'Invalid chart: series[0].name does not fit even cut short'],
+  ])('names %s by its name', (_, spec, message) => {
+    expect(laying(spec)).toThrow(message);
   });
 });

@@ -20,9 +20,11 @@ Cells coloured by value carry their values in colour alone. Turn on `dataLabels`
 
 A word cloud shows a word's group by its colour alone: its words carry no hatching, and the group is named only in each word's tooltip. Some of its colours come close for readers with colour blindness, so where the groups matter, name them in the text or give the data alongside the chart.
 
-Lines are told apart by colour alone, a bump chart's included, and the palette has seven colours, so an eighth line repeats the first's colour. Give each line past the seventh its own `color`, or a `symbol` that tells it apart. A bump chart drawn with `display: 'area'` has hatched bands, as areas do, and from the eighth series on their hatching takes a new angle.
+Lines are told apart by colour alone, a bump chart's and parallel coordinates' included, and the palette has seven colours, so an eighth line repeats the first's colour. Give each line past the seventh its own `color`, or a `symbol` that tells it apart where the series takes one, or a dash through its `style.strokeLineDash`, which dashes its legend line too. A bump chart drawn with `display: 'area'` has hatched bands, as areas do, and from the eighth series on their hatching takes a new angle.
 
-Stacked areas, areas on a stream baseline and bump charts' bands require nonnegative values. Chart families have specific axis requirements and cannot all be mixed together. Consult the [chart reference](../../../packages/charts/README.md) before composing series.
+The rows of parallel coordinates are opaque, so later rows can hide earlier ones. Parallel sets hatch their ribbons, but a ribbon too thin to show its hatching shows its colour alone, at least a stroke wide however small its count: its tooltip gives the count. The labels of a parallel chart's axes after the first sit on white plates, which hide the lines and ribbons beneath them. The data table beside a parallel chart lists its rows: a bar's count is the sum of the rows of its category, and a ribbon's the sum of the rows that share its categories.
+
+Stacked areas, areas on a stream baseline, bump charts' bands and parallel sets' counts require nonnegative values. Chart families have specific axis requirements and cannot all be mixed together. Consult the [chart reference](../../../packages/charts/README.md) before composing series.
 
 ## Scope and verification
 

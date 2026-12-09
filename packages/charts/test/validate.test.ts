@@ -13,7 +13,7 @@ import {
 import { laying } from './support/layout.js';
 
 // Every series type, in the order the error message lists them.
-const SERIES_TYPES = 'bar, line, area, bump, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy, graph, wordCloud';
+const SERIES_TYPES = 'bar, line, area, bump, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy, graph, wordCloud, parallelCoordinates, parallelSets';
 
 const bands = { x: { type: 'band', categories: ['a', 'b'] }, y: { type: 'linear' } };
 const longKey = 'k'.repeat(101);

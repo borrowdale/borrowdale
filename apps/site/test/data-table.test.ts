@@ -55,6 +55,47 @@ const TIED = {
   series: [{ type: 'bump', name: 'A', data: [5] }, { type: 'bump', name: 'B', data: [5] }],
 } as ChartSpec;
 
+// Two rows of parallel coordinates, one named and one with a gap, on a band and a linear dimension.
+const LINES = {
+  width: 300,
+  height: 200,
+  axes: { dimensions: [{ name: 'Island', type: 'band', categories: ['Biscoe', 'Dream'] }, { name: 'Mass (g)', type: 'linear' }] },
+  series: [{ type: 'parallelCoordinates', name: 'Gentoo', data: [{ name: 'Bird 1', values: ['Biscoe', 5000] }, { values: ['Dream', null] }] }],
+} as ChartSpec;
+
+// Two rows of parallel sets, one counted and one counting 1 by default.
+const SETS = {
+  width: 300,
+  height: 200,
+  axes: { dimensions: [{ name: 'Class', type: 'band', categories: ['First', 'Crew'] }, { name: 'Outcome', type: 'band', categories: ['Saved', 'Lost'] }] },
+  series: [{ type: 'parallelSets', name: 'People', data: [{ values: ['First', 'Saved'], count: 1250 }, { values: ['Crew', 'Lost'] }] }],
+} as ChartSpec;
+
+// A row of parallel coordinates on a year dimension written without a thousands separator.
+const YEARS = {
+  width: 300,
+  height: 200,
+  axes: { dimensions: [{ name: 'Year', type: 'linear', format: { thousandsSeparator: '' } }, { name: 'Bill (mm)', type: 'linear' }] },
+  series: [{ type: 'parallelCoordinates', name: 'Gentoo', data: [{ values: [2007, 46.5] }] }],
+} as ChartSpec;
+
+describe('data rows of parallel charts', () => {
+  // A row named as its tooltip names it, its name or its place, then each dimension's value; a missing
+  // one reads "No data", as in every table.
+  it('give a row of parallel coordinates its name and each dimension\'s value', () => {
+    expect(dataRows(LINES)).toEqual([['Gentoo', 'Bird 1', 'Island Biscoe, Mass (g) 5,000'], ['Gentoo', 'Row 2', 'Island Dream, Mass (g) No data']]);
+  });
+
+  // As on a chart with x and y axes, one dimension that drops the separator drops it from the whole table.
+  it('write numbers without a thousands separator when any dimension drops it', () => {
+    expect(dataRows(YEARS)).toEqual([['Gentoo', 'Row 1', 'Year 2007, Bill (mm) 46.5']]);
+  });
+
+  it('give a row of parallel sets its categories and its count', () => {
+    expect(dataRows(SETS)).toEqual([['People', 'Class First, Outcome Saved', '1,250'], ['People', 'Class Crew, Outcome Lost', '1']]);
+  });
+});
+
 describe('data rows of a bump chart', () => {
   // The rank is what the chart shows; the value is what it was ranked by.
   it('give each value the rank it has among the bump series, and a missing value no data', () => {

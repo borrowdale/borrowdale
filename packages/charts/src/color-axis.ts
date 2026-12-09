@@ -82,6 +82,8 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
   graph: undefined,
   wordCloud: undefined,
   bump: undefined,
+  parallelCoordinates: undefined,
+  parallelSets: undefined,
 };
 
 const BY_VALUE = (Object.keys(ENCODINGS) as SeriesType[]).filter((type) => ENCODINGS[type] !== undefined);
