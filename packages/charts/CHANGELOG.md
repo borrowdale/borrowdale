@@ -1,5 +1,16 @@
 # @borrowdale/charts
 
+## 0.14.0
+
+### Minor Changes
+
+- f033994: Add parallel coordinates and parallel sets, two kinds of chart whose `axes` are `{ dimensions }`: 2 to 12 dimensions, each `linear`, `log` or `band` and titled with its `name`, drawn as vertical axes evenly spaced from left to right. A `parallelCoordinates` series draws each row `{ name?, values }`, one value per dimension, as a line in its series' colour; `null` breaks it, and any number of these series share a chart. A `parallelSets` series, the only series of its chart and on band dimensions only, counts its rows `{ values, count? }` into bars as tall as their counts, and joins adjacent dimensions with ribbons coloured by their category of the first dimension, laid out and drawn as a sankey's edges are. The labels of the axes after the first are drawn on white plates. Each new error is an `InvalidChartError` naming its place: a row of the wrong length; a value that is not a category of its band dimension, or not a number its axis can show; a dimension given a `title`; parallel sets on a dimension that is not a band, beside another series, given a `color`, with no rows, with counts adding up to 0, to less than 1e-300 or to more than 1e15, or with more than 28 categories of the first dimension whose rows add up to more than 0. `ParallelAxes`, `ParallelDimension`, `ParallelLinearDimension`, `ParallelLogDimension`, `ParallelBandDimension`, `ParallelCoordinatesSeries`, `ParallelCoordinatesRow`, `ParallelSetsSeries` and `ParallelSetsRow` are exported.
+
+### Patch Changes
+
+- @borrowdale/core@0.14.0
+  - @borrowdale/text@0.14.0
+
 ## 0.13.0
 
 ### Minor Changes
