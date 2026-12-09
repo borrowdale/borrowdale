@@ -1,5 +1,16 @@
 # @borrowdale/charts
 
+## 0.13.0
+
+### Minor Changes
+
+- 1e102c9: Add stream graphs and bump charts. A linear value axis takes `baseline`: `zero` (the default), `silhouette`, which centres each category's areas on 0, or `wiggle`, a stream graph whose baseline moves to keep the layers' slopes level, both ported from d3-shape's stack offsets and laying the areas in series order; only area series may be drawn on such an axis, with values of 0 or more, and not with `percent`. A new `bump` series is ranked in each category against the other bump series, the largest value first and equal values in series order, and drawn at its rank on a new `y` axis of `type: 'rank'`, rank 1 at the top, as a line (`display: 'line'`, the default) or as a band as thick as its value (`display: 'area'`); `null` leaves a category unranked and breaks the line. A new `bump` curve, d3-shape's `curveBumpX` ported (`curveBumpY` with `y` as the band axis), is the bump series' default and is also open to `line`, `area` and `rangeArea` series. `bumpRanks` gives the ranks as the chart gives them, and refuses, with an `InvalidChartError`, more than 100 series, a series of more than 1,000 values, series of different lengths, and values that are not numbers within ±1e15 or `null`. `BumpSeries`, `BumpDisplay`, `RankAxis` and `StackBaseline` are exported. A range area whose low and high are equal at a lone category is now drawn as a dot, where it was a line of no length.
+
+### Patch Changes
+
+- @borrowdale/core@0.13.0
+  - @borrowdale/text@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
