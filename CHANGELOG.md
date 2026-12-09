@@ -8,6 +8,27 @@ The four packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.12.0
+
+Published on 9 December 2026:
+
+- **`@borrowdale/charts`:** edge bundling and word clouds. `display: 'edgeBundling'` on the `hierarchy`
+  series places a tree's leaves round a circle and draws each of its `edges` along the tree through the
+  nearest node above both ends, with a bundle curve ported from d3-shape; an edge and one the other way
+  between the same leaves draw one curve, each edge takes its source leaf's colour and, with values, a
+  width, and a bundling reads at most 450 edges. A new `wordCloud` series writes up to 300 words at font
+  sizes in proportion to their values, turned by up to 12 angles, and places them largest first along a
+  spiral in the plot or the ellipse inside it, none crossing another, shrinking every size where a word
+  finds no room; placing has a budget of 200 million steps. Words take the palette's colours darkened
+  for text, and a word's tooltip names its group. A legend with no entries now draws nothing and takes
+  no room: with `legend: 'right'`, such a chart failed before.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+Everything else 0.11.0 offered works as before, but for one change to look for: a chart whose legend has
+no entries, placed above or below the plot, now gives the plot the 2 units the empty legend took. The
+website's playground has five new examples: an edge bundling, packed bubbles (a circle packing of leaves
+alone), and three word clouds, upright, angled and in an ellipse.
+
 ## 0.11.0
 
 Published on 8 December 2026:
