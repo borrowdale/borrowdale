@@ -1,5 +1,17 @@
 # @borrowdale/charts
 
+## 0.12.0
+
+### Minor Changes
+
+- 3cd6ac4: Add edge bundling to the `hierarchy` series and a new `wordCloud` series. `display: 'edgeBundling'` places a tree's leaves round a circle and draws each of its `edges`, 1 to 450 as the drawing budget allows, each end a leaf named by its path of names, as d3-shape's bundle curve along the tree through the ends' nearest common ancestor, ported; an edge and one the other way between the same leaves draw one curve, named by both. Each edge takes its source leaf's colour and, with values, a width; each leaf is a dot with its name along the radius where its neighbours leave a line of room. A `wordCloud` series writes 1 to 300 words, each at a font size in proportion to its value between `fontSizes` (12 to 48 units by default), turned by the `angles` in turn, and places them largest first along a spiral from the middle of the plot, or of the ellipse inside it with `shape: 'ellipse'`, none crossing another; where a word finds no room, every size shrinks and the words are placed again, up to 10 times, before the chart fails naming the word; placing that takes more than 200 million steps fails as too complex. A word takes a style's fill, its own colour, its group's or the series', the palette's colours darkened for text, so a word cloud tells seven palette colours apart, though some come close for readers with colour blindness, and a word's tooltip names its group. `BundleEdge`, `WordCloudSeries`, `WordCloudWord` and `WordCloudShape` are exported.
+
+### Patch Changes
+
+- 133e571: A legend with no entries, as in a word cloud whose every word has its own colour or a graph whose every node is in a group and has its own colour, now draws nothing and takes no room. With `legend: 'right'` such a chart failed with a plain error about a number that was not finite, rather than being drawn; above or below the plot, it moved the plot by 2 units.
+- @borrowdale/core@0.12.0
+  - @borrowdale/text@0.12.0
+
 ## 0.11.0
 
 ### Minor Changes

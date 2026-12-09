@@ -1,5 +1,11 @@
 # @borrowdale/text
 
+## 0.12.0
+
+### Patch Changes
+
+- @borrowdale/core@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes
