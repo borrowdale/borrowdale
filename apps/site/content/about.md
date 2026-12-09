@@ -12,4 +12,4 @@ The toolkit is written in TypeScript. Public package names use the `@borrowdale`
 
 The playground contains individual reference examples with editable code. The examples section combines charts into complete dashboards using saved public datasets from the World Bank, NASA GISS and USGS. Its data stories each draw one finding from public data, with the figure's code, its data and an archive that draws the figure again.
 
-BorrowdaleJS is in early development: the latest release, 0.13.0, is on npm, and until 1.0 a minor release can include breaking changes. Start with the [documentation](README.md), or read how to [contribute](../../../CONTRIBUTING.md).
+BorrowdaleJS is in early development: the latest release, 0.14.0, is on npm, and until 1.0 a minor release can include breaking changes. Start with the [documentation](README.md), or read how to [contribute](../../../CONTRIBUTING.md).
