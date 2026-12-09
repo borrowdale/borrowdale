@@ -10,7 +10,7 @@ Hand-drawn styling should support the information rather than hide it. Accessibi
 - Do not communicate differences through color alone; use labels, patterns and context.
 - Keep text legible and check contrast against the background.
 
-SVG output gives each chart a title and each mark a `<title>` with its value. Canvas is a bitmap: provide an accessible name and an equivalent explanation or data view in the surrounding HTML. A tooltip alone is not a keyboard-accessible data alternative.
+SVG output gives each chart a title, and each bar and point a `<title>` with its value. A line, an area, a stream layer or a bump series is titled with its series name only, so give their values alongside the chart. Canvas is a bitmap: provide an accessible name and an equivalent explanation or data view in the surrounding HTML. A tooltip alone is not a keyboard-accessible data alternative.
 
 ## Data contracts
 
@@ -20,7 +20,9 @@ Cells coloured by value carry their values in colour alone. Turn on `dataLabels`
 
 A word cloud shows a word's group by its colour alone: its words carry no hatching, and the group is named only in each word's tooltip. Some of its colours come close for readers with colour blindness, so where the groups matter, name them in the text or give the data alongside the chart.
 
-Stacked areas require nonnegative values. Chart families have specific axis requirements and cannot all be mixed together. Consult the [chart reference](../../../packages/charts/README.md) before composing series.
+Lines are told apart by colour alone, a bump chart's included, and the palette has seven colours, so an eighth line repeats the first's colour. Give each line past the seventh its own `color`, or a `symbol` that tells it apart. A bump chart drawn with `display: 'area'` has hatched bands, as areas do, and from the eighth series on their hatching takes a new angle.
+
+Stacked areas, areas on a stream baseline and bump charts' bands require nonnegative values. Chart families have specific axis requirements and cannot all be mixed together. Consult the [chart reference](../../../packages/charts/README.md) before composing series.
 
 ## Scope and verification
 

@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { InvalidChartError, layoutChart, toSvgChart, type ChartSpec } from '@borrowdale/charts';
+import {
+  InvalidChartError,
+  layoutChart,
+  toSvgChart,
+  type AngleLinearAxis,
+  type ChartSpec,
+  type ColorAxis,
+  type GaugeAxis,
+  type RadiusLinearAxis,
+  type TimelineAxis,
+} from '@borrowdale/charts';
 import { laying } from './support/layout.js';
 
 // Every series type, in the order the error message lists them.
-const SERIES_TYPES = 'bar, line, area, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy, graph, wordCloud';
+const SERIES_TYPES = 'bar, line, area, bump, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy, graph, wordCloud';
 
 const bands = { x: { type: 'band', categories: ['a', 'b'] }, y: { type: 'linear' } };
 const longKey = 'k'.repeat(101);
@@ -26,6 +36,36 @@ const radialBars = {
   axes: { angle: { type: 'linear' }, radius: { type: 'band', categories: ['a', 'b'] } },
   series: [{ type: 'radialBar', name: 'B', data: [1, 2] }],
 };
+// A baseline on each axis made from a linear axis that takes none. Each is typed as its axis, so the
+// typecheck of the tests fails if that type admits `baseline`.
+// @ts-expect-error: a radius axis takes no baseline.
+const radiusBaseline: RadiusLinearAxis = { type: 'linear', baseline: 'wiggle' };
+// @ts-expect-error: an angle axis takes no baseline.
+const angleBaseline: AngleLinearAxis = { type: 'linear', baseline: 'wiggle' };
+// @ts-expect-error: a gauge's dial takes no baseline.
+const dialBaseline: GaugeAxis = { type: 'linear', baseline: 'wiggle' };
+// @ts-expect-error: a colour axis takes no baseline.
+const colourBaseline: ColorAxis = { type: 'linear', baseline: 'wiggle' };
+// @ts-expect-error: a timeline's axis takes no baseline.
+const trackBaseline: TimelineAxis = { type: 'linear', baseline: 'wiggle' };
+const cells = { x: { type: 'band', categories: ['a'] }, y: { type: 'band', categories: ['b'] } };
+// Three areas of 1e15 centred on 0 reach 1.5e15 either side; and 20 areas over 1,000 categories, all but
+// the last swinging between 0 and 1e15, carry a wiggle's baseline far past 1e15.
+const silhouetteOf = (count: number) => ({ ...bars, axes: { ...bands, y: { type: 'linear', baseline: 'silhouette' } }, series: Array.from({ length: count }, (_, k) => ({ type: 'area', name: `L${k}`, stack: 's', data: [1e15, 1e15] })) });
+const thousand = Array.from({ length: 1000 }, (_, i) => `c${i}`);
+// The same three areas on a wiggle, which stands them on 0 and reaches 3e15 above it only; one area
+// rising and falling on a wiggle, which carries it below -1e15 only; and three centred on y2.
+const risingWiggle = { ...silhouetteOf(3), axes: { ...bands, y: { type: 'linear', baseline: 'wiggle' } } };
+const sinking = { ...bars, axes: { x: { type: 'band', categories: ['a', 'b', 'c', 'd', 'e', 'f'] }, y: { type: 'linear', baseline: 'wiggle' } }, series: [{ type: 'area', name: 'A', data: [0, 1e15, 0, 1e15, 0, 1e15] }] };
+const centredOnY2 = { ...bars, axes: { ...bands, y2: { type: 'linear', baseline: 'silhouette' } }, series: silhouetteOf(3).series.map((entry) => ({ ...entry, axis: 'y2' })) };
+const drifting = {
+  ...bars,
+  legend: 'none',
+  axes: { x: { type: 'band', categories: thousand }, y: { type: 'linear', baseline: 'wiggle' } },
+  series: Array.from({ length: 20 }, (_, k) => ({ type: 'area', name: `L${k}`, color: '#000', stack: 's', data: thousand.map((_, i) => (k === 19 || i % 2 ? 1e15 : 0)) })),
+};
+// The same drift across a chart with the categories down it.
+const driftingAcross = { ...drifting, axes: { y: { type: 'band', categories: thousand }, x: { type: 'linear', baseline: 'wiggle' } } };
 /** A style made in code whose stroke is a colour when first read, and a paint reference after. */
 function shiftingStroke(): object {
   let reads = 0;
@@ -89,7 +129,7 @@ describe('chart validation', () => {
     ['a hole in the data', { ...bars, series: [{ type: 'bar', name: 'A', data: [1, , 2] }] }, 'Invalid chart: series[0].data[1] must be a number from -1e15 to 1e15 or null, got undefined'],
     ['data one value short', { ...bars, series: [{ type: 'bar', name: 'A', data: [1] }] }, 'Invalid chart: series[0].data has 1 values, but axes.x.categories has 2'],
     ['too many data points in all', { ...bars, axes: xy, series: [{ type: 'scatter', name: 'A', data: Array(60000).fill([1, 1]) }, { type: 'scatter', name: 'B', data: Array(60000).fill([1, 1]) }] }, 'Invalid chart: series hold at least 120000 data points in all, more than 100000'],
-    ['an unknown curve', { ...bars, series: [{ type: 'line', name: 'A', data: [1, 2], curve: 'spline' }] }, 'Invalid chart: series[0].curve must be one of linear, monotone, step, step-before, step-after, got "spline"'],
+    ['an unknown curve', { ...bars, series: [{ type: 'line', name: 'A', data: [1, 2], curve: 'spline' }] }, 'Invalid chart: series[0].curve must be one of linear, monotone, step, step-before, step-after, bump, got "spline"'],
     ['a dash core rejects', { ...bars, series: [{ type: 'line', name: 'A', data: [1, 2], dash: [0] }] }, 'Invalid chart: series[0].dash is not valid: Invalid style: strokeLineDash must be an array of 1 to 16 lengths from 0 to 1000000, adding up to at least 1, got [0]'],
     ['a series style core rejects', { ...bars, series: [{ type: 'bar', name: 'A', data: [1, 2], style: { fillStyle: 'crayon' } }] }, 'Invalid chart: series[0].style is not valid: Unknown fill style: "crayon"'],
     ['an unknown value axis', { ...bars, series: [{ type: 'bar', name: 'A', data: [1, 2], axis: 'y3' }] }, 'Invalid chart: series[0].axis must be one of y, y2, got "y3"'],
@@ -100,7 +140,7 @@ describe('chart validation', () => {
     ['a scatter point that is not a pair', { ...bars, axes: xy, series: [{ type: 'scatter', name: 'A', data: [[1, 2, 3]] }] }, 'Invalid chart: series[0].data[0] must be a [x, y] array, got [1, 2, 3]'],
     ['a negative bubble size', { ...bars, axes: xy, series: [{ type: 'bubble', name: 'A', data: [[1, 2, -3]] }] }, 'Invalid chart: series[0].data[0] has a negative size, -3'],
     ['two band axes', { ...bars, axes: { x: bands.x, y: { type: 'band', categories: ['c'] } } }, 'Invalid chart: axes has two band axes, which only heatmap series can share, but series[0] is a bar series'],
-    ['an unknown axis type', { ...bars, axes: { x: bands.x, y: { type: 'pow' } } }, 'Invalid chart: axes.y.type must be "band", "linear", "time", "log" or "sqrt", got "pow"'],
+    ['an unknown axis type', { ...bars, axes: { x: bands.x, y: { type: 'pow' } } }, 'Invalid chart: axes.y.type must be "band", "linear", "time", "log", "sqrt" or "rank", got "pow"'],
     ['a log axis on a polar chart', { ...radar, axes: { ...spokes, radius: { type: 'log' } } }, 'Invalid chart: axes.radius.type must be "band" or "linear", got "log"'],
     ['a missing y axis', { ...bars, axes: { x: bands.x } }, 'Invalid chart: axes.y is missing'],
     ['a repeated category', { ...bars, axes: { x: { type: 'band', categories: ['a', 'a'] }, y: bands.y } }, 'Invalid chart: axes.x.categories[1] repeats "a"'],
@@ -154,6 +194,11 @@ describe('chart validation', () => {
     ['an axis on a scatter series', { ...bars, axes: xy, series: [{ type: 'scatter', name: 'A', axis: 'y', data: [[1, 2]] }] }, 'Invalid chart: series[0] has an unknown key, "axis"'],
     ['a radar series beside a bar series', { ...bars, series: [{ type: 'bar', name: 'A', data: [1, 2] }, { type: 'radar', name: 'R', data: [1, 2, 3] }] }, 'Invalid chart: series[1] is a radar series, which cannot share a chart with series[0], a bar series'],
     ['a percent radius', { ...radar, axes: { ...spokes, radius: { type: 'linear', percent: true } } }, 'Invalid chart: axes.radius has an unknown key, "percent"'],
+    ['a baseline on a radius axis', { ...radar, axes: { ...spokes, radius: radiusBaseline } }, 'Invalid chart: axes.radius has an unknown key, "baseline"'],
+    ['a baseline on an angle axis', { ...radialBars, axes: { ...radialBars.axes, angle: angleBaseline } }, 'Invalid chart: axes.angle has an unknown key, "baseline"'],
+    ["a baseline on a gauge's dial", { ...gauge, axes: { angle: dialBaseline } }, 'Invalid chart: axes.angle has an unknown key, "baseline"'],
+    ['a baseline on a colour axis', { ...bars, colorAxis: colourBaseline, axes: cells, series: [{ type: 'heatmap', name: 'H', data: [['a', 'b', 1]] }] }, 'Invalid chart: colorAxis has an unknown key, "baseline"'],
+    ["a baseline on a timeline's axis", { ...bars, axes: { time: trackBaseline }, series: [{ type: 'timeline', name: 'T', data: [{ from: 0 }] }] }, 'Invalid chart: axes.time has an unknown key, "baseline"'],
     ['an own "__proto__" key, as JSON.parse makes it', protoKey, 'Invalid chart: series[0] has an unknown key, "__proto__"'],
     ['a name the series only inherits', inheritedName, 'Invalid chart: series[0].name is missing'],
     ['an unknown key longer than 100 characters', { ...bars, [longKey]: 1 }, 'Invalid chart: unknown key a string of 101 characters'],
@@ -241,6 +286,21 @@ describe('chart validation', () => {
     ['a paint reference to a file', { ...bars, series: [{ type: 'bar', name: 'A', color: 'url(1)', data: [1, 2] }] }, 'Invalid chart: series[0].color must be a colour (a hex code, a name, rgb() or hsl()), got "url(1)"'],
     ['a no-break space in rgb()', { ...bars, series: [{ type: 'bar', name: 'A', color: 'rgb(1,\u00a02,3)', data: [1, 2] }] }, 'Invalid chart: series[0].color must be a colour (a hex code, a name, rgb() or hsl()), got "rgb(1,\u00a02,3)"'],
     ['more series than the palette has pairs', { ...bars, series: oneTooMany }, 'Invalid chart: series[28] needs a color: the 28 colour and hatching pairs of the palette are used up'],
+    ['a baseline on a percent axis', { ...bars, axes: { ...bands, y: { type: 'linear', percent: true, baseline: 'wiggle' } }, series: [{ type: 'area', name: 'A', stack: 's', data: [1, 2] }] }, 'Invalid chart: axes.y.baseline is "wiggle", but the axis has percent: true, which stands every stack on 0'],
+    ['a centred baseline on a percent axis', { ...bars, axes: { ...bands, y: { type: 'linear', percent: true, baseline: 'silhouette' } }, series: [{ type: 'area', name: 'A', stack: 's', data: [1, 2] }] }, 'Invalid chart: axes.y.baseline is "silhouette", but the axis has percent: true, which stands every stack on 0'],
+    ['a baseline that d3 offers but percent covers', { ...bars, axes: { ...bands, y: { type: 'linear', baseline: 'expand' } } }, 'Invalid chart: axes.y.baseline must be one of zero, silhouette, wiggle, got "expand"'],
+    ['a baseline on a log axis', { ...bars, axes: { ...bands, y: { type: 'log', baseline: 'wiggle' } } }, 'Invalid chart: axes.y has an unknown key, "baseline"'],
+    ['a baseline with no band axis', { ...bars, axes: { ...xy, y: { type: 'linear', baseline: 'silhouette' } }, series: [{ type: 'scatter', name: 'S', data: [[1, 1]] }] }, 'Invalid chart: axes.y.baseline is "silhouette", which needs a band axis: only area series stand on a baseline'],
+    ['a bar on a baseline', { ...bars, axes: { ...bands, y: { type: 'linear', baseline: 'wiggle' } } }, 'Invalid chart: series[0] is a bar series on axes.y, whose baseline is "wiggle": only area series stand on a baseline'],
+    ['a line on a baseline', { ...bars, axes: { ...bands, y: { type: 'linear', baseline: 'wiggle' } }, series: [{ type: 'line', name: 'L', data: [1, 2] }] }, 'Invalid chart: series[0] is a line series on axes.y, whose baseline is "wiggle": only area series stand on a baseline'],
+    ['a baseline with no area on its axis', { ...bars, axes: { ...bands, y2: { type: 'linear', baseline: 'silhouette' } }, series: [{ type: 'area', name: 'A', data: [1, 2] }] }, 'Invalid chart: axes.y2.baseline is "silhouette", but no area series is drawn on axes.y2'],
+    ['a stream reaching past 1e15, centred', silhouetteOf(3), 'Invalid chart: axes.y.baseline is "silhouette", but its streams reach -1500000000000000, past ±1e15'],
+    ['a stream whose wiggle carries it past 1e15', drifting, 'Invalid chart: axes.y.baseline is "wiggle", but its streams reach -9975000000000000, past ±1e15'],
+    ['a stream reaching past 1e15 above it only', risingWiggle, 'Invalid chart: axes.y.baseline is "wiggle", but its streams reach 3000000000000000, past ±1e15'],
+    ['a stream carried past -1e15 below it only', sinking, 'Invalid chart: axes.y.baseline is "wiggle", but its streams reach -1500000000000000, past ±1e15'],
+    ['a stream past 1e15 across a chart with the categories down it', driftingAcross, 'Invalid chart: axes.x.baseline is "wiggle", but its streams reach -9975000000000000, past ±1e15'],
+    ['a stream past 1e15 on y2', centredOnY2, 'Invalid chart: axes.y2.baseline is "silhouette", but its streams reach -1500000000000000, past ±1e15'],
+    ['a negative value in a stream', { ...bars, axes: { ...bands, y: { type: 'linear', baseline: 'silhouette' } }, series: [{ type: 'area', name: 'A', data: [1, -2] }] }, 'Invalid chart: series[0].data[1] is negative, -2, which an area on a silhouette baseline cannot show'],
     ['a plot with no room left', { ...bars, width: 20, height: 20 }, 'Invalid chart: a 20 × 20 chart leaves no room for the plot after its title, legend and labels'],
     ['a plot with no room left on a chart read from eleven', { ...bars, width: 11, height: 20 }, 'Invalid chart: an 11 × 20 chart leaves no room for the plot after its title, legend and labels'],
     ['a plot with no room left on a chart read from eighteen', { ...bars, width: 18, height: 20 }, 'Invalid chart: an 18 × 20 chart leaves no room for the plot after its title, legend and labels'],
@@ -276,6 +336,13 @@ describe('chart validation', () => {
     ['values that differ by exactly the smallest tick step', { ...bars, series: [{ type: 'line', name: 'A', data: [0, 1e-20] }] }],
     ['a stroke width and a fill weight of exactly 100', { ...bars, style: { strokeWidth: 100, fillWeight: 100 } }],
     ['a dash pattern of exactly one unit', { ...bars, series: [{ type: 'line', name: 'A', dash: [0.5, 0.5], data: [1, 2] }] }],
+    ['a line with a bump curve', { ...bars, series: [{ type: 'line', name: 'A', curve: 'bump', data: [1, 2] }] }],
+    ['a range area with a bump curve', { ...bars, series: [{ type: 'rangeArea', name: 'R', curve: 'bump', data: [[1, 2], [3, 5]] }] }],
+    ['a percent axis whose baseline is given as zero', { ...bars, axes: { ...bands, y: { type: 'linear', percent: true, baseline: 'zero' } }, series: [{ type: 'area', name: 'A', stack: 's', data: [1, 2] }] }],
+    ['a stream of two areas of 1e15, centred, reaching exactly 1e15', silhouetteOf(2)],
+    ['a line on a plain y2 beside a stream on y', { ...bars, axes: { ...bands, y: { type: 'linear', baseline: 'wiggle' }, y2: { type: 'linear' } }, series: [{ type: 'area', name: 'A', stack: 's', data: [1, 2] }, { type: 'line', name: 'L', axis: 'y2', data: [1, 2] }] }],
+    ['areas of a stack with a bump curve', { ...bars, series: [{ type: 'area', name: 'A', stack: 's', curve: 'bump', data: [1, 2] }, { type: 'area', name: 'B', stack: 's', curve: 'bump', data: [2, 1] }] }],
+    ['an area of no stack, with a gap, on a wiggle baseline', { ...bars, axes: { ...bands, y: { type: 'linear', baseline: 'wiggle' } }, series: [{ type: 'area', name: 'A', data: [1, null] }] }],
     ['areas of different stacks with different curves', { ...bars, series: [{ type: 'area', name: 'A', stack: 's', data: [1, 2] }, { type: 'area', name: 'B', stack: 't', curve: 'monotone', data: [1, 2] }] }],
   ])('accepts %s', (_case, spec) => {
     expect(layoutChart(spec as ChartSpec).nodes.length).toBeGreaterThan(0);

@@ -6,9 +6,10 @@ import chartCases from '../../../packages/charts/test/golden/corpus.json';
 import textCases from '../../../packages/text/test/golden/corpus.json';
 import fillCases from '../../../packages/fills/test/golden/corpus.json';
 import type { Shape, SketchOptions } from '@borrowdale/core';
-import type { ChartSpec, ChordLinks, VoronoiDisplay } from '@borrowdale/charts';
+import type { ChartSpec, ChordLinks, StackBaseline, VoronoiDisplay } from '@borrowdale/charts';
 import type { LayoutTextOptions } from '@borrowdale/text';
 import type { PatternOptions } from '@borrowdale/fills';
+import { axisOf } from './data-table';
 import { examplePath } from './routing';
 import { chart, shapeSvg, textSvg, patternSvg, scribble, escape, seed } from './drawing';
 export type Category = 'charts' | 'shapes' | 'text' | 'patterns' | 'components';
@@ -38,9 +39,10 @@ export const chartExamples = [...chartCases, ...presentationExamples, ...statist
  * heatmap by its shape, prefixed `correlation` when it is one, a pictorial bar and a pie of pie by
  * name, a hierarchy by its display, a pack as circle packing (packed bubbles where it packs leaves
  * alone) and an upward icicle as a flame graph, a tree by the chart it makes, a Voronoi series by what
- * it draws, a graph by the diagram it makes, a word cloud by name, else its type.
+ * it draws, a graph by the diagram it makes, a word cloud by name, an area on a centred or wiggling
+ * baseline as a stream graph, a bump series by the chart it makes, else its type.
  */
-export function seriesTag(series: ChartSpec['series'][number]): string {
+function seriesTag(series: ChartSpec['series'][number], spec: ChartSpec): string {
   switch (series.type) {
     case 'heatmap': {
       const shape = series.display === undefined || series.display === 'rect' ? 'heatmap' : `${series.display} heatmap`;
@@ -64,6 +66,10 @@ export function seriesTag(series: ChartSpec['series'][number]): string {
       return graphTag(series);
     case 'wordCloud':
       return 'word cloud';
+    case 'area':
+      return (baselineOf(spec, series.axis) ?? 'zero') === 'zero' ? series.type : 'stream graph';
+    case 'bump':
+      return series.display === 'area' ? 'area bump chart' : 'bump chart';
     default:
       return untagged(series);
   }
@@ -137,6 +143,15 @@ function treeTag(series: Extract<ChartSpec['series'][number], { display: 'tree' 
   if (series.display === 'tree' && series.shape === 'box') return 'organisation chart';
   return series.display === 'tree' ? 'tree' : 'radial tree';
 }
+// The baseline of the axis an area's values are on: its own axis, or x where y is the band axis.
+function baselineOf(spec: ChartSpec, axis: 'y' | 'y2' | undefined): StackBaseline | undefined {
+  const key = axis === 'y2' ? 'y2' : axisOf(spec, 'y')?.type === 'band' ? 'x' : 'y';
+  return axisOf(spec, key)?.baseline;
+}
+/** What a chart is called in the gallery: its series' tags, each once, in order. */
+export function chartTag(spec: ChartSpec): string {
+  return [...new Set(spec.series.map((series) => seriesTag(series, spec)))].join(' + ');
+}
 // The type of a series that need not say its display: one that must, added without a case above,
 // fails to compile here.
 function untagged(series: Exclude<ChartSpec['series'][number], { display: string }>): string {
@@ -145,7 +160,7 @@ function untagged(series: Exclude<ChartSpec['series'][number], { display: string
 const charts: Example[] = chartExamples.map((e) => ({
   name: e.name,
   category: 'charts',
-  tag: [...new Set(e.spec.series.map(seriesTag))].join(' + '),
+  tag: chartTag(e.spec),
   families: [...new Set(e.spec.series.map((s) => s.type))],
   render: (renderer) => chart(e.spec, renderer, e.images),
 }));

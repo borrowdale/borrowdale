@@ -319,7 +319,15 @@ export function formatTick(at: number, months: readonly string[]): string {
 
 /** A value of an axis of `kind` as an error message writes it: a time in full, else the number. */
 export function writtenOn(kind: AxisKind, value: number): string {
-  return kind === 'time' ? formatTime(value) : String(value);
+  switch (kind) {
+    case 'time':
+      return formatTime(value);
+    case 'linear':
+    case 'log':
+    case 'sqrt':
+    case 'rank':
+      return String(value);
+  }
 }
 
 /** A time in a tooltip: the date, then the time of day to the minute, second or millisecond it has. */

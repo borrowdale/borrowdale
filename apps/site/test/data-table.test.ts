@@ -39,6 +39,38 @@ function inheriting(own: object, inherited: object): object {
   return Object.assign(Object.create(inherited) as object, own);
 }
 
+// Three bump series over two years, B missing in the second.
+const BUMPS = {
+  width: 300,
+  height: 200,
+  axes: { x: { type: 'band', categories: ['2010', '2020'] }, y: { type: 'rank' } },
+  series: [{ type: 'bump', name: 'A', data: [1200, 300] }, { type: 'bump', name: 'B', data: [800, null] }, { type: 'bump', name: 'C', data: [900, 400] }],
+} as ChartSpec;
+
+// Two bump series of one value, tied.
+const TIED = {
+  width: 300,
+  height: 200,
+  axes: { x: { type: 'band', categories: ['2010'] }, y: { type: 'rank' } },
+  series: [{ type: 'bump', name: 'A', data: [5] }, { type: 'bump', name: 'B', data: [5] }],
+} as ChartSpec;
+
+describe('data rows of a bump chart', () => {
+  // The rank is what the chart shows; the value is what it was ranked by.
+  it('give each value the rank it has among the bump series, and a missing value no data', () => {
+    expect(dataRows(BUMPS)).toEqual([
+      ['A', '2010', '1,200 (rank 1)'], ['A', '2020', '300 (rank 2)'],
+      ['B', '2010', '800 (rank 3)'], ['B', '2020', 'No data'],
+      ['C', '2010', '900 (rank 2)'], ['C', '2020', '400 (rank 1)'],
+    ]);
+  });
+
+  // Equal values rank in series order: the first series given takes rank 1.
+  it('rank tied values in the order the series are given', () => {
+    expect(dataRows(TIED)).toEqual([['A', '2010', '5 (rank 1)'], ['B', '2010', '5 (rank 2)']]);
+  });
+});
+
 describe('data rows of the proportion charts', () => {
   it('list each category of a unit chart and each stage of a funnel', () => {
     expect(dataRows(chart([{ type: 'units', name: 'Seats', display: 'waffle', data: [{ name: 'Left', value: 37 }, { name: 'Right', value: 63 }] }])))

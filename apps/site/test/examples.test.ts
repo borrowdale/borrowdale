@@ -1,6 +1,6 @@
 import statisticalCases from '../../examples/statistical-cases.json';
 import { afterEach, describe, it, expect } from 'vitest';
-import { examples, categories, gallery, galleryState, chartExamples } from '../src/gallery';
+import { examples, categories, gallery, galleryState, chartExamples, chartTag } from '../src/gallery';
 import { editorCode } from '../src/editor';
 import { pageHtml } from '../src/pages';
 import { executeExample } from '../src/playground-runtime';
@@ -23,6 +23,10 @@ const galleryCharts = (name: string) =>
 const gallerySpec = (name: string) => chartExamples.find((example) => example.name === name)?.spec;
 // The tag the gallery gives the chart example of this name.
 const galleryTag = (name: string) => galleryCharts(name)[0]?.tag;
+const BANDS = { type: 'band', categories: ['a', 'b'] };
+// An area series on each of `onAxes` (y by default), over `axes`.
+const areaOn = (axes: object, ...onAxes: string[]): ChartSpec =>
+  ({ width: 300, height: 200, axes, series: (onAxes.length ? onAxes : ['y']).map((axis) => ({ type: 'area', name: axis, axis, data: [1, 2] })) }) as ChartSpec;
 const untitledBar: ChartSpec = {
   width: 400,
   height: 300,
@@ -74,7 +78,8 @@ describe('gallery coverage and actual rendering', () => {
   // pictorial bar and a pie of pie by name. A hierarchy is tagged by its display, except that a pack is
   // circle packing, or packed bubbles where it packs leaves alone, and an upward icicle a flame graph, and
   // a tree by the chart it makes. A Voronoi series is tagged by what it draws, a graph by the diagram it
-  // makes, and a word cloud by name.
+  // makes, and a word cloud by name. Areas on a baseline other than 0 make a stream graph, and a bump
+  // series is tagged by the chart it makes.
   it.each([
     ['heatmap', 'heatmap'],
     ['punch-card', 'circle heatmap'],
@@ -126,8 +131,22 @@ describe('gallery coverage and actual rendering', () => {
     ['word-cloud', 'word cloud'],
     ['angled-word-cloud', 'word cloud'],
     ['shaped-word-cloud', 'word cloud'],
+    ['stream-graph', 'stream graph'],
+    ['stream-graph-silhouette', 'stream graph'],
+    ['bump-chart', 'bump chart'],
+    ['area-bump-chart', 'area bump chart'],
   ])('tags the example %s as %s', (name, tag) => {
     expect(galleryTag(name)).toBe(tag);
+  });
+
+  // The baseline is read from the axis the area's values are on: y, y2, or x where y holds the bands.
+  it.each<[string, string, ChartSpec]>([
+    ['an area on 0', 'area', areaOn({ x: BANDS, y: { type: 'linear' } })],
+    ['an area on 0, given as a baseline', 'area', areaOn({ x: BANDS, y: { type: 'linear', baseline: 'zero' } })],
+    ['a horizontal area on a centred x', 'stream graph', areaOn({ y: BANDS, x: { type: 'linear', baseline: 'silhouette' } })],
+    ['an area on y2 beside a stream on y', 'stream graph + area', areaOn({ x: BANDS, y: { type: 'linear', baseline: 'wiggle' }, y2: { type: 'linear' } }, 'y', 'y2')],
+  ])('tags %s as %s', (_case, tag, spec) => {
+    expect(chartTag(spec)).toBe(tag);
   });
 
   it('has time examples to check', () => {
@@ -199,6 +218,7 @@ describe('gallery coverage and actual rendering', () => {
         'area',
         'bar',
         'bubble',
+        'bump',
         'calendar',
         'gauge',
         'heatmap',

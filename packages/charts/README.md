@@ -47,6 +47,7 @@ default branch:
 | `bar`, `line`, `area`, `rangeArea`, `interval`, `xRange`, in any mix | `x` and `y`, one of them `band` |
 | `scatter`, `bubble`, `voronoi`, `xyLine`, `xyArea`, in any mix | `x` and `y`, both continuous: `linear`, `time`, `log` or `sqrt` |
 | `histogram`, `distribution`, `relationship`, `market`, in any mix, and with the series of the row above | `x` and `y`, both `linear` |
+| `bump`, any number, and `bar`, `line`, `area`, `rangeArea` and `interval` series on `y2` | `x` (`band`) and `y` (`rank`) |
 | `radar`, `rose`, `polarLine`, `polarArea`, in any mix | `angle` (`band`), and optionally `radius` (`linear`) |
 | `radialBar` | `angle` (`linear`) and `radius` (`band`) |
 | `polarScatter` | `angle` and `radius`, both `linear` |
@@ -70,7 +71,8 @@ default branch:
 | `histogram` | numeric samples | `edges`, `frequency`, `cumulative`, `stack`. See Histograms below. |
 | `bar` | a value or `null` per category | `stack`: bars with the same stack name stack (positive values up, negative down); others stand side by side. `shape`, `symbol`; see [widths and colours](#widths-crossings-and-colours). `axis: 'y2'` |
 | `line` | a value or `null` (a gap) per category | `curve`, `dash` (dash and gap lengths, for the line and its legend swatch: `style.strokeLineDash` for short), `axis: 'y2'` |
-| `area` | a value or `null` per category | `stack`, `curve`, `axis: 'y2'`. Stacked values must not be negative. Areas of one stack share a `curve` |
+| `area` | a value or `null` per category | `stack`, `curve`, `axis: 'y2'`. Stacked values, and values on a `baseline` other than `zero`, must not be negative. Areas of one stack share a `curve`. On a value axis whose `baseline` is not `zero`, a stream graph; see [stream graphs](#stream-graphs) |
+| `bump` | a value or `null` per category | ranked in each category against the other bump series, and drawn at its rank: `display` (`line`, the default, or `area`), `curve` (`bump`, the default, or `linear`), `symbol`, `dash`; see [bump charts](#bump-charts) |
 | `rangeArea` | a `[low, high]` pair or `null` per category, high not below low | `curve`, `axis: 'y2'` |
 | `interval` | a `[from, to]` pair or `null` per category | `display`, `slotWidth`, `overlay`, endpoint symbols, `shape`, `dataLabels`, `axis: 'y2'`; see [additional marks](#additional-cartesian-marks) |
 | `xRange` | `{ row, from, to?, label?, progress? }` items, any number per category | a Gantt or x-range chart; see [time](#time-log-and-square-root-axes) |
@@ -131,13 +133,88 @@ binned beforehand. A polar clock is a `radialBar` of shares, and a clock a `gaug
 turn with two needles of different lengths.
 
 `curve` is `linear` (the default), `monotone` (smooth, and never beyond the data between points),
-or `step`, `step-before` or `step-after` (the value changes halfway, at the point, or at the next
-point). In a stack of `monotone` areas with missing values, each layer is smoothed only between the
-categories where a layer's run begins or ends, or where its gap begins or ends with layers drawn both
-below and above it, so the layers still meet exactly; a layer can show a corner there.
+`step`, `step-before` or `step-after` (the value changes halfway, at the point, or at the next
+point), or `bump` (leaving each point level and reaching the next level, turning halfway between
+them, as d3-shape's `curveBumpX` draws; with `y` as the band axis it leaves and reaches each point
+upright, as `curveBumpY` draws). In a stack of `monotone` areas with missing values, each
+layer is smoothed only between the categories where a layer's run begins or ends, or where its gap
+begins or ends with layers drawn both below and above it, so the layers still meet exactly; a layer
+can show a corner there.
 
 With `y` as the band axis, bars and lines run horizontally. A sparkline is a small chart with
 `hidden: true` on both axes.
+
+## Stream graphs and bump charts
+
+### Stream graphs
+
+`baseline` on a linear value axis sets what its areas stand on: `zero` (the default), `silhouette`
+(each category's areas centred on 0) or `wiggle` (a stream graph: the baseline moves to keep the
+layers' slopes as level as it can). The offsets are ported from d3-shape's `stackOffsetSilhouette`
+and `stackOffsetWiggle`, and lay the areas one on another in series order, the first at the bottom,
+or at the left with `y` as the band axis. A layer's lower edge is outlined, as a range area's is,
+where it stands on the baseline: where no layer before it has a value. A baseline applies to every
+area on the axis, each `stack` a stream of its own and an area with no `stack` a stream alone, so
+only `area` series may be drawn on it, the chart needs a band axis, and values must not be negative;
+`null` counts as 0 and leaves a gap. A `percent` axis already stands every stack on 0, so it takes
+no baseline other than `zero`; `log`, `sqrt` and `time` axes take none.
+
+```js
+const spec = {
+  width: 640,
+  height: 400,
+  axes: { x: { type: 'band', categories: ['2022', '2023', '2024'] }, y: { type: 'linear', baseline: 'wiggle' } },
+  series: [
+    { type: 'area', name: 'Wind', stack: 'power', data: [12, 15, 19] },
+    { type: 'area', name: 'Solar', stack: 'power', data: [6, 9, 14] },
+    { type: 'area', name: 'Hydro', stack: 'power', data: [10, 9, 10] },
+  ],
+};
+```
+
+The axis shows the values where they are drawn: a silhouette's ticks are symmetric about 0, and a
+wiggle's place no layer at its value, so read a stream by the thickness of its layers.
+
+### Bump charts
+
+A `bump` series ranks: in each category of the band `x` axis, the bump series with a value there are
+ranked, the largest value first and equal values in series order, and each is drawn at its rank on a
+`y` axis of `type: 'rank'`. A `null` has no rank and breaks the line; a lone rank on a line is a
+dot, and on a band the line across its thickness. With `display: 'area'` each series is a band
+centred on its rank, as thick as its value against the largest value of any bump series in the
+chart, a line's included, which reaches 0.4 of a rank either side, so bands never meet; those values
+must not be negative. `symbol` marks each rank, and `dash` dashes a line as a line series' does;
+bands take no dash. A bump series takes no `stack`, `axis` or `dataLabels`. Lines carry no hatching,
+so they tell apart the palette's seven colours only: an eighth line repeats the first's colour, so
+give the lines past the seventh their own `color`, or a `symbol` that tells them apart. Bands are
+hatched as areas are.
+
+```js
+const spec = {
+  width: 640,
+  height: 400,
+  axes: { x: { type: 'band', categories: ['Week 1', 'Week 2', 'Week 3'] }, y: { type: 'rank', title: 'Position' } },
+  series: [
+    { type: 'bump', name: 'Ash', data: [3, 6, 9] },
+    { type: 'bump', name: 'Birch', data: [1, 4, 9] },
+    { type: 'bump', name: 'Cedar', data: [3, 4, 4] },
+  ],
+};
+```
+
+Two series tie in each week, and the one listed first takes the higher rank: Ash over Cedar in
+week 1, Birch over Cedar in week 2, and Ash over Birch in week 3.
+
+A rank axis runs from rank 1 at the top down to the most ranks in any category, or to an annotation
+placed past them, with a tick at each rank and half a rank of room past each end. It takes `title`,
+`grid`, `hidden` and `labelAngle`, and no ends, `step`, `ticks` or `format`. Only `y` can be one,
+with a band `x` axis, and only bump series are drawn on it: the other series of the chart go on
+`y2`. An annotation on it is placed by rank, from 0.5 to 100.5. `bumpRanks(series)` gives the ranks
+as the chart gives them, a rank or `null` per category for each series, in the order given. It reads
+their values as a chart does, and throws an `InvalidChartError` naming the place for more than 100
+series, a series of more than 1,000 values, series of different lengths, or a value that is not a
+number within ±10¹⁵ or `null`; it does not read `display`, so it ranks a band's negative value,
+which a chart refuses.
 
 ## Histograms
 
@@ -245,6 +322,7 @@ x position is the corresponding input session.
 | `step` | a tick at every multiple of it, counted from zero, with free ends rounded out to one, but no further than ±1e15: a number above 0, at most 1e15, with at most 20 decimals, giving at most 1,000 ticks |
 | `ticks` | ticks exactly at these values, increasing and within any fixed end: a number, written in the axis format, or `{ value, label }` with a label of at most 100 characters. Free ends reach the outermost tick or value. 1 to 1,000; not with `step` |
 | `percent` | stacks on the axis show each value as its share of the stack's total. Only bar and area series may use it, on a chart with a band axis |
+| `baseline` | `zero` (the default), `silhouette` or `wiggle`: what the areas on the axis stand on; see [stream graphs](#stream-graphs) |
 | `grid` | gridlines at the ticks; on by default, except on `y2` |
 | `title`, `hidden` | |
 | `format` | `decimals` (0 to 20; by default tick labels get the fewest that tell the ticks apart, and tooltips every decimal a value has), `thousandsSeparator` (default `,`), `decimalSeparator` (default `.`), `prefix`, `suffix` (default `%` on a percent axis), each text at most 10 characters |
@@ -256,9 +334,9 @@ one kept, and on an axis with an end the last tick, leaving out the labels befor
 it; where even the first would, they label whichever of the two is nearer its own end.
 
 Numbers are never formatted with the locale data of the JavaScript engine, which differs between
-engines; set `thousandsSeparator` and `decimalSeparator` to write them for another language. Bars,
-areas and histograms always stand on zero; range areas, lines, points and the other statistical
-series do not have to.
+engines; set `thousandsSeparator` and `decimalSeparator` to write them for another language. Bars
+and histograms always stand on zero, and areas do unless the axis has a `baseline` other than
+`zero`; range areas, lines, points and the other statistical series do not have to.
 
 Points and bubbles are centred on their values, as are the dots, markers and point-and-figure X
 and O of statistical series, so a chart with them widens each end of `x` and `y` by half the size of
@@ -310,7 +388,8 @@ labelled N, E, S and W.
 A cartesian `x` or `y` axis may be `time`, `log` or `sqrt` as well as `band` or `linear`, and `y2`
 `log` or `sqrt`. Each takes `title`, `min`, `max`, `ticks`, `grid`, `hidden` and `labelAngle` as a
 linear axis does. `log` and `sqrt` take the number `format` and `sqrt` also `step`; a time axis takes
-its own `step` and `format`, below. `percent` is for linear axes only.
+its own `step` and `format`, below. `percent` is for linear axes only. A `y` axis may also be
+`rank`, for bump series; see [bump charts](#bump-charts).
 
 | `type` | Values | Ticks |
 |---|---|---|
@@ -1062,7 +1141,8 @@ as `layoutChart(spec, { font })`. It defaults to Excalifont.
 
 Colours come from the Okabe–Ito palette, which stays distinct with the common forms of colour
 blindness. Its seven colours come round four times, each time with a new hachure angle, so its 28
-pairs never look alike. They are never reused: a 29th series or slice needs its own `color`. A
+pairs never look alike where they fill; a line carries no hatching, so an eighth line repeats the
+first's colour. They are never reused: a 29th series or slice needs its own `color`. A
 series or slice with its own `color` keeps the first angle.
 
 Each mark's strokes are seeded from the chart `seed`, its series and its category, so a bar keeps
@@ -1238,6 +1318,26 @@ draw specs from people you do not trust, set your own limits as well: on the siz
 accept, the time a drawing may take, and the size of what it returns. Hachure fills are what costs
 most: about 7 KB of SVG for a 40 × 300 bar, against 0.6 KB with `style: { fillStyle: 'solid' }`.
 
+Stream graphs and bump charts take the chart's limits, and their stacking and ranking run before the
+drawing budget above counts a stroke: a wiggle in time with the layers squared times the categories,
+5 to 9 ms once warm, and under 20 ms on a first call, at 100 layers over 1,000 categories in Node
+24. How many of their marks draw is bounded by that budget, and a stream whose layers reach past
+±10¹⁵ on its baseline is an error. Measured with the default options and no legend, with values that
+change from category to category and series to series: on an 800 × 600 chart a stream of 20 layers
+draws 823 categories on a silhouette and all 1,000 on a wiggle, against 608 standing on 0, and of
+100 layers 242 and 244, against 201; on a 1600 × 1200 chart, 437 and 600 against 321, and 94 and 94
+against 69. A `monotone` curve costs far more: 74 and 81 categories of 20 layers on the smaller
+chart, and 20 of 100. The bump curve costs more again: lines of the same values draw a half to a
+quarter as many categories with it as with `monotone`. With every rank changing at every category,
+10 bump lines draw 270 categories and 20 draw 123, and as bands 74 and 31, or 598 and 288 with
+`curve: 'linear'`. Ranks that drift as a league table's do draw more: 20 teams draw 114 weeks as
+lines and 39 as bands on an 800 × 600 chart, and 88 and 26 on a 1600 × 1200 one, so bands of a
+38-week season fit the smaller chart only, and either with `curve: 'linear'`. Laid out and written
+as SVG, the slowest of 3 runs in Node 24, Chromium, Firefox and WebKit, 100 layers over 1,000
+categories reached the drawing budget within 233 ms on a silhouette or a wiggle, against 187 ms
+standing on 0, and 100 bump series within 45 ms; 100 layers over 200 categories drew within 140 ms,
+and a league of 20 teams over 38 weeks within 5 ms as lines and 25 ms as bands.
+
 ## Additional Cartesian marks
 
 `interval` draws one `[from, to]` pair per category. Endpoints may descend; `null`
@@ -1270,8 +1370,8 @@ Use it for supplied confidence bands, with an `xyLine` for the estimate. Use a `
 
 ### Symbols and labels
 
-`symbol` on scatter, bubble, polar scatter, line and `xyLine`, and on distribution swarms and
-isotypes, supports `circle`, `square`, `diamond`, `triangle`, `cross`, `star`, `wye` and `tick`.
+`symbol` on scatter, bubble, polar scatter, line, bump, `xyLine` and `voronoi` series, and on
+distribution swarms and isotypes, supports `circle`, `square`, `diamond`, `triangle`, `cross`, `star`, `wye` and `tick`.
 Swarms and isotypes take these geometric symbols only, not images. Point symbols fit
 inside a six-unit square, and swarm and isotype markers in a seven-unit one unless `sizes` sets
 them; bubble symbols keep the bubble's computed diameter.
@@ -1308,7 +1408,8 @@ SVG output embeds each referenced raster once and positions it through reference
 ### Annotations
 
 Cartesian `annotations` accept up to 100 entries. Coordinates are numbers on
-linear, log and sqrt axes, times on time axes, and category names on band axes. Numeric annotation coordinates
+linear, log and sqrt axes, ranks from 0.5 to 100.5 on a rank axis, times on time axes, and category
+names on band axes. Numeric annotation coordinates
 contribute to automatic domains, and values beyond fixed bounds are errors.
 Bands on category axes extend between category centres.
 
@@ -1378,8 +1479,9 @@ lines and range areas retain their existing curve options.
 
 ### Chart compositions
 
-The repository's `apps/examples/cartesian-cases.json` contains 37 complete specs, the last four a
-Voronoi diagram's cells, its mesh, a Delaunay triangulation and two convex hulls; run
+The repository's `apps/examples/cartesian-cases.json` contains 41 complete specs, among them a
+Voronoi diagram's cells, its mesh, a Delaunay triangulation and two convex hulls, and last two
+stream graphs, on a wiggle and on a silhouette, and a bump chart drawn as lines and as bands; run
 `node apps/examples/cartesian.mjs` after building to render each one. Its
 `apps/examples/time-cases.json` holds 12 more, rendered by `node apps/examples/time.mjs`: a time axis,
 range bars, a Gantt chart, an x-range chart, an annotation chart, a cycle plot, a Marey chart, log and
@@ -1438,5 +1540,6 @@ robust-predicates, which is in the public domain, its edges and hull from ISC-li
 polygon areas, centroids and containment from ISC-licensed d3-polygon, the Voronoi treemap's rounds
 from BSD-3-Clause-licensed d3-voronoi-map, the sankey layout from BSD-3-Clause-licensed d3-sankey,
 the chord layout from ISC-licensed d3-chord, the network's force layout and its quadtree from
-ISC-licensed d3-force and d3-quadtree, and the edge bundling's curve from ISC-licensed d3-shape; see
+ISC-licensed d3-force and d3-quadtree, and the edge bundling's curve, the stream graphs' offsets
+and the bump curve from ISC-licensed d3-shape; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

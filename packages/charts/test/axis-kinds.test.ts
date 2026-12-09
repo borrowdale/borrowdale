@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../../core/test/support/forbid-unportable-calls.js';
-import { layoutChart, toSvgChart, type ChartSpec } from '@borrowdale/charts';
+import { layoutChart, toSvgChart, type CartesianAxes, type ChartSpec } from '@borrowdale/charts';
 import { checkContinuousAxis, type CheckedLinearAxis } from '../src/check-axis.js';
 import { place, scaleOf, PLAIN_FORMAT } from '../src/scale.js';
 import { ENGLISH_MONTHS, time } from '../src/time.js';
@@ -36,7 +36,7 @@ const labelledBar = (type: string): ChartSpec =>
   ({ width: 300, height: 200, legend: 'none', style: { roughness: 0 }, axes: { x: { type: 'band', categories: ['a'] }, y: { type, min: 0, max: 100 } }, series: [{ type: 'bar', name: 'B', dataLabels: true, data: [100] }] }) as ChartSpec;
 const axisOf = (kind: CheckedLinearAxis['kind'], fixed: object = {}): CheckedLinearAxis => ({
   type: 'linear', kind, path: 'axes.y', title: undefined, min: undefined, max: undefined, step: undefined, interval: undefined,
-  ticks: undefined, percent: false, grid: true, hidden: false, labelAngle: 0, format: PLAIN_FORMAT, months: [], ...fixed,
+  ticks: undefined, percent: false, baseline: 'zero', grid: true, hidden: false, labelAngle: 0, format: PLAIN_FORMAT, months: [], ...fixed,
 });
 
 describe('a time axis', () => {
@@ -318,5 +318,75 @@ describe('a square-root axis', () => {
 
   it('rejects a percent stack', () => {
     expect(laying(xy(linearX, { type: 'sqrt', percent: true }, [[0, 1]], 'scatter'))).toThrow('Invalid chart: axes.y has an unknown key, "percent"');
+  });
+});
+
+// One category with `y` as the rank axis and one bump series, B. Axes given replace those of the same
+// key, series given replace B, and annotations given are added.
+const ranked = ({ axes = {}, series = [{ type: 'bump', name: 'B', data: [1] }], annotations }: { axes?: object; series?: object[]; annotations?: object[] } = {}): ChartSpec =>
+  ({ width: 400, height: 260, axes: { x: { type: 'band', categories: ['a'] }, y: { type: 'rank' }, ...axes }, series, ...(annotations ? { annotations } : {}) }) as ChartSpec;
+// Typed as the spec's axes, so the typecheck of the tests fails if `x` admits a rank axis.
+// @ts-expect-error: only y can be a rank axis.
+const rankOnX: CartesianAxes = { x: { type: 'rank' }, y: { type: 'band', categories: ['a'] } };
+// 30 bump series over two categories, each ranked differently in each.
+const crowdedRanks = {
+  width: 300,
+  height: 160,
+  legend: 'none',
+  axes: { x: { type: 'band', categories: ['a', 'b'] }, y: { type: 'rank' } },
+  series: Array.from({ length: 30 }, (_, i) => ({ type: 'bump', name: `s${i}`, color: '#000', data: [i, 30 - i] })),
+} as ChartSpec;
+
+describe('a rank axis', () => {
+  // Three ranks with half a rank of room past each end: rank 1 is 2.5 of the 3 ranks up.
+  it.each<[string, number, number]>([
+    ['rank 1 near the top', 1, 83.333333],
+    ['the last rank near the bottom', 3, 16.666667],
+  ])('places %s', (_case, rank, at) => {
+    expect(place(scaleOf(axisOf('rank'), [1, 3], 300), [0, 100]).at(rank)).toBeCloseTo(at, 5);
+  });
+
+  it("counts the ranks an area bump's bands are drawn about, not how far they reach", () => {
+    expect(scaleOf(axisOf('rank'), [0.6, 3.4], 300).ticks).toEqual([1, 2, 3]);
+  });
+
+  // Half a rank of room past each end takes in an annotation there without another rank.
+  it.each<[string, number, string[]]>([
+    ['at the edge of the room above the first rank', 0.5, ['a', '1']],
+    ['at the edge of the room below the last rank', 1.5, ['a', '1']],
+    ['past that room, by adding a rank', 1.6, ['a', '1', '2']],
+  ])('takes an annotation %s', (_case, value, expected) => {
+    expect(layoutChart(ranked({ annotations: [{ type: 'line', axis: 'y', value }] })).labels).toEqual(expected);
+  });
+
+  // With no value to rank, the axis keeps its one rank, whose room takes in an annotation at its edge.
+  it('keeps one rank for an annotation when no series has a value', () => {
+    expect(layoutChart(ranked({ series: [{ type: 'bump', name: 'B', data: [null] }], annotations: [{ type: 'line', axis: 'y', value: 0.5 }] })).labels).toEqual(['a', '1']);
+  });
+
+  it('takes a band annotation across the room of its first rank', () => {
+    expect(layoutChart(ranked({ annotations: [{ type: 'band', axis: 'y', from: 0.5, to: 1.5 }] })).labels).toEqual(['a', '1']);
+  });
+
+  // 30 ranks on a chart 160 units tall: every fifth label is kept, from rank 1.
+  it('thins the labels of a crowded rank axis', () => {
+    expect(layoutChart(crowdedRanks).labels).toEqual(['a', 'b', '1', '6', '11', '16', '21', '26']);
+  });
+
+  it.each<[string, ChartSpec, string]>([
+    ['ends', ranked({ axes: { y: { type: 'rank', min: 1 } } }), 'Invalid chart: axes.y has an unknown key, "min"'],
+    ['a format', ranked({ axes: { y: { type: 'rank', format: { decimals: 1 } } } }), 'Invalid chart: axes.y has an unknown key, "format"'],
+    ['an x axis of ranks', ranked({ axes: rankOnX }), 'Invalid chart: axes.x.type is "rank", which only a y axis can be'],
+    ['a y2 axis of ranks', ranked({ axes: { y2: { type: 'rank' } } }), 'Invalid chart: axes.y2.type must be "linear", "log" or "sqrt", got "rank"'],
+    ['no band x axis', ranked({ axes: { x: { type: 'linear' } }, series: [{ type: 'scatter', name: 'S', data: [[1, 1]] }] }), 'Invalid chart: axes.y.type is "rank", which needs a band x axis and bump series drawn on it'],
+    ['a line on it', ranked({ series: [{ type: 'bump', name: 'B', data: [1] }, { type: 'line', name: 'L', data: [1] }] }), 'Invalid chart: series[1] is a line series on axes.y, a rank axis, which only bump series can use'],
+    ['no bump series', ranked({ axes: { y2: { type: 'linear' } }, series: [{ type: 'line', name: 'L', axis: 'y2', data: [1] }] }), 'Invalid chart: axes.y.type is "rank", but no bump series is drawn on axes.y'],
+    // Series read without an `axis` key reach a rank axis by their own readers, and are refused there too.
+    ['an x-range on it', ranked({ series: [{ type: 'bump', name: 'B', data: [1] }, { type: 'xRange', name: 'R', data: [{ row: 'a', from: 0, to: 3000 }] }] }), 'Invalid chart: series[1] is an xRange series on axes.y, a rank axis, which only bump series can use'],
+    ['a heatmap stretched along it', ranked({ series: [{ type: 'bump', name: 'B', data: [1] }, { type: 'heatmap', name: 'H', data: [['a', [0, 2500], 1]] }] }), 'Invalid chart: series[1] is a heatmap series on axes.y, a rank axis, which only bump series can use'],
+    ['a band annotation above the room of the first rank', ranked({ annotations: [{ type: 'band', axis: 'y', from: 0.4, to: 1 }] }), 'Invalid chart: annotations[0].from must be a number from 0.5 to 100.5 on a rank axis, got 0.4'],
+    ['an annotation past the most ranks a chart can have', ranked({ annotations: [{ type: 'line', axis: 'y', value: 101 }] }), 'Invalid chart: annotations[0].value must be a number from 0.5 to 100.5 on a rank axis, got 101'],
+  ])('rejects %s', (_case, spec, message) => {
+    expect(laying(spec)).toThrow(message);
   });
 });

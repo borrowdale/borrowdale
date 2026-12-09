@@ -81,6 +81,7 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
   hierarchy: undefined,
   graph: undefined,
   wordCloud: undefined,
+  bump: undefined,
 };
 
 const BY_VALUE = (Object.keys(ENCODINGS) as SeriesType[]).filter((type) => ENCODINGS[type] !== undefined);

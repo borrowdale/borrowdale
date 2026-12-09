@@ -1,5 +1,5 @@
-// Reading the axes of a chart spec: band axes and the continuous ones (linear, log, square-root and
-// time), their formats and sweeps, and the keys each coordinate system allows on them. Independent
+// Reading the axes of a chart spec: band axes and the continuous ones (linear, log, square-root, time
+// and rank), their formats and sweeps, and the keys each coordinate system allows on them. Independent
 // of series, which validate.ts reads.
 import { decimalsOf } from './decimals.js';
 import {
@@ -10,6 +10,7 @@ import {
   integer,
   list,
   MAX_DECIMALS,
+  MAX_SERIES,
   MAX_TICKS,
   MAX_VALUE,
   number,
@@ -21,7 +22,7 @@ import {
   type Fields,
 } from './read.js';
 import { ENGLISH_MONTHS, interval, time, writtenOn, type TimeInterval } from './time.js';
-import { TIME_UNITS } from './types.js';
+import { STACK_BASELINES, TIME_UNITS, type StackBaseline } from './types.js';
 
 export const MAX_CATEGORIES = 1_000;
 // Every mark's tooltip repeats its series and category names, so a long one multiplies the size of
@@ -34,10 +35,11 @@ const MAX_FORMAT_TEXT = 10;
 // For the name of a month on a time axis.
 const MAX_MONTH = 20;
 
-const LINEAR_KEYS = ['type', 'title', 'min', 'max', 'step', 'ticks', 'percent', 'grid', 'hidden', 'format', 'labelAngle'];
+const LINEAR_KEYS = ['type', 'title', 'min', 'max', 'step', 'ticks', 'percent', 'baseline', 'grid', 'hidden', 'format', 'labelAngle'];
 const SQRT_KEYS = ['type', 'title', 'min', 'max', 'step', 'ticks', 'grid', 'hidden', 'format', 'labelAngle'];
 const LOG_KEYS = ['type', 'title', 'min', 'max', 'ticks', 'grid', 'hidden', 'format', 'labelAngle'];
 const TIME_KEYS = ['type', 'title', 'min', 'max', 'step', 'ticks', 'grid', 'hidden', 'format', 'labelAngle'];
+const RANK_KEYS = ['type', 'title', 'grid', 'hidden', 'labelAngle'];
 const MAX_LABEL_ANGLE = 90;
 /** The smallest value a log axis shows: its ticks are written down to this power of ten. */
 const MIN_LOG = 1e-20;
@@ -89,9 +91,10 @@ export interface CheckedTick {
 
 /**
  * How a continuous axis spaces its values: evenly, by their logarithms, by their square roots (signed,
- * so negative values mirror positive ones), or as times in milliseconds since the epoch.
+ * so negative values mirror positive ones), as times in milliseconds since the epoch, or as ranks from
+ * 1 at its end down.
  */
-export type AxisKind = 'linear' | 'log' | 'sqrt' | 'time';
+export type AxisKind = 'linear' | 'log' | 'sqrt' | 'time' | 'rank';
 
 /**
  * A continuous axis, whatever its kind: `type` names the family, `kind` how it spaces values. Time
@@ -111,6 +114,8 @@ export interface CheckedLinearAxis {
   /** Exactly these ticks, increasing. */
   ticks: CheckedTick[] | undefined;
   percent: boolean;
+  /** What the areas on the axis stand on; `zero` on every axis that takes no `baseline`. */
+  baseline: StackBaseline;
   grid: boolean;
   hidden: boolean;
   /** 0 on an axis that cannot rotate its labels. */
@@ -190,7 +195,7 @@ function readType(path: string, raw: unknown, types: readonly string[]): string 
   });
 }
 
-const CONTINUOUS_KEYS = { linear: LINEAR_KEYS, time: TIME_KEYS, log: LOG_KEYS, sqrt: SQRT_KEYS };
+const CONTINUOUS_KEYS = { linear: LINEAR_KEYS, time: TIME_KEYS, log: LOG_KEYS, sqrt: SQRT_KEYS, rank: RANK_KEYS };
 
 export const CARTESIAN_KEYS = { band: ['type', 'categories', 'weights', 'title', 'hidden', 'labelAngle'], ...CONTINUOUS_KEYS };
 
@@ -267,6 +272,10 @@ export function checkLinearAxis<X extends object = object>(
       }
     });
     const percent = r.optional('percent', boolean) ?? false;
+    const baseline = r.optional('baseline', oneOf(STACK_BASELINES)) ?? 'zero';
+    if (percent && baseline !== 'zero') {
+      fail(`${path}.baseline`, `is ${show(baseline)}, but the axis has percent: true, which stands every stack on 0`);
+    }
     const format = r.optional('format', fields);
     format?.allow(kind === 'time' ? ['months'] : ['decimals', 'thousandsSeparator', 'decimalSeparator', 'prefix', 'suffix']);
     const formatText = (key: string, fallback: string): string =>
@@ -282,6 +291,7 @@ export function checkLinearAxis<X extends object = object>(
       interval: every,
       ticks,
       percent,
+      baseline,
       grid: r.optional('grid', boolean) ?? grid,
       hidden: r.optional('hidden', boolean) ?? false,
       labelAngle: r.optional('labelAngle', labelAngle) ?? 0,
@@ -299,8 +309,9 @@ export function checkLinearAxis<X extends object = object>(
 }
 
 /**
- * How an axis of `kind` reads one of its values: a number on a linear or square-root axis, a number
- * a log axis can show, or a time.
+ * How an axis of `kind` reads a place on it: a number on a linear or square-root axis, a number a log
+ * axis can show, a time, or a rank from 0.5 to 100.5, half a rank before the first and past the most
+ * ranks a chart can have.
  */
 export function valueReader(kind: AxisKind): Check<number> {
   switch (kind) {
@@ -308,7 +319,10 @@ export function valueReader(kind: AxisKind): Check<number> {
       return time;
     case 'log':
       return number(MIN_LOG, MAX_VALUE, 'on a log axis');
-    default:
+    case 'rank':
+      return number(0.5, MAX_SERIES + 0.5, 'on a rank axis');
+    case 'linear':
+    case 'sqrt':
       return anyValue;
   }
 }

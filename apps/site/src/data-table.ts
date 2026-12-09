@@ -1,4 +1,4 @@
-import { hierarchyPath, type CellPlace, type ChartSpec, type ChartValue, type HistogramSeries, type RelationshipSeries, type TreeNode } from '@borrowdale/charts';
+import { bumpRanks, hierarchyPath, type BumpSeries, type CellPlace, type ChartSpec, type ChartValue, type HistogramSeries, type RelationshipSeries, type StackBaseline, type TreeNode } from '@borrowdale/charts';
 import { escape } from './drawing';
 
 type FitMethod = NonNullable<Extract<RelationshipSeries, { display: 'regression' }>['method']>;
@@ -10,10 +10,12 @@ const fitNames: Record<FitMethod, string> = {
   logarithmic: 'Logarithmic',
   loess: 'LOESS',
 };
-// The fields of a chart axis that the data views and the story tables read, whichever kind of axis it is.
+// The fields of a chart axis that the data views, the story tables and the gallery's tags read, whichever
+// kind of axis it is.
 type AxisFields = {
   type?: string;
   categories?: readonly string[];
+  baseline?: StackBaseline;
   ticks?: readonly (number | { value: number; label?: string })[];
   format?: { thousandsSeparator?: string };
 };
@@ -49,10 +51,18 @@ export function dataRows(spec: ChartSpec) {
   const categories = categoriesOf(spec);
   const useGrouping = axesOf(spec).every((axis) => axis.format?.thousandsSeparator !== '');
   const format = new Intl.NumberFormat('en', { maximumFractionDigits: 2, useGrouping }).format;
-  return spec.series.flatMap((series) => seriesRows(series, categories, format));
+  // Bump series are ranked against each other, as the chart ranks them.
+  const bumps = spec.series.filter((series): series is BumpSeries => series.type === 'bump');
+  const ranks = new Map(bumpRanks(bumps).map((rank, i) => [bumps[i]!, rank]));
+  return spec.series.flatMap((series) => seriesRows(series, categories, format, ranks));
 }
 // The rows of one series; a new series type fails to compile until it has its rows here.
-function seriesRows(series: ChartSpec['series'][number], categories: readonly string[], format: (value: number) => string): string[][] {
+function seriesRows(
+  series: ChartSpec['series'][number],
+  categories: readonly string[],
+  format: (value: number) => string,
+  ranks: ReadonlyMap<BumpSeries, readonly (number | null)[]>,
+): string[][] {
   const named = (items: readonly { name: string; value: number }[]) => items.map((item) => [series.name, item.name, format(item.value)]);
   switch (series.type) {
     case 'gauge':
@@ -92,6 +102,10 @@ function seriesRows(series: ChartSpec['series'][number], categories: readonly st
       return series.data.map(([x, y, value]) => [series.name, `${place(x, format)}, ${place(y, format)}`, written(value, format)]);
     case 'polarHeatmap':
       return series.data.map(([angle, radius, value]) => [series.name, `${angle}, ${radius}`, written(value, format)]);
+    case 'bump':
+      // The chart shows ranks, not values, so each row gives both: the value and the rank it was drawn at.
+      return series.data.map((value, i) => [series.name, categories[i] ?? String(i + 1),
+        value === null ? 'No data' : `${format(value)} (rank ${ranks.get(series)![i]})`]);
     case 'horizon':
       // Its band axis lists the rows, so each point is named by its x; a gap has none.
       return series.data.map((point) => (point === null ? [series.name, '', 'No data'] : [series.name, written(point[0], format), written(point[1], format)]));

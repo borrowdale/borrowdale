@@ -168,6 +168,7 @@ export function layoutPolar(drawing: Drawing, chart: CheckedPolarChart, rect: Re
     stacking,
     (entry) => stackGroup(entry, 'polar'),
     () => false,
+    () => 'zero',
   );
   const extentOf = (axis: 'angle' | 'radius'): [number, number] | undefined => {
     let [low, high] = [Infinity, -Infinity];

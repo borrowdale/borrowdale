@@ -77,7 +77,7 @@ export type ColorScheme = (typeof COLOR_SCHEMES)[number];
  * values need different default scales, such as a correlation and a plain heatmap, cannot share it.
  * Each option is for the scales it names; on another it is an error.
  */
-export interface ColorAxis extends Omit<LinearAxis, 'percent' | 'grid' | 'hidden' | 'labelAngle'> {
+export interface ColorAxis extends Omit<ContinuousAxisBase, 'grid' | 'hidden' | 'labelAngle'> {
   /**
    * Defaults to `sequential`, to `diverging` on a correlation heatmap (fixed at -1 and 1 unless `min`
    * or `max` is set), and to `quantize` on a horizon chart.
@@ -138,7 +138,8 @@ export type LegendPosition = (typeof LEGEND_POSITIONS)[number];
 
 /** Bars stand on the band axis; with `y` as the band axis they are horizontal. */
 export interface CartesianAxes {
-  x: Axis;
+  /** Any axis but a `rank` one, which only `y` can be. */
+  x: Exclude<Axis, RankAxis>;
   y: Axis;
   /**
    * A second value axis on the right, for series with `axis: 'y2'`: linear, log or square-root. Needs
@@ -174,7 +175,7 @@ export interface Sweep {
 export interface AngleBandAxis extends Omit<BandAxis, 'title' | 'labelAngle' | 'weights'>, Sweep {}
 
 /** Values around the circle, from the start of the sweep to its end. */
-export interface AngleLinearAxis extends Omit<LinearAxis, 'title' | 'percent' | 'labelAngle'>, Sweep {}
+export interface AngleLinearAxis extends Omit<ContinuousAxisBase, 'title' | 'labelAngle'>, Sweep {}
 
 /** The hole in the middle, as a share of the radius, from 0 to 0.95. Defaults to 0. */
 interface Hole {
@@ -182,7 +183,7 @@ interface Hole {
 }
 
 /** Values out from the centre, from 0 unless `min` is set. */
-export interface RadiusLinearAxis extends Omit<LinearAxis, 'title' | 'percent' | 'labelAngle'>, Hole {
+export interface RadiusLinearAxis extends Omit<ContinuousAxisBase, 'title' | 'labelAngle'>, Hole {
   /**
    * Gridlines as polygons through the spokes, or as circles. Defaults to `polygon` when every series
    * is a radar, else `circle`. A polygon needs a band angle axis.
@@ -204,7 +205,7 @@ export interface GaugeAxes {
  * unless `min` or `max` leaves it out. A whole turn
  * (`startAngle` 0, `endAngle` 360) makes a clock or a compass.
  */
-export interface GaugeAxis extends Omit<LinearAxis, 'title' | 'percent' | 'grid' | 'labelAngle'>, Sweep {
+export interface GaugeAxis extends Omit<ContinuousAxisBase, 'title' | 'grid' | 'labelAngle'>, Sweep {
   /**
    * Coloured stretches of the dial, such as green, amber and red, in order and not overlapping: each
    * `from` below its `to`, and at or above the previous band's `to`. At most 100.
@@ -220,7 +221,7 @@ export interface GaugeBand {
 }
 
 /** A cartesian axis. Polar and gauge axes are band or linear only. */
-export type Axis = BandAxis | LinearAxis | TimeAxis | LogAxis | SqrtAxis;
+export type Axis = BandAxis | LinearAxis | TimeAxis | LogAxis | SqrtAxis | RankAxis;
 
 export interface BandAxis {
   type: 'band';
@@ -242,7 +243,11 @@ export interface BandAxis {
   labelAngle?: number | undefined;
 }
 
-export interface LinearAxis {
+/**
+ * The keys every axis made from a linear one shares: the polar, gauge, colour and timeline axes, and the
+ * log and square-root axes. `LinearAxis` adds what a cartesian value axis stacks with.
+ */
+interface ContinuousAxisBase {
   type: 'linear';
   title?: string | undefined;
   /**
@@ -263,11 +268,6 @@ export interface LinearAxis {
    * the outermost tick or value. 1 to 1,000 ticks. Not with `step`.
    */
   ticks?: readonly (number | AxisTick)[] | undefined;
-  /**
-   * Stacks on this axis show each value as its share of the stack's total. Only bar and area series
-   * may use it, on a chart with a band axis.
-   */
-  percent?: boolean | undefined;
   /** Gridlines across the plot at each tick. Defaults to true, except on `y2`. */
   grid?: boolean | undefined;
   hidden?: boolean | undefined;
@@ -279,23 +279,50 @@ export interface LinearAxis {
   format?: NumberFormat | undefined;
 }
 
+export interface LinearAxis extends ContinuousAxisBase {
+  /**
+   * Stacks on this axis show each value as its share of the stack's total. Only bar and area series
+   * may use it, on a chart with a band axis.
+   */
+  percent?: boolean | undefined;
+  /**
+   * Where the areas on this axis stand: on 0 (`zero`, the default), centred on 0 (`silhouette`), or
+   * on a baseline that keeps their slopes as flat as it can (`wiggle`): a stream graph. Only area
+   * series may use a baseline other than `zero`, none of them negative, and not with `percent`.
+   */
+  baseline?: StackBaseline | undefined;
+}
+
 /**
  * Values spaced by their base-10 logarithm, so each power of ten takes the same length: for data
  * that spans several of them. Only values above 0 can be shown, from 1e-20 up; bars, areas and percent
  * stacks stand on 0, so a log axis cannot hold them. Free ends round out to powers of ten. Ticks are at
  * 1, 2 and 5 times the powers of ten, or every one to nine times, or the powers alone, as the length
- * allows; it takes no `step` or `percent`.
+ * allows; it takes no `step`, `percent` or `baseline`.
  */
-export interface LogAxis extends Omit<LinearAxis, 'type' | 'step' | 'percent'> {
+export interface LogAxis extends Omit<ContinuousAxisBase, 'type' | 'step'> {
   type: 'log';
 }
 
 /**
  * Values spaced by their square root, signed so negative values mirror positive ones: the area of a
- * bubble or bar grows with its value. Ticks are a linear axis' ticks. It takes no `percent`.
+ * bubble or bar grows with its value. Ticks are a linear axis' ticks. It takes no `percent` or `baseline`.
  */
-export interface SqrtAxis extends Omit<LinearAxis, 'type' | 'percent'> {
+export interface SqrtAxis extends Omit<ContinuousAxisBase, 'type'> {
   type: 'sqrt';
+}
+
+/**
+ * Ranks, for bump series: 1 at the top down to the last rank a series takes, or to an annotation
+ * placed past it, at most 100, with a tick at each. Only a chart's y axis can be one, with a band x
+ * axis, and only bump series are drawn on it; it takes no ends, step, ticks or format.
+ */
+export interface RankAxis {
+  type: 'rank';
+  title?: string | undefined;
+  grid?: boolean | undefined;
+  hidden?: boolean | undefined;
+  labelAngle?: number | undefined;
 }
 
 export const TIME_UNITS = ['millisecond', 'second', 'minute', 'hour', 'day', 'week', 'month', 'year'] as const;
@@ -349,12 +376,18 @@ export interface NumberFormat {
   suffix?: string | undefined;
 }
 
-export const CURVES = ['linear', 'monotone', 'step', 'step-before', 'step-after'] as const;
+export const STACK_BASELINES = ['zero', 'silhouette', 'wiggle'] as const;
+
+/** What the areas on a value axis stand on: 0, a centre line at 0, or d3's wiggle (a stream graph). */
+export type StackBaseline = (typeof STACK_BASELINES)[number];
+
+export const CURVES = ['linear', 'monotone', 'step', 'step-before', 'step-after', 'bump'] as const;
 
 /**
  * How a line or area joins its points. `monotone` is smooth and never overshoots the data; the steps
  * change value halfway between points (`step`), at the point (`step-before`) or at the next point
- * (`step-after`).
+ * (`step-after`); `bump` leaves and reaches each point level along the band axis, turning halfway
+ * between them, as d3-shape's `curveBumpX` does (`curveBumpY` where the bands run down the chart).
  */
 export type Curve = (typeof CURVES)[number];
 
@@ -430,11 +463,42 @@ export interface LineSeries extends ValueSeries {
 
 export interface AreaSeries extends ValueSeries {
   type: 'area';
-  /** One value per category; `null` leaves a gap. Stacked values must not be negative. */
+  /**
+   * One value per category; `null` leaves a gap. Stacked values, and values on a `baseline` other than
+   * `zero`, must not be negative.
+   */
   data: readonly (number | null)[];
   stack?: string | undefined;
   /** Areas of one stack must share it. */
   curve?: Curve | undefined;
+}
+
+export const BUMP_DISPLAYS = ['line', 'area'] as const;
+
+/** The curves a bump series may take: `bump`, its default, or `linear`. */
+export const BUMP_CURVES = ['bump', 'linear'] as const;
+
+/** How a bump series draws its ranks: as a line, or as a band as thick as its value. */
+export type BumpDisplay = (typeof BUMP_DISPLAYS)[number];
+
+/**
+ * A bump chart: in each category of a band x axis, every bump series with a value is ranked, the
+ * largest first and equal values in series order, and drawn at its rank on a `rank` y axis. `display:
+ * 'area'` draws a band centred on each rank in place of a line: 0.8 of a rank thick at the largest
+ * value of the chart's bump series, a line's included, and in proportion below it; a negative value is
+ * an error. A series cannot stack or use `y2`.
+ */
+export interface BumpSeries extends SeriesBase {
+  type: 'bump';
+  /** One value per category; `null` leaves the category without a rank and a gap in the line. */
+  data: readonly (number | null)[];
+  /** Defaults to `line`. */
+  display?: BumpDisplay | undefined;
+  /** `bump` (the default) or `linear`. */
+  curve?: (typeof BUMP_CURVES)[number] | undefined;
+  symbol?: Marker | undefined;
+  /** As a line series' `dash`; only with `display: 'line'`, as bands take none. */
+  dash?: readonly number[] | undefined;
 }
 
 export interface RangeAreaSeries extends ValueSeries {
@@ -472,7 +536,7 @@ export interface TimelineAxes {
  */
 export type TimelineAxis =
   | (Omit<TimeAxis, 'title' | 'grid' | 'labelAngle'> & { path?: TimelinePath | undefined })
-  | (Omit<LinearAxis, 'title' | 'grid' | 'labelAngle' | 'percent'> & { path?: TimelinePath | undefined });
+  | (Omit<ContinuousAxisBase, 'title' | 'grid' | 'labelAngle'> & { path?: TimelinePath | undefined });
 
 /**
  * The track a timeline is laid along, earliest first: a straight `line` across the chart (the
@@ -859,6 +923,7 @@ export type Series =
   | HistogramSeries
   | LineSeries
   | AreaSeries
+  | BumpSeries
   | RangeAreaSeries
   | IntervalSeries
   | XRangeSeries

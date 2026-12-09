@@ -309,8 +309,11 @@ THIS SOFTWARE.
 ```
 
 The edge bundling's curve in `src/bundle-curve.ts` (drawing each point towards the straight line
-between the ends, then the basis spline through them) is ported from `curveBundle` and `curveBasis`
-in the following package. Its notice:
+between the ends, then the basis spline through them) is ported from `curveBundle` and `curveBasis`,
+the stream graph baselines in `src/stack.ts` (centring each category's stack on 0, and moving the
+baseline to keep the layers' slopes level) from `stackOffsetSilhouette` and `stackOffsetWiggle`, and
+the bump curve in `src/curves.ts` (cubic segments with both control points halfway along) from
+`curveBumpX`, in the following package. Its notice:
 
 ## d3-shape 3.2.1
 

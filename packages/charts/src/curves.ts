@@ -26,7 +26,7 @@ export function areaPath(top: readonly Point[], bottom: readonly Point[], curve:
  * for a curve that bends between them.
  */
 export function straightPoints(points: readonly Point[], curve: Curve, horizontal: boolean): Point[] | undefined {
-  if (curve === 'monotone') {
+  if (curve === 'monotone' || curve === 'bump') {
     return undefined;
   }
   return [points[0]!, ...commands(points, curve).map((command) => command.to)].map(([along, value]) =>
@@ -50,7 +50,22 @@ function commands(points: readonly Point[], curve: Curve): Command[] {
       return points.slice(1).flatMap((to, i) => [{ to: [to[0], points[i]![1]] as Point }, { to }]);
     case 'monotone':
       return monotone(points);
+    case 'bump':
+      return bump(points);
   }
+}
+
+/**
+ * Cubic segments that leave each point level and reach the next one level, with both control points
+ * halfway along: d3-shape 3.2.1's `curveBumpX` (Copyright 2010-2026 Mike Bostock, ISC; see
+ * THIRD_PARTY_NOTICES.md), along the band axis. Arithmetic only.
+ */
+function bump(points: readonly Point[]): Command[] {
+  return points.slice(1).map((to, i) => {
+    const [along, value] = points[i]!;
+    const middle = (along + to[0]) / 2;
+    return { to, controls: [[middle, value], [middle, to[1]]] };
+  });
 }
 
 /**
