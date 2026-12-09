@@ -18,7 +18,7 @@ const descriptions: Record<string, string> = {
   '/docs/accessibility/':
     'Make BorrowdaleJS charts understandable with accessible descriptions, data alternatives and clear labels. Learn the current limitations.',
   '/docs/charts/':
-    'BorrowdaleJS chart API: cartesian, polar, statistical, financial, unit, Venn, hierarchy, Voronoi and graph charts, heatmaps and word clouds, in SVG or Canvas.',
+    'BorrowdaleJS chart API: cartesian, polar, statistical, financial, unit, Venn, hierarchy, Voronoi, graph and parallel charts, heatmaps and word clouds.',
   '/docs/core/':
     'BorrowdaleJS drawing API: seeded shapes, sketch styles, SVG paths, Canvas rendering and geometry primitives.',
   '/docs/text/':

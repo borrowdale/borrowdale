@@ -27,7 +27,7 @@ const MAX_EDGES = { sankey: 100, chord: 150, arc: 400, network: 600, tangledTree
 /** The most room, in units, between the nodes of a sankey column, or around a chord diagram's ring. */
 const MAX_PADDING = 50;
 /** The room between nodes when the spec gives none: d3-sankey's, and a little less around a ring. */
-const DEFAULT_PADDING = { sankey: 8, chord: 4 } as const;
+export const DEFAULT_PADDING = { sankey: 8, chord: 4 } as const;
 
 /** How a sankey places each node along the flow, as d3-sankey's `nodeAlign` does. */
 const ALIGNS = ['justify', 'start', 'center', 'end'] as const;

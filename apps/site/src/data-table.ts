@@ -1,4 +1,4 @@
-import { bumpRanks, hierarchyPath, type BumpSeries, type CellPlace, type ChartSpec, type ChartValue, type HistogramSeries, type RelationshipSeries, type StackBaseline, type TreeNode } from '@borrowdale/charts';
+import { bumpRanks, hierarchyPath, type BumpSeries, type CellPlace, type ChartSpec, type ChartValue, type HistogramSeries, type ParallelDimension, type RelationshipSeries, type StackBaseline, type TreeNode } from '@borrowdale/charts';
 import { escape } from './drawing';
 
 type FitMethod = NonNullable<Extract<RelationshipSeries, { display: 'regression' }>['method']>;
@@ -23,6 +23,12 @@ const axisFields = (spec: ChartSpec) => (spec as unknown as { axes?: Record<stri
 const axesOf = (spec: ChartSpec) => Object.values(axisFields(spec));
 /** One of a chart's axes by its key, such as `x`, whichever kind of axis it is. */
 export const axisOf = (spec: ChartSpec, key: string): AxisFields | undefined => axisFields(spec)[key];
+// The dimensions of a parallel chart, read as the chart reads them, from `axes.dimensions`; none on
+// any other chart.
+function dimensionsOf(spec: ChartSpec): readonly ParallelDimension[] {
+  const axes = spec.axes;
+  return axes !== undefined && 'dimensions' in axes ? axes.dimensions : [];
+}
 // The categories a series of plain values is drawn against, from whichever axis is the band axis.
 function categoriesOf(spec: ChartSpec): readonly string[] {
   return axesOf(spec).find((axis) => axis.type === 'band')?.categories ?? [];
@@ -49,12 +55,14 @@ function histogramRows(
 // whose axes drop the thousands separator, as a year axis does, has none in its table either.
 export function dataRows(spec: ChartSpec) {
   const categories = categoriesOf(spec);
-  const useGrouping = axesOf(spec).every((axis) => axis.format?.thousandsSeparator !== '');
+  // A parallel chart's dimensions are its axes.
+  const useGrouping = [...axesOf(spec), ...dimensionsOf(spec)].every((axis) => !('format' in axis) || axis.format?.thousandsSeparator !== '');
   const format = new Intl.NumberFormat('en', { maximumFractionDigits: 2, useGrouping }).format;
   // Bump series are ranked against each other, as the chart ranks them.
   const bumps = spec.series.filter((series): series is BumpSeries => series.type === 'bump');
   const ranks = new Map(bumpRanks(bumps).map((rank, i) => [bumps[i]!, rank]));
-  return spec.series.flatMap((series) => seriesRows(series, categories, format, ranks));
+  const dimensions = dimensionsOf(spec);
+  return spec.series.flatMap((series) => seriesRows(series, categories, format, ranks, dimensions));
 }
 // The rows of one series; a new series type fails to compile until it has its rows here.
 function seriesRows(
@@ -62,6 +70,7 @@ function seriesRows(
   categories: readonly string[],
   format: (value: number) => string,
   ranks: ReadonlyMap<BumpSeries, readonly (number | null)[]>,
+  dimensions: readonly ParallelDimension[],
 ): string[][] {
   const named = (items: readonly { name: string; value: number }[]) => items.map((item) => [series.name, item.name, format(item.value)]);
   switch (series.type) {
@@ -106,6 +115,13 @@ function seriesRows(
       // The chart shows ranks, not values, so each row gives both: the value and the rank it was drawn at.
       return series.data.map((value, i) => [series.name, categories[i] ?? String(i + 1),
         value === null ? 'No data' : `${format(value)} (rank ${ranks.get(series)![i]})`]);
+    case 'parallelCoordinates':
+      // A row named as its tooltip names it, with every value beside its dimension's name.
+      return series.data.map((row, i) => [series.name, row.name ?? `Row ${i + 1}`,
+        row.values.map((value, k) => `${dimensions[k]!.name} ${value === null ? 'No data' : typeof value === 'number' ? format(value) : value}`).join(', ')]);
+    case 'parallelSets':
+      // A row named by its category of each dimension, as a row of parallel coordinates names its values.
+      return series.data.map((row) => [series.name, row.values.map((value, k) => `${dimensions[k]!.name} ${value}`).join(', '), format(row.count ?? 1)]);
     case 'horizon':
       // Its band axis lists the rows, so each point is named by its x; a gap has none.
       return series.data.map((point) => (point === null ? [series.name, '', 'No data'] : [series.name, written(point[0], format), written(point[1], format)]));

@@ -4,7 +4,7 @@ BorrowdaleJS code is licensed under the [MIT License](../../../LICENSE). The bun
 
 ## Incorporated code
 
-The drawing engine includes work derived from rough.js, hachure-fill, points-on-curve, points-on-path, path-data-parser and fdlibm. The chart tick logic incorporates work from d3-array, the hierarchy layouts are ported from d3-hierarchy, the Voronoi charts from delaunator, robust-predicates, d3-delaunay, d3-polygon and d3-voronoi-map, the sankey and chord layouts from d3-sankey and d3-chord, the network layout from d3-force and d3-quadtree, and the edge bundling's curve, the stream graphs' offsets and the bump curve from d3-shape.
+The drawing engine includes work derived from rough.js, hachure-fill, points-on-curve, points-on-path, path-data-parser and fdlibm. The chart tick logic incorporates work from d3-array, the hierarchy layouts are ported from d3-hierarchy, the Voronoi charts from delaunator, robust-predicates, d3-delaunay, d3-polygon and d3-voronoi-map, the sankey and chord layouts from d3-sankey and d3-chord, the sankey's port laying out parallel sets too, the network layout from d3-force and d3-quadtree, and the edge bundling's curve, the stream graphs' offsets and the bump curve from d3-shape.
 
 - [Drawing engine notices](../../../packages/core/THIRD_PARTY_NOTICES.md)
 - [Chart notices](../../../packages/charts/THIRD_PARTY_NOTICES.md)
@@ -21,11 +21,15 @@ The three dashboards use saved snapshots retrieved on 29 October 2026. They reta
 - **NASA GISS:** GISTEMP v4 global land–ocean temperature anomalies. The source states no data licence; it asks for credit to NASA's Goddard Institute for Space Studies (or NASA GISS/GISTEMP) and for citations of the GISTEMP page, with its access date, and of [Lenssen et al. (2024)](https://doi.org/10.1029/2023JD040179). [Dataset source](https://data.giss.nasa.gov/gistemp/).
 - **USGS:** M4.5+ 30-day earthquake feed, USGS-produced public-domain data. [Feed documentation](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php).
 
+The gallery's parallel sets example counts the Titanic's passengers and crew.
+
+- **British Wreck Commissioner's inquiry, 1912:** the people saved, and on board, by class, sex and age, from the report's "Numbers saved". The report was published in 1912, and Project Gutenberg distributes its reprint as public domain in the United States. The example uses its counts and leaves out the combinations with nobody in them. [Report, as reprinted in US Senate Document No. 933](https://www.gutenberg.org/ebooks/39415).
+
 ## Data stories
 
 Each data story's page names its source and method, and its source archive includes them.
 
-- **Palmer Station LTER:** penguin measurements by Kristen Gorman and Palmer Station LTER, distributed as palmerpenguins by Horst, Hill and Gorman, CC0. [Dataset source](https://allisonhorst.github.io/palmerpenguins/).
+- **Palmer Station LTER:** penguin measurements by Kristen Gorman and Palmer Station LTER, distributed as palmerpenguins by Horst, Hill and Gorman, CC0. The gallery's parallel coordinates example draws them too. [Dataset source](https://allisonhorst.github.io/palmerpenguins/).
 - **U.S. Energy Information Administration:** domestic crude oil first purchase prices and retail sales of electricity. EIA permits reuse with attribution. [Reuse policy](https://www.eia.gov/about/copyrights_reuse.php).
 - **SunCalc:** daylight estimates calculated with SunCalc 1.9.0, whose code has a BSD licence. The site contains calculated values, not SunCalc's code. [Source and licence](https://github.com/mourner/suncalc/tree/v1.9.0).
 - **IANA Time Zone Database:** civil time rules, in the public domain. [Time zone data](https://www.iana.org/time-zones).

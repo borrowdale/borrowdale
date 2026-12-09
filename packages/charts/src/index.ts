@@ -86,5 +86,16 @@ export type { VennArea, VennSeries } from './venn-series.js';
 export type { BundleEdge, HierarchyDisplay, HierarchyNode, HierarchySeries, TreeNode } from './hierarchy-series.js';
 export type { ChordLinks, GraphDisplay, GraphEdge, GraphNode, GraphSeries, NetworkLinks } from './graph-series.js';
 export type { WordCloudSeries, WordCloudShape, WordCloudWord } from './word-cloud-series.js';
+export type {
+  ParallelAxes,
+  ParallelBandDimension,
+  ParallelCoordinatesRow,
+  ParallelCoordinatesSeries,
+  ParallelDimension,
+  ParallelLinearDimension,
+  ParallelLogDimension,
+  ParallelSetsRow,
+  ParallelSetsSeries,
+} from './parallel-series.js';
 export { hierarchyPath } from './hierarchy-walk.js';
 export { bumpRanks } from './bump.js';

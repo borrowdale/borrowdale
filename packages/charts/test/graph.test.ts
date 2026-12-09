@@ -4,6 +4,7 @@ import type { Point } from '@borrowdale/core';
 import { PAD } from '../src/frame.js';
 import { legendEntries } from '../src/layout.js';
 import { arrowShapes } from '../src/network.js';
+import { band } from '../src/sankey.js';
 import { checkChart } from '../src/validate.js';
 import { labelsOutside, laying, overlappingTexts, pathCounts, placedTexts, placesOf, pointsOnCurves, pointsOutside, shapesOf, titles } from './support/layout.js';
 
@@ -38,6 +39,10 @@ const curveMiddle = (layout: ChartLayout, title: string): Point => {
   return [(x0! + 3 * x1! + 3 * x2! + x3!) / 8, (y0! + 3 * y1! + 3 * y2! + y3!) / 8];
 };
 const drawn = (spec: ChartSpec) => layoutChart(spec).nodes;
+// A band's ends and width, fractional, and a frame whose flow runs along x.
+const FRACTIONAL_LINK = { from: 24.5, to: 100.25, y0: 10.3, y1: 40.7, width: 5.5 };
+const alongX = (across: number, along: number): Point => [along, across];
+const FRACTIONAL_BAND = 'M24.5 7.55 C62.38 7.55 62.38 37.95 100.25 37.95 L100.25 43.45 C62.38 43.45 62.38 13.05 24.5 13.05 Z';
 // The places of names on a square chart of 400 with no title or legend, turned over, mirrored and flipped.
 const transposed = (points: readonly Point[]) => points.map(([x, y]) => [y, x]);
 const mirrored = (points: readonly Point[]) => points.map(([x, y]) => [400 - x, y]);
@@ -335,6 +340,12 @@ describe('graph displays', () => {
 });
 
 describe('sankey', () => {
+  // From 24.5 to 100.25 along the flow, 5.5 wide, its middle at 10.3 and then 40.7 across it: each side
+  // is the cubic with both control points halfway, at 62.375, written to two decimals.
+  it('draws a band as two cubics halfway between its ends, its width apart', () => {
+    expect(band(FRACTIONAL_LINK, alongX).shape).toEqual({ kind: 'path', d: FRACTIONAL_BAND });
+  });
+
   it('draws a flow running down as one running right, turned over', () => {
     expect(placesOf(layoutChart(graph('sankey', CHAIN, { direction: 'down' })), 'A')).toEqual(transposed(placesOf(layoutChart(graph('sankey', CHAIN)), 'A')));
   });

@@ -15,6 +15,7 @@ import gridCases from '../../examples/grid-cases.json';
 import proportionCases from '../../examples/proportion-cases.json';
 import hierarchyCases from '../../examples/hierarchy-cases.json';
 import graphCases from '../../examples/graph-cases.json';
+import parallelCases from '../../examples/parallel-cases.json';
 import type { ChartSpec } from '@borrowdale/charts';
 
 // The gallery's chart examples with a name, and the spec the gallery holds under it.
@@ -79,7 +80,7 @@ describe('gallery coverage and actual rendering', () => {
   // circle packing, or packed bubbles where it packs leaves alone, and an upward icicle a flame graph, and
   // a tree by the chart it makes. A Voronoi series is tagged by what it draws, a graph by the diagram it
   // makes, and a word cloud by name. Areas on a baseline other than 0 make a stream graph, and a bump
-  // series is tagged by the chart it makes.
+  // series is tagged by the chart it makes; parallel coordinates and parallel sets by name.
   it.each([
     ['heatmap', 'heatmap'],
     ['punch-card', 'circle heatmap'],
@@ -135,6 +136,8 @@ describe('gallery coverage and actual rendering', () => {
     ['stream-graph-silhouette', 'stream graph'],
     ['bump-chart', 'bump chart'],
     ['area-bump-chart', 'area bump chart'],
+    ['parallel-coordinates', 'parallel coordinates'],
+    ['parallel-sets', 'parallel sets'],
   ])('tags the example %s as %s', (name, tag) => {
     expect(galleryTag(name)).toBe(tag);
   });
@@ -153,7 +156,7 @@ describe('gallery coverage and actual rendering', () => {
     expect(timeCases.length).toBeGreaterThan(0);
   });
 
-  it.each([...timeCases, ...statisticalCases, ...gridCases, ...proportionCases, ...hierarchyCases, ...graphCases, ...storyExamples])('includes the $name composition in the editable gallery', ({ name, spec }) => {
+  it.each([...timeCases, ...statisticalCases, ...gridCases, ...proportionCases, ...hierarchyCases, ...graphCases, ...parallelCases, ...storyExamples])('includes the $name composition in the editable gallery', ({ name, spec }) => {
     expect(galleryCharts(name)).toHaveLength(1);
     expect(gallerySpec(name)).toEqual(spec);
     expect(executeExample(editorCode(galleryCharts(name)[0]!))).toContain('<svg');
@@ -251,6 +254,8 @@ describe('gallery coverage and actual rendering', () => {
         'hierarchy',
         'graph',
         'wordCloud',
+        'parallelCoordinates',
+        'parallelSets',
       ].sort(),
     );
     expect([...new Set(examples.filter((x) => x.category === 'shapes').map((x) => x.tag))].sort()).toEqual(

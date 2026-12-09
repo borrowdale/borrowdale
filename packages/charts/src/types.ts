@@ -8,13 +8,15 @@ import type { VennSeries } from './venn-series.js';
 import type { HierarchySeries } from './hierarchy-series.js';
 import type { GraphSeries } from './graph-series.js';
 import type { WordCloudSeries } from './word-cloud-series.js';
+import type { ParallelAxes, ParallelCoordinatesSeries, ParallelSetsSeries } from './parallel-series.js';
 
 /**
  * A chart, as plain data that can come from JSON. Its series' type picks its coordinate system, and
  * every series must draw in the same one, with that system's axes: `x` and `y` for cartesian
  * series, `angle` (and optionally `radius`) for polar series (radar, rose, radial bar, polar line,
- * area and scatter), optionally `angle` for a gauge, optionally `time` for a timeline, none for a
- * pie, a Venn diagram, a hierarchy, a graph or a word cloud.
+ * area and scatter), optionally `angle` for a gauge, optionally `time` for a timeline, `dimensions`
+ * for parallel coordinates and parallel sets, none for a pie, a Venn diagram, a hierarchy, a graph or
+ * a word cloud.
  */
 export interface ChartSpec {
   width: number;
@@ -38,7 +40,7 @@ export interface ChartSpec {
    * `fillWeight` 0 to 100.
    */
   style?: SketchStyle | undefined;
-  axes?: CartesianAxes | PolarAxes | GaugeAxes | TimelineAxes | undefined;
+  axes?: CartesianAxes | PolarAxes | GaugeAxes | TimelineAxes | ParallelAxes | undefined;
   /** Up to 100 Cartesian annotations. Numeric coordinates contribute to automatic domains. */
   annotations?: readonly Annotation[] | undefined;
   /**
@@ -947,7 +949,9 @@ export type Series =
   | VennSeries
   | HierarchySeries
   | GraphSeries
-  | WordCloudSeries;
+  | WordCloudSeries
+  | ParallelCoordinatesSeries
+  | ParallelSetsSeries;
 
 export type SeriesType = Series['type'];
 
