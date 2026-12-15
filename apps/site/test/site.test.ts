@@ -39,6 +39,14 @@ describe('static website routes and shared documentation', () => {
   it.each(stories)('credits the data of the $slug story on the License & credits page', ({ licenceCredit }) => {
     expect(documentPage('/license/')).toContain(licenceCredit);
   });
+  // The World Bank and GeoNames data are CC BY 4.0, which asks for a link to the licence.
+  it('links the licence of the New Year story’s CC BY 4.0 data on the License & credits page', () => {
+    expect(documentPage('/license/')).toContain('href="https://creativecommons.org/licenses/by/4.0/"');
+  });
+  // The New Year story draws on three sources, and each is credited there.
+  it.each(['SP.POP.TOTL', 'GeoNames', 'IANA Time Zone Database'])('credits %s, a New Year story source, on the License & credits page', (credit) => {
+    expect(documentPage('/license/')).toContain(credit);
+  });
   it('renders whole-card links to static playground pages', () => {
     const html = pageHtml('/playground/');
     expect(html).toContain('href="/playground/charts/bars-grouped/"');

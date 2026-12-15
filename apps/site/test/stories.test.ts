@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { layoutChart, type ChartSpec } from '@borrowdale/charts';
 import { allPaths, pageHtml, route } from '../src/pages';
 import { stories, storyPath, findStory, storyCharts, type Story } from '../src/stories';
-import { seriesNamed, values, points, bands, spans, milestones, lineAt, at, pinned, axisLabel } from '../src/stories/shared';
+import { seriesNamed, values, points, bands, spans, milestones, lineAt, at, pinned, axisLabel, leaves, setRows } from '../src/stories/shared';
 import { archiveName, storyPage, storyState } from '../src/story-page';
 import { chartView } from '../src/chart-view';
 import { axisOf } from '../src/data-table';
@@ -59,6 +59,24 @@ const datedSpan = { ...xy, series: [{ type: 'xRange', name: 'Days', data: [{ row
 const datedMilestone = { ...xy, series: [{ type: 'xRange', name: 'Days', data: [{ row: 'A', from: '2026-01-01' }] }] } as unknown as ChartSpec;
 const endless = { ...gap, series: [{ type: 'bar', name: 'Sales', data: [Infinity] }] } as unknown as ChartSpec;
 const titled: ChartSpec = { ...gap, title: 'Drawn title' };
+const valuelessLeaf = {
+  width: 400,
+  height: 300,
+  series: [{ type: 'hierarchy', name: 'Tree', display: 'sunburst', data: { name: 'Root', children: [{ name: 'Leaf' }] } }],
+} as unknown as ChartSpec;
+const twoDimensions = { dimensions: [{ name: 'A', type: 'band', categories: ['x'] }, { name: 'B', type: 'band', categories: ['y'] }] };
+const wordCount = {
+  width: 400,
+  height: 300,
+  axes: twoDimensions,
+  series: [{ type: 'parallelSets', name: 'Rows', data: [{ values: ['x', 'y'], count: '2' }] }],
+} as unknown as ChartSpec;
+const uncounted = {
+  width: 400,
+  height: 300,
+  axes: twoDimensions,
+  series: [{ type: 'parallelSets', name: 'Rows', data: [{ values: ['x', 'y'] }] }],
+} as unknown as ChartSpec;
 const lock = (s: Story) =>
   JSON.parse(readFileSync(new URL(`../../examples/data-stories/${s.slug}/package-lock.json`, import.meta.url), 'utf8')) as {
     packages: Record<string, { version?: string }>;
@@ -107,6 +125,8 @@ const marked: Story = {
   credit: markup,
   packages: { version: markup, names: [markup] },
 };
+// A story whose figure has one chart; every real story has two or none.
+const oneChart: Story = { ...penguins, charts: [{ name: 'one-chart', title: 'One chart', note: 'A note.', spec: gap }] };
 
 describe('data story pages', () => {
   it.each(stories)('routes $slug to a story page with its title', (s) => {
@@ -133,6 +153,14 @@ describe('data story pages', () => {
 
   it('puts the code of each story chart under it', () => {
     expect(page('apollo-11-timeline')).toContain('<summary>View chart code');
+  });
+
+  it.each([
+    ['apollo-11-timeline', 'apollo-11-mission'],
+    ['new-year-midnights', 'new-year-population'],
+    ['argentina-france-2022', 'argentina-france-goals'],
+  ])('draws on the %s page its %s chart', (slug, name) => {
+    expect(page(slug)).toContain(`href="/playground/charts/${name}/">Edit in the playground →</a>`);
   });
 
   it('links each story chart to its page in the playground', () => {
@@ -192,7 +220,7 @@ describe('data story pages', () => {
   });
 
   it('shows the code of a figure with one chart', () => {
-    expect(storyPage({ ...story('apollo-11-timeline'), charts: [at(story('apollo-11-timeline').charts, 1)] })).toContain('<h2 id="code-title">The charts and their code</h2>');
+    expect(storyPage(oneChart)).toContain('<h2 id="code-title">The charts and their code</h2>');
   });
 
   it('writes code spans in a story’s text', () => {
@@ -319,8 +347,32 @@ describe('data story values', () => {
     expect(rowsOf('virginia-electricity', 'Annual commercial electricity sales, TWh')).toContainEqual(['2025', '86.62']);
   });
 
-  it('gives Mbappé his three goals of the final among the finalists’ goals in Qatar', () => {
-    expect(rowsOf('argentina-france-2022', 'Goals in Qatar by scorer and round')).toContainEqual(['France', 'Mbappé', 'Final', '3']);
+  // 31 goals: Argentina 15, with Messi's 7, and France 16, with Mbappé's 8, as the story states.
+  it('gives every goal both finalists scored in Qatar', () => {
+    expect(rowsOf('argentina-france-2022', 'Goals in Qatar by scorer and round')).toEqual([
+      ['Argentina', 'Messi', 'Group stage', '2'],
+      ['Argentina', 'Messi', 'Round of 16', '1'],
+      ['Argentina', 'Messi', 'Quarter-final', '1'],
+      ['Argentina', 'Messi', 'Semi-final', '1'],
+      ['Argentina', 'Messi', 'Final', '2'],
+      ['Argentina', 'Álvarez', 'Group stage', '1'],
+      ['Argentina', 'Álvarez', 'Round of 16', '1'],
+      ['Argentina', 'Álvarez', 'Semi-final', '2'],
+      ['Argentina', 'Di María', 'Final', '1'],
+      ['Argentina', 'Fernández', 'Group stage', '1'],
+      ['Argentina', 'Mac Allister', 'Group stage', '1'],
+      ['Argentina', 'Molina', 'Quarter-final', '1'],
+      ['France', 'Mbappé', 'Group stage', '3'],
+      ['France', 'Mbappé', 'Round of 16', '2'],
+      ['France', 'Mbappé', 'Final', '3'],
+      ['France', 'Giroud', 'Group stage', '2'],
+      ['France', 'Giroud', 'Round of 16', '1'],
+      ['France', 'Giroud', 'Quarter-final', '1'],
+      ['France', 'Hernández', 'Semi-final', '1'],
+      ['France', 'Kolo Muani', 'Semi-final', '1'],
+      ['France', 'Rabiot', 'Group stage', '1'],
+      ['France', 'Tchouaméni', 'Quarter-final', '1'],
+    ]);
   });
 
   it('gives a tie won on penalties its shoot-out', () => {
@@ -347,16 +399,46 @@ describe('data story values', () => {
     ]);
   });
 
-  it('ends the last part of Apollo 11 at splashdown, 195.31 hours after launch', () => {
-    expect(rowsOf('apollo-11-timeline', 'The parts of the mission, in hours since launch')).toContainEqual(['Homebound › Entry', '194.82', '195.31', '0 h 29 min']);
+  // The parts follow one another from liftoff to splashdown, 195.31 hours later, as the finding states.
+  it('gives every part of Apollo 11 in mission order', () => {
+    expect(rowsOf('apollo-11-timeline', 'The parts of the mission, in hours since launch')).toEqual([
+      ['Earth orbit › Launch', '0.00', '0.20', '0 h 12 min'],
+      ['Earth orbit › In Earth orbit', '0.20', '2.84', '2 h 38 min'],
+      ['Outbound › Docking with Eagle', '2.84', '4.28', '1 h 27 min'],
+      ['Outbound › Coast to the Moon', '4.28', '75.83', '71 h 33 min'],
+      ['At the Moon › In orbit', '75.83', '100.20', '24 h 22 min'],
+      ['At the Moon › Descent', '100.20', '102.76', '2 h 34 min'],
+      ['At the Moon › On the Moon › Before', '102.76', '109.13', '6 h 22 min'],
+      ['At the Moon › On the Moon › Hatch open', '109.13', '111.65', '2 h 32 min'],
+      ['At the Moon › On the Moon › After', '111.65', '124.37', '12 h 43 min'],
+      ['At the Moon › Ascent', '124.37', '128.05', '3 h 41 min'],
+      ['At the Moon › In orbit again', '128.05', '135.40', '7 h 21 min'],
+      ['Homebound › Coast to Earth', '135.40', '194.82', '59 h 26 min'],
+      ['Homebound › Entry', '194.82', '195.31', '0 h 29 min'],
+    ]);
   });
 
-  it('gives the moonwalk the hours the intervals give it', () => {
-    expect(rowsOf('apollo-11-timeline', 'The parts of the mission, in hours since launch')).toContainEqual(['At the Moon › On the Moon › Hatch open', '109.13', '111.65', '2 h 32 min']);
+  it('keeps Apollo 11’s sunburst in mission order', () => {
+    expect(seriesNamed(chartNamed('apollo-11-mission'), 'hierarchy', 'Apollo 11')).toMatchObject({ sort: false });
   });
 
-  it('gives the hour of India’s midnight its 1.7 billion people', () => {
-    expect(rowsOf('new-year-midnights', 'People reaching midnight in each hour, millions')).toContainEqual(['8', '13.7', '1,691.7', '9.2', '0.0', '0.0', '0.0', '0.0', '1,714.5']);
+  // Hours 6 to 8, from China's midnight to India's, add up to 3,828.8 million: the finding's "more than 3.8 billion".
+  it('gives the hours from China’s midnight to India’s the people the finding states', () => {
+    expect(rowsOf('new-year-midnights', 'People reaching midnight in each hour, millions').slice(6, 9)).toEqual([
+      ['6', '1,608.9', '0.0', '3.4', '0.0', '0.0', '0.0', '0.0', '1,612.3'],
+      ['7', '489.0', '0.0', '13.0', '0.0', '0.0', '0.0', '0.0', '502.0'],
+      ['8', '13.7', '1,691.7', '9.2', '0.0', '0.0', '0.0', '0.0', '1,714.5'],
+    ]);
+  });
+
+  // Guadeloupe and Martinique, part of France's World Bank population, reach midnight in hour 18.
+  it('counts France’s overseas departments in their own hours', () => {
+    expect(rowsOf('new-year-midnights', 'People reaching midnight in each hour, millions')[18]).toEqual(['18', '0.0', '0.0', '0.8', '0.0', '0.0', '83.1', '2.6', '86.5']);
+  });
+
+  // All hours add up to the 8.19 billion people of the 217 economies, 47% of whom reach midnight in hours 6 to 8.
+  it('adds every hour up to the people the finding counts', () => {
+    expect(rowsOf('new-year-midnights', 'People reaching midnight in each hour, millions')).toContainEqual(['All hours', '2,367.5', '1,692.3', '932.5', '828.0', '1,321.7', '666.6', '383.5', '8,192.1']);
   });
 
   it('scores the six goals of the 2022 final in order', () => {
@@ -392,8 +474,14 @@ describe('data story values', () => {
     { case: 'a milestone at a date', read: milestones.bind(null, datedMilestone, 'Days'), message: 'has "2026-01-01" at 0, not a number' },
     { case: 'an infinite value', read: values.bind(null, endless, 'bar', 'Sales'), message: 'has Infinity at 0, not a number' },
     { case: 'a place the axis has no label for', read: axisLabel.bind(null, gap, 'x', 5), message: 'The x axis has no label at 5' },
+    { case: 'a leaf with no value', read: leaves.bind(null, valuelessLeaf, 'Tree'), message: 'has undefined at 0, not a number' },
+    { case: 'a count written as text', read: setRows.bind(null, wordCount, 'Rows'), message: 'has "2" at 0, not a number' },
   ])('refuses $case', ({ read, message }) => {
     expect(read).toThrow(message);
+  });
+
+  it('reads a parallel sets row with no count as one', () => {
+    expect(setRows(uncounted, 'Rows')).toEqual([{ values: ['x', 'y'], count: 1 }]);
   });
 
   it('refuses a series name the chart does not have', () => {
