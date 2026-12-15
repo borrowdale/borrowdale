@@ -79,6 +79,33 @@ export function renderStory(story, primary, companion) {
       { stroke: rule, strokeWidth: 1.2 });
   }
 
+  function marker(kind, x, y, color) {
+    const paint = { fill: color, stroke: color, strokeWidth: 1, roughness: 0.5 };
+    switch (kind) {
+      case 'circle':
+        shape({ kind: 'circle', cx: x, cy: y, diameter: 9 }, paint);
+        break;
+      case 'square':
+      case 'band':
+        shape({ kind: 'rectangle', x: x - 5, y: y - 5, width: 10, height: 10 }, paint);
+        break;
+      case 'triangle':
+        shape({ kind: 'polygon', points: [[x, y - 7], [x + 6, y + 5], [x - 6, y + 5]] }, paint);
+        break;
+      case 'diamond':
+        shape({ kind: 'polygon', points: [[x, y - 7], [x + 6, y], [x, y + 7], [x - 6, y]] }, paint);
+        break;
+      case 'line':
+      case 'dashed':
+      case 'dotted':
+        shape({ kind: 'line', x1: x - 8, x2: x + 8, y1: y, y2: y },
+          { stroke: color, strokeWidth: 2, strokeLineDash: { dashed: [6, 3], dotted: [2, 3] }[kind] });
+        break;
+      default:
+        throw new Error(`Unknown legend marker: ${kind}`);
+    }
+  }
+
   function chart(spec, x, y, availableWidth, maxHeight = Infinity) {
     const layout = layoutChart({ ...spec, seed: 7 });
     for (const label of layout.labels) {
@@ -106,7 +133,32 @@ export function renderStory(story, primary, companion) {
   divider(y);
   y += 20;
 
-  y += chart(primary, margin, y, contentWidth, 610);
+  // The sunburst is round, so it takes a square beside the key rather than the full width.
+  const chartWidth = 600;
+  const asideX = margin + chartWidth + 35;
+  const asideWidth = width - margin - asideX;
+  let chartY = y;
+  chartY += paragraph(story.top, margin, chartY, chartWidth, 29) + 4;
+  chartY += paragraph(story.unit, margin, chartY, chartWidth, 20, muted) + 10;
+  chartY += chart(primary, margin, chartY, chartWidth, 600);
+
+  let asideY = y + 18;
+  asideY += paragraph(story.key, asideX, asideY, asideWidth, 22) + 12;
+  for (const [kind, name, value, color] of story.entries) {
+    marker(kind, asideX + 8, asideY + 13, color);
+    const valueWidth = measureText(value, { fontSize: 21 }).width;
+    const labelHeight = paragraph(name, asideX + 25, asideY, asideWidth - valueWidth - 39, 21);
+    text(value, width - margin, asideY, 21, ink, 'end');
+    asideY += Math.max(31, labelHeight + 5);
+  }
+  asideY += 18;
+  asideY += paragraph(story.note, asideX, asideY, asideWidth, 22, muted);
+  y = Math.max(chartY, asideY) + 25;
+  divider(y);
+  y += 20;
+  y += paragraph(story.bottom, margin, y, contentWidth, 29) + 4;
+  y += paragraph(story.bottomUnit, margin, y, contentWidth, 20, muted) + 9;
+  y += chart(companion, margin, y, contentWidth, 310);
 
   y += 16;
   y += paragraph(story.foot, margin, y, contentWidth, 20, muted) + 22;

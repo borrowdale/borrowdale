@@ -1,15 +1,35 @@
 {
-  "width": 840, "height": 346, "fontSize": 18,
-  "axes": {
-    "x": { "type": "linear", "min": 100, "max": 126, "step": 4, "title": "Hours since launch", "grid": true },
-    "y": { "type": "band", "categories": ["Eagle on surface", "Hatch open"] }
-  },
-  "legend": "none", "style": { "fillStyle": "hachure", "roughness": 0.7 },
+  "width": 720, "height": 720, "fontSize": 17, "legend": "none",
+  "style": { "fillStyle": "hachure", "roughness": 0.7 },
   "series": [{
-    "type": "xRange", "name": "Mission intervals", "color": "#3d708b", "slotWidth": 0.42,
-    "data": [
-      { "row": "Eagle on surface", "from": 102.761083, "to": 124.366886 },
-      { "row": "Hatch open", "from": 109.125833, "to": 111.653611 }
-    ]
+    "type": "hierarchy", "name": "Apollo 11", "display": "sunburst", "sort": false, "innerRadius": 0.16,
+    "data": {
+      "name": "Apollo 11",
+      "children": [
+        { "name": "Earth orbit", "children": [
+          { "name": "Launch", "value": 0.197036 },
+          { "name": "In Earth orbit", "value": 2.639917 }
+        ] },
+        { "name": "Outbound", "children": [
+          { "name": "Docking with Eagle", "value": 1.447214 },
+          { "name": "Coast to the Moon", "value": 71.546492 }
+        ] },
+        { "name": "At the Moon", "children": [
+          { "name": "In orbit", "value": 24.369342 },
+          { "name": "Descent", "value": 2.561083 },
+          { "name": "On the Moon", "color": "#d55e00", "children": [
+            { "name": "Before", "value": 6.36475 },
+            { "name": "Hatch open", "color": "#cc79a7", "value": 2.527778 },
+            { "name": "After", "value": 12.713275 }
+          ] },
+          { "name": "Ascent", "value": 3.683114 },
+          { "name": "In orbit again", "value": 7.345078 }
+        ] },
+        { "name": "Homebound", "children": [
+          { "name": "Coast to Earth", "value": 59.425117 },
+          { "name": "Entry", "value": 0.489528 }
+        ] }
+      ]
+    }
   }]
 }

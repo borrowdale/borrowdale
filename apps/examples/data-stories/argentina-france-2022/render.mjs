@@ -157,7 +157,7 @@ export function renderStory(story, primary, companion) {
   y += 20;
   y += paragraph(story.bottom, margin, y, contentWidth, 29) + 4;
   y += paragraph(story.bottomUnit, margin, y, contentWidth, 20, muted) + 9;
-  y += chart(companion, margin, y, contentWidth, 310);
+  y += chart(companion, margin, y, contentWidth, 700);
 
   y += 16;
   y += paragraph(story.foot, margin, y, contentWidth, 20, muted) + 22;
