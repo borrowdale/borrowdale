@@ -15,19 +15,19 @@ export const story = {
       "circle",
       "Messi",
       "23, 108",
-      "#e69f00"
+      "#9e6d00"
     ],
     [
       "circle",
       "Di María",
       "36",
-      "#e69f00"
+      "#9e6d00"
     ],
     [
       "diamond",
       "Mbappé",
       "80, 81, 118",
-      "#56b4e9"
+      "#3c7da2"
     ]
   ],
   "note": "The two steps around minute 80 are two separate goals. The second brought France back from 2–0 down.",

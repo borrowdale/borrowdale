@@ -51,7 +51,7 @@ export const argentinaFrance2022: Story = {
     },
   ],
   method:
-    'Every goal Argentina and France scored at the 2022 World Cup comes from OpenFootball’s match records: 15 for Argentina and 16 for France, none of them an own goal. The three group matchdays are one round. Scorers are named by surname; OpenFootball writes Mbappé two ways, and both count as his. In the final, Argentina scored in minutes 23, 36 and 108, France in minutes 80, 81 and 118, and the lead is Argentina’s goals minus France’s after each goal. The shoot-out is a separate score, kept out of both charts. Stoppage time has no place of its own on the axis.',
+    'Every goal Argentina and France scored at the 2022 World Cup comes from OpenFootball’s match records: 15 for Argentina and 16 for France, none of them an own goal. The three group matchdays are one round. Scorers are named by surname, as usually spelt: OpenFootball writes Mbappé two ways, both counted as his, and Hernández without its accent. In the final, Argentina scored in minutes 23, 36 and 108, France in minutes 80, 81 and 118, and the lead is Argentina’s goals minus France’s after each goal. The shoot-out is a separate score, kept out of both charts. Stoppage time has no place of its own on the axis.',
   sources: [
     { label: 'OpenFootball: the 2022 World Cup, at the version used', url: 'https://github.com/openfootball/worldcup.json/blob/0c4b73b3c1fbb877e8274eb321b1ec4d9220a3a4/2022/worldcup.json' },
     { label: 'Licence: CC0 1.0', url: 'https://github.com/openfootball/worldcup.json/blob/0c4b73b3c1fbb877e8274eb321b1ec4d9220a3a4/LICENSE.md' },
