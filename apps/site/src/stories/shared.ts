@@ -68,7 +68,7 @@ export function values(chart: ChartSpec, type: 'bar' | 'area' | 'polarLine', nam
 }
 /** A node of a hierarchy series, as its spec gives it. */
 type Branch = { name: string; value?: number | undefined; children?: readonly Branch[] | undefined };
-/** Each leaf of a hierarchy series, in the order drawn, with the names on its path below the root and its value. */
+/** Each leaf of a hierarchy series, in the spec's order, with the names on its path below the root and its value. */
 export function leaves(chart: ChartSpec, name: string): { path: string[]; value: number }[] {
   const found: { path: string[]; value: number }[] = [];
   const walk = (node: Branch, path: string[]) => {
