@@ -192,11 +192,11 @@ describe('data story pages', () => {
   });
 
   it('shows the code of a figure with one chart', () => {
-    expect(page('apollo-11-timeline')).toContain('<h2 id="code-title">The charts and their code</h2>');
+    expect(storyPage({ ...story('apollo-11-timeline'), charts: [at(story('apollo-11-timeline').charts, 1)] })).toContain('<h2 id="code-title">The charts and their code</h2>');
   });
 
   it('writes code spans in a story’s text', () => {
-    expect(page('apollo-11-timeline')).toContain('<p>An <code>xRange</code> chart draws');
+    expect(page('apollo-11-timeline')).toContain('<p>A <code>hierarchy</code> series with <code>display: &#39;sunburst&#39;</code> draws');
   });
 
   it('escapes a story’s text before writing its code spans', () => {
@@ -342,9 +342,17 @@ describe('data story values', () => {
 
   it('gives Apollo 11’s two intervals their durations', () => {
     expect(rowsOf('apollo-11-timeline', 'Intervals, in hours since launch')).toEqual([
-      ['Eagle on surface', '102.76', '124.37', '21 h 36 min'],
+      ['On the Moon', '102.76', '124.37', '21 h 36 min'],
       ['Hatch open', '109.13', '111.65', '2 h 32 min'],
     ]);
+  });
+
+  it('ends the last part of Apollo 11 at splashdown, 195.31 hours after launch', () => {
+    expect(rowsOf('apollo-11-timeline', 'The parts of the mission, in hours since launch')).toContainEqual(['Homebound › Entry', '194.82', '195.31', '0 h 29 min']);
+  });
+
+  it('gives the moonwalk the hours the intervals give it', () => {
+    expect(rowsOf('apollo-11-timeline', 'The parts of the mission, in hours since launch')).toContainEqual(['At the Moon › On the Moon › Hatch open', '109.13', '111.65', '2 h 32 min']);
   });
 
   it('scores the six goals of the 2022 final in order', () => {

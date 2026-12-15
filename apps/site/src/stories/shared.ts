@@ -66,6 +66,18 @@ export function values(chart: ChartSpec, type: 'bar' | 'polarLine', name: string
   const data: readonly unknown[] = seriesNamed(chart, type, name).data;
   return data.map((value, i) => numberIn(value, name, i));
 }
+/** A node of a hierarchy series, as its spec gives it. */
+type Branch = { name: string; value?: number | undefined; children?: readonly Branch[] | undefined };
+/** Each leaf of a hierarchy series, in the order drawn, with the names on its path below the root and its value. */
+export function leaves(chart: ChartSpec, name: string): { path: string[]; value: number }[] {
+  const found: { path: string[]; value: number }[] = [];
+  const walk = (node: Branch, path: string[]) => {
+    if (node.children) for (const child of node.children) walk(child, [...path, child.name]);
+    else found.push({ path, value: numberIn(node.value, path.join(' › '), found.length) });
+  };
+  walk(seriesNamed(chart, 'hierarchy', name).data, []);
+  return found;
+}
 function pointIn<T>(point: T | null, series: string, at: number): T {
   if (point === null) throw new Error(`The series ${JSON.stringify(series)} has a gap at ${at}, not a point.`);
   return point;
