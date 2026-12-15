@@ -106,7 +106,8 @@ export function renderStory(story, primary, companion) {
   divider(y);
   y += 20;
 
-  // Both panels run the full width: the stream needs it to show each hour, and its legend names the regions.
+  // The stream takes the full width, to show each hour and a legend naming the regions; the five cities
+  // keep their chart's own proportions, so its hour scale is its own.
   y += paragraph(story.top, margin, y, contentWidth, 29) + 4;
   y += paragraph(story.unit, margin, y, contentWidth, 20, muted) + 10;
   y += chart(primary, margin, y, contentWidth, 560);

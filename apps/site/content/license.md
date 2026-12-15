@@ -33,8 +33,8 @@ Each data story's page names its source and method, and its source archive inclu
 - **U.S. Energy Information Administration:** domestic crude oil first purchase prices and retail sales of electricity. EIA permits reuse with attribution. [Reuse policy](https://www.eia.gov/about/copyrights_reuse.php).
 - **SunCalc:** daylight estimates calculated with SunCalc 1.9.0, whose code has a BSD licence. The site contains calculated values, not SunCalc's code. [Source and licence](https://github.com/mourner/suncalc/tree/v1.9.0).
 - **IANA Time Zone Database:** civil time rules, in the public domain. [Time zone data](https://www.iana.org/time-zones).
-- **World Bank:** total population of every economy in 2025 (SP.POP.TOTL) and the economies' regions, CC BY 4.0. [Terms of use](https://datacatalog.worldbank.org/public-licenses).
-- **GeoNames:** the population and time zone of each place of 500 or more people, used to split a country between its time zones, CC BY 4.0. [Data and licence](https://download.geonames.org/export/dump/).
+- **World Bank:** total population of every economy in 2025 (SP.POP.TOTL) and the economies' regions, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Terms of use](https://datacatalog.worldbank.org/public-licenses).
+- **GeoNames:** the population and time zone of each place of 500 or more people, used to split a country between its time zones, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Data](https://download.geonames.org/export/dump/).
 - **NASA:** Apollo by the Numbers, Apollo 11 Timeline. [Event table](https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11i_Timeline.htm).
 - **OpenFootball:** match records for the 2022 World Cup and the 2023/24 Champions League, CC0 1.0. [Project](https://github.com/openfootball).
 
