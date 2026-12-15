@@ -4,34 +4,34 @@ export const story = {
   "section": "Men’s World Cup final",
   "headline": "Mbappé erased Argentina’s lead twice",
   "detail": "France drew level in the 81st minute, then again in the 118th. Argentina won the shoot-out after the match finished 3–3.",
-  "companion": "stages",
+  "companion": "goals",
   "top": "Argentina’s lead, goal by goal",
   "unit": "Goal difference · match minute · shaded region is extra time",
-  "bottom": "The score at each whistle",
-  "bottomUnit": "Argentina in green, France in ochre · shoot-out scored separately",
-  "key": "Scoring minutes",
+  "bottom": "Every goal both finalists scored in Qatar",
+  "bottomUnit": "Team, scorer and round · Mbappé’s three in the final took him to 8, one more than Messi",
+  "key": "Scoring minutes in the final",
   "entries": [
     [
       "circle",
       "Messi",
       "23, 108",
-      "#22685a"
+      "#e69f00"
     ],
     [
       "circle",
       "Di María",
       "36",
-      "#22685a"
+      "#e69f00"
     ],
     [
       "diamond",
       "Mbappé",
       "80, 81, 118",
-      "#98511f"
+      "#56b4e9"
     ]
   ],
   "note": "The two steps around minute 80 are two separate goals. The second brought France back from 2–0 down.",
-  "foot": "The shoot-out finished 4–2. Its kicks are excluded from the match timeline.",
+  "foot": "The final’s shoot-out finished 4–2 to Argentina. Its kicks are excluded from both charts.",
   "credit": "OpenFootball · Qatar 2022 match events · CC0 1.0",
-  "label": "Lusail · 18 Dec 2022"
+  "label": "22 Nov – 18 Dec 2022"
 };

@@ -1,0 +1,234 @@
+{
+  "width": 1100,
+  "height": 700,
+  "fontSize": 17,
+  "legend": "none",
+  "style": {
+    "roughness": 0.5
+  },
+  "axes": {
+    "dimensions": [
+      {
+        "name": "Team",
+        "type": "band",
+        "categories": [
+          "Argentina",
+          "France"
+        ]
+      },
+      {
+        "name": "Scorer",
+        "type": "band",
+        "categories": [
+          "Messi",
+          "Álvarez",
+          "Di María",
+          "Fernández",
+          "Mac Allister",
+          "Molina",
+          "Mbappé",
+          "Giroud",
+          "Hernández",
+          "Kolo Muani",
+          "Rabiot",
+          "Tchouaméni"
+        ]
+      },
+      {
+        "name": "Round",
+        "type": "band",
+        "categories": [
+          "Group stage",
+          "Round of 16",
+          "Quarter-final",
+          "Semi-final",
+          "Final"
+        ]
+      }
+    ]
+  },
+  "series": [
+    {
+      "type": "parallelSets",
+      "name": "Goals",
+      "data": [
+        {
+          "values": [
+            "Argentina",
+            "Messi",
+            "Group stage"
+          ],
+          "count": 2
+        },
+        {
+          "values": [
+            "Argentina",
+            "Messi",
+            "Round of 16"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "Argentina",
+            "Messi",
+            "Quarter-final"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "Argentina",
+            "Messi",
+            "Semi-final"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "Argentina",
+            "Messi",
+            "Final"
+          ],
+          "count": 2
+        },
+        {
+          "values": [
+            "Argentina",
+            "Álvarez",
+            "Group stage"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "Argentina",
+            "Álvarez",
+            "Round of 16"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "Argentina",
+            "Álvarez",
+            "Semi-final"
+          ],
+          "count": 2
+        },
+        {
+          "values": [
+            "Argentina",
+            "Di María",
+            "Final"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "Argentina",
+            "Fernández",
+            "Group stage"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "Argentina",
+            "Mac Allister",
+            "Group stage"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "Argentina",
+            "Molina",
+            "Quarter-final"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "France",
+            "Mbappé",
+            "Group stage"
+          ],
+          "count": 3
+        },
+        {
+          "values": [
+            "France",
+            "Mbappé",
+            "Round of 16"
+          ],
+          "count": 2
+        },
+        {
+          "values": [
+            "France",
+            "Mbappé",
+            "Final"
+          ],
+          "count": 3
+        },
+        {
+          "values": [
+            "France",
+            "Giroud",
+            "Group stage"
+          ],
+          "count": 2
+        },
+        {
+          "values": [
+            "France",
+            "Giroud",
+            "Round of 16"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "France",
+            "Giroud",
+            "Quarter-final"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "France",
+            "Hernández",
+            "Semi-final"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "France",
+            "Kolo Muani",
+            "Semi-final"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "France",
+            "Rabiot",
+            "Group stage"
+          ],
+          "count": 1
+        },
+        {
+          "values": [
+            "France",
+            "Tchouaméni",
+            "Quarter-final"
+          ],
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

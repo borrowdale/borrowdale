@@ -1,6 +1,6 @@
 # Mbappé erased Argentina’s lead twice
 
-Argentina led the 2022 men’s World Cup final 2–0 until the 80th minute. France scored twice in two minutes to draw level. Argentina led again in the 108th minute and France levelled at 3–3 in the 118th. Argentina won the shoot-out 4–2.
+Argentina led the 2022 men’s World Cup final 2–0 until the 80th minute. France scored twice in two minutes to draw level. Argentina led again in the 108th minute and France levelled at 3–3 in the 118th. Argentina won the shoot-out 4–2. Mbappé’s three goals in the final took him to 8 in the tournament, one more than Messi.
 
 This figure is [BorrowdaleJS data story 10](https://borrowdalejs.com/examples/stories/argentina-france-2022/).
 
@@ -14,7 +14,7 @@ node render-svg.mjs out
 ```
 
 `out/10-world-cup.svg` is the published figure, byte for byte. `package-lock.json` pins
-`@borrowdale/core`, `@borrowdale/text` and `@borrowdale/charts` 0.8.0 from npm. The archive on
+`@borrowdale/core`, `@borrowdale/text` and `@borrowdale/charts` 0.14.0 from npm. The archive on
 the story page also holds the figure as SVG and as PNG; the PNG is the SVG exported in a browser.
 
 ## Files
@@ -26,7 +26,7 @@ the story page also holds the figure as SVG and as PNG; the PNG is the SVG expor
 
 ## Data and method
 
-Scoring minutes and the score at each stage come from OpenFootball’s record of the final. Argentina scored in minutes 23, 36 and 108, France in minutes 80, 81 and 118. The lead is Argentina’s goals minus France’s after each goal. Stage scores add up from the start of the match; the shoot-out is a separate score and is not on the match clock. Stoppage time has no place of its own on the axis.
+Every goal Argentina and France scored at the 2022 World Cup comes from OpenFootball’s match records: 15 for Argentina and 16 for France, none of them an own goal. The three group matchdays are one round. Scorers are named by surname; OpenFootball writes Mbappé two ways, and both count as his. In the final, Argentina scored in minutes 23, 36 and 108, France in minutes 80, 81 and 118, and the lead is Argentina’s goals minus France’s after each goal. The shoot-out is a separate score, kept out of both charts. Stoppage time has no place of its own on the axis.
 
 - [OpenFootball: the 2022 World Cup, at the version used](https://github.com/openfootball/worldcup.json/blob/0c4b73b3c1fbb877e8274eb321b1ec4d9220a3a4/2022/worldcup.json)
 - [Licence: CC0 1.0](https://github.com/openfootball/worldcup.json/blob/0c4b73b3c1fbb877e8274eb321b1ec4d9220a3a4/LICENSE.md)

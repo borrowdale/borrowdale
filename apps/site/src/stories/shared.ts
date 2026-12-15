@@ -78,6 +78,10 @@ export function leaves(chart: ChartSpec, name: string): { path: string[]; value:
   walk(seriesNamed(chart, 'hierarchy', name).data, []);
   return found;
 }
+/** The rows of a parallel sets series: a category per dimension, and the count, 1 where none is given. */
+export function setRows(chart: ChartSpec, name: string): { values: readonly string[]; count: number }[] {
+  return seriesNamed(chart, 'parallelSets', name).data.map(({ values, count }, i) => ({ values, count: numberIn(count ?? 1, name, i) }));
+}
 function pointIn<T>(point: T | null, series: string, at: number): T {
   if (point === null) throw new Error(`The series ${JSON.stringify(series)} has a gap at ${at}, not a point.`);
   return point;

@@ -319,8 +319,8 @@ describe('data story values', () => {
     expect(rowsOf('virginia-electricity', 'Annual commercial electricity sales, TWh')).toContainEqual(['2025', '86.62']);
   });
 
-  it('gives the 2022 final’s shoot-out its own score', () => {
-    expect(rowsOf('argentina-france-2022', 'Score at each whistle')).toContainEqual(['Shoot-out', '4', '2']);
+  it('gives Mbappé his three goals of the final among the finalists’ goals in Qatar', () => {
+    expect(rowsOf('argentina-france-2022', 'Goals in Qatar by scorer and round')).toContainEqual(['France', 'Mbappé', 'Final', '3']);
   });
 
   it('gives a tie won on penalties its shoot-out', () => {
@@ -360,7 +360,7 @@ describe('data story values', () => {
   });
 
   it('scores the six goals of the 2022 final in order', () => {
-    expect(rowsOf('argentina-france-2022', 'Goals')).toEqual([
+    expect(rowsOf('argentina-france-2022', 'Goals in the final')).toEqual([
       ['23', 'Argentina', '1–0'],
       ['36', 'Argentina', '2–0'],
       ['80', 'France', '2–1'],
