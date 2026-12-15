@@ -61,8 +61,8 @@ function numberIn(value: unknown, series: string, at: number): number {
   const shown = typeof value === 'number' ? String(value) : JSON.stringify(value);
   throw new Error(`The series ${JSON.stringify(series)} has ${shown} at ${at}, not a number.`);
 }
-/** One value per category, from a bar or polarLine series. */
-export function values(chart: ChartSpec, type: 'bar' | 'polarLine', name: string): number[] {
+/** One value per category, from a bar, area or polarLine series. */
+export function values(chart: ChartSpec, type: 'bar' | 'area' | 'polarLine', name: string): number[] {
   const data: readonly unknown[] = seriesNamed(chart, type, name).data;
   return data.map((value, i) => numberIn(value, name, i));
 }

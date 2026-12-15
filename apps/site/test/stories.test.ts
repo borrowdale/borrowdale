@@ -355,6 +355,10 @@ describe('data story values', () => {
     expect(rowsOf('apollo-11-timeline', 'The parts of the mission, in hours since launch')).toContainEqual(['At the Moon › On the Moon › Hatch open', '109.13', '111.65', '2 h 32 min']);
   });
 
+  it('gives the hour of India’s midnight its 1.7 billion people', () => {
+    expect(rowsOf('new-year-midnights', 'People reaching midnight in each hour, millions')).toContainEqual(['8', '13.7', '1,691.7', '9.2', '0.0', '0.0', '0.0', '0.0', '1,714.5']);
+  });
+
   it('scores the six goals of the 2022 final in order', () => {
     expect(rowsOf('argentina-france-2022', 'Goals')).toEqual([
       ['23', 'Argentina', '1–0'],

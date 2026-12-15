@@ -106,7 +106,17 @@ export function renderStory(story, primary, companion) {
   divider(y);
   y += 20;
 
-  y += chart(primary, margin, y, contentWidth, 610);
+  // Both panels run the full width: the stream needs it to show each hour, and its legend names the regions.
+  y += paragraph(story.top, margin, y, contentWidth, 29) + 4;
+  y += paragraph(story.unit, margin, y, contentWidth, 20, muted) + 10;
+  y += chart(primary, margin, y, contentWidth, 560);
+  y += 16;
+  y += paragraph(story.note, margin, y, contentWidth, 22, muted) + 22;
+  divider(y);
+  y += 20;
+  y += paragraph(story.bottom, margin, y, contentWidth, 29) + 4;
+  y += paragraph(story.bottomUnit, margin, y, contentWidth, 20, muted) + 9;
+  y += chart(companion, margin, y, contentWidth, 300);
 
   y += 16;
   y += paragraph(story.foot, margin, y, contentWidth, 20, muted) + 22;

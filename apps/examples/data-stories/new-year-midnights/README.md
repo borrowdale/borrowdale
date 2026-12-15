@@ -1,6 +1,6 @@
-# Two Pacific midnights, a day apart
+# 3.8 billion people reach 2027 in 2½ hours
 
-The year 2027 begins first on Kiritimati, at 10:00 UTC on 31 December 2026. Tokyo follows 5 hours later, Budapest after 13, New York after 19 and Honolulu after 24, at the same UTC time as Kiritimati one day later.
+From China’s midnight, 6 hours after Kiritimati’s, to India’s, 2½ hours later, 3.8 billion people reach 2027: 47% of the 8.19 billion people the World Bank counts. The year begins first on Kiritimati, at 10:00 UTC on 31 December 2026, and Honolulu reaches midnight 24 hours after it.
 
 This figure is [BorrowdaleJS data story 08](https://borrowdalejs.com/examples/stories/new-year-midnights/).
 
@@ -14,20 +14,24 @@ node render-svg.mjs out
 ```
 
 `out/08-new-year.svg` is the published figure, byte for byte. `package-lock.json` pins
-`@borrowdale/core`, `@borrowdale/text` and `@borrowdale/charts` 0.8.0 from npm. The archive on
+`@borrowdale/core`, `@borrowdale/text` and `@borrowdale/charts` 0.14.0 from npm. The archive on
 the story page also holds the figure as SVG and as PNG; the PNG is the SVG exported in a browser.
 
 ## Files
 
 - `render-svg.mjs` writes the figure to the folder you name.
-- `render.mjs` places the figure’s text and its chart, which `@borrowdale/charts` lays out and draws.
+- `render.mjs` places the figure’s text and its two charts, which `@borrowdale/charts` lays out and draws.
 - `story.mjs` holds the figure’s text: headline, labels and credit.
 - `specs/` holds the chart specs, with every value the figure draws.
+- `population.mjs` works out the population totals in `specs/08-new-year.json` from the World Bank and GeoNames downloads it names, and writes them there.
 
 ## Data and method
 
-Midnight on 1 January 2027 in Pacific/Kiritimati, Asia/Tokyo, Europe/Budapest, America/New_York and Pacific/Honolulu is converted to UTC with the IANA Time Zone Database, then measured from Kiritimati’s midnight, 10:00 UTC on 31 December 2026. These are civil-time rules, which can change; check them again before reusing the offsets for another year.
+Each of the 217 economies the World Bank lists takes its 2025 population. Its people are split between the hours in which their midnight falls as the people of its GeoNames places are, places of 500 or more each with its time zone, so the United States, for example, is split between its six zones. Each zone’s offset that night comes from the IANA Time Zone Database, release 2026f, which keeps Cuba at UTC−4. Hours are counted from Kiritimati’s midnight, 10:00 UTC on 31 December 2026, and each hour holds the midnights that fall in it: India’s, 8½ hours after Kiritimati’s, counts in hour 8. The populations are added up by World Bank region, in millions; the stream joins the hourly totals with a smooth curve. Taiwan, which the World Bank does not list separately, is not counted. The World Bank and GeoNames files were downloaded on 15 December 2026; run `population.mjs` in the source folder to work the totals out again from them. City midnights convert local midnight in Pacific/Kiritimati, Asia/Tokyo, Europe/Budapest, America/New_York and Pacific/Honolulu to UTC in the same way. Civil time rules can change; check them again before reusing the offsets for another year.
 
+- [World Bank: population, total (SP.POP.TOTL)](https://data.worldbank.org/indicator/SP.POP.TOTL)
+- [World Bank: economies and their regions](https://datahelpdesk.worldbank.org/knowledgebase/articles/906519-world-bank-country-and-lending-groups)
+- [GeoNames: places of 500 or more people (cities500)](https://download.geonames.org/export/dump/)
 - [IANA Time Zone Database](https://www.iana.org/time-zones)
 - [Time zone data and its terms](https://www.iana.org/time-zones/tz-link)
 
@@ -35,4 +39,4 @@ Midnight on 1 January 2027 in Pacific/Kiritimati, Asia/Tokyo, Europe/Budapest, A
 
 The code is under the MIT License: `LICENSE` in the archive, at the root of the repository. The figure
 embeds Excalifont, under the SIL Open Font License 1.1: `OFL.txt` in the archive,
-`packages/text/OFL.txt` in the repository. The data keep their own terms. Civil time offsets from the IANA Time Zone Database.
+`packages/text/OFL.txt` in the repository. The data keep their own terms. Data: World Bank population, CC BY 4.0; GeoNames, CC BY 4.0; civil time offsets from the IANA Time Zone Database.
