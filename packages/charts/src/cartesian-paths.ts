@@ -137,7 +137,7 @@ export function drawLine(
 
 /**
  * An area, a range area or a bump series as bands: each run filled and outlined above, and below where
- * it owns its lower edge (`PlacedOnBands.low`); a bump band's symbols at its ranks.
+ * it owns its lower edge (`BandPlace.low`); a bump band's symbols at its ranks.
  */
 export function drawArea(
   context: BandContext,
