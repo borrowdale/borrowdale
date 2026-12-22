@@ -1,5 +1,4 @@
-import { placeSwarm } from './statistics/swarm.js';
-import { labelOf, type Glyph } from './statistics/geometry.js';
+import { drawDistribution, drawGlyphs, glyphsReach, type ComputedSeries } from './statistics/glyph-marks.js';
 import { unhandled } from './statistics/types.js';
 import { drawArea, drawLine, drawXYLine, drawXYArea } from './cartesian-paths.js';
 import { drawVoronoi } from './voronoi-marks.js';
@@ -29,10 +28,10 @@ import {
 import type { CheckedAxis, CheckedLinearAxis } from './check-axis.js';
 import { bumpSpans } from './bump.js';
 import { areaPath, linePath, straightPoints } from './curves.js';
-import { CENTRED, START, type Drawing, type SeedKey } from './drawing.js';
+import type { Drawing, SeedKey } from './drawing.js';
 import { assertRoom, rectangle, type Rect } from './frame.js';
 import { POINT_SIZE, solid } from './marks.js';
-import { countDensity, hatched, LINE_WIDTH, roleFill, roleStroke, type Paint } from './palette.js';
+import { hatched, LINE_WIDTH, type Paint } from './palette.js';
 import { fail, MAX_VALUE, show } from './read.js';
 import { stackGroup, stackSpans, type Span } from './stack.js';
 import { emptyExtent, formatAxisValue, formatShare, formatValue, pointTitle, scaleOf, type BandScale, type PlacedScale } from './scale.js';
@@ -111,8 +110,6 @@ const marked = (line: boolean) => (entry: { symbol?: Marker | undefined }): Lege
 
 const present = <P>(points: readonly (P | null)[]): P[] => points.filter((point) => point !== null);
 
-type ComputedSeries = Extract<CartesianSeries, { marks: unknown }>;
-
 const glyphPoints = ({ marks }: ComputedSeries) => marks.flatMap((mark) => mark.points);
 
 const computed: Mark<ComputedSeries> = {
@@ -120,22 +117,17 @@ const computed: Mark<ComputedSeries> = {
   // A series of lines shows a line, and one of dots its marker; anything else a box.
   legend: ({ marks }) =>
     marks.every((mark) => mark.kind === 'line') ? { line: true, symbol: undefined }
-    : marks.every((mark) => mark.kind === 'dot') ? { line: false, symbol: marks[0]?.symbol ?? 'circle' }
+    : marks.every((mark) => mark.kind === 'dot') ? { line: false, symbol: marks[0]?.symbol }
     : BOX,
   points: glyphPoints,
-  reach: (_size, entry, _style, drawing) => entry.marks.reduce((max, mark) => Math.max(max, glyphReach(mark, drawing)), 0),
-  draw: (context, placed, paint) => drawGlyphs(context, placed, paint, screenPoints(context, placed)),
+  reach: (_size, entry, _style, drawing) => glyphsReach(entry, drawing),
+  draw: drawGlyphs,
 };
 const distribution: Mark<Extract<ComputedSeries, { type: 'distribution' }>> = {
   ...computed,
   // The axes also keep the room a swarm spreads into.
   points: (entry) => [...glyphPoints(entry), ...(entry.swarm?.room ?? [])],
-  draw: (context, placed, paint) => {
-    const screen = screenPoints(context, placed);
-    const { entry } = placed;
-    if (entry.swarm) placeSwarm(entry.path, entry.marks, screen, context.plot, entry.swarm.mirrored);
-    drawGlyphs(context, placed, paint, screen);
-  },
+  draw: drawDistribution,
 };
 
 const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = {
@@ -707,93 +699,6 @@ function largestBubble(series: readonly CartesianSeries[]): number {
     }
   }
   return largest;
-}
-
-// Each glyph's points on screen, before any marker is moved aside.
-function screenPoints({ x, y }: XYContext, { entry }: PlacedOnXY<ComputedSeries>): Point[][] {
-  return entry.marks.map((mark) => mark.points.map(([u, v]): Point => [x.scale.at(u), y.scale.at(v)]));
-}
-
-/**
- * How far a glyph reaches past its point: value text half its extent and a row half its height; a
- * dot, line or polygon half its size (only dots have one). A data label is moved inside the plot
- * instead.
- */
-function glyphReach(mark: Glyph, drawing: Drawing): number {
-  switch (mark.kind) {
-    case 'valueText': {
-      const { left, right, up, down } = drawing.extent(mark.label, CENTRED);
-      return Math.max(left, right, up, down);
-    }
-    case 'dataLabel':
-      return 0;
-    case 'row': {
-      const { up, down } = drawing.extent(mark.label, START);
-      return Math.max(up, down);
-    }
-    case 'dot':
-    case 'line':
-    case 'polygon':
-      return (mark.size ?? 0) / 2;
-    default:
-      return unhandled(mark.kind);
-  }
-}
-
-/**
- * A dot, or a line or polygon of one point, is drawn as a marker; a line or a hollow polygon as an
- * outline; any other polygon filled.
- */
-function shapeNode(
-  drawing: Drawing, mark: Glyph, points: Point[], paint: Paint, key: SeedKey, style: SketchStyle,
-): ChartNode {
-  const first = points[0]!;
-  if (mark.kind === 'dot' || points.length === 1) {
-    return markerNode(drawing, mark.symbol ?? 'circle', first, mark.size ?? POINT_SIZE, solid(paint.color), key, style);
-  }
-  if (mark.kind === 'line' || mark.hollow) {
-    const outline = { kind: 'linearPath' as const, points: mark.hollow ? [...points, first] : points };
-    return drawing.outline(outline, roleStroke(mark.role, paint), key, style);
-  }
-  const own = mark.role === 'count' ? { ...style, ...countDensity(mark.weight ?? 1) } : style;
-  return drawing.shape({ kind: 'polygon', points }, roleFill(mark.role, paint, mark.weight), key, own);
-}
-
-function drawGlyphs(
-  { drawing, plot, x, y }: XYContext, { entry }: PlacedOnXY<ComputedSeries>, paint: Paint, screen: Point[][],
-): void {
-  entry.marks.forEach((mark, i) => {
-    const points = screen[i]!;
-    const first = points[0]!;
-    let node: ChartNode;
-    switch (mark.kind) {
-      case 'valueText':
-        node = drawing.textMark(mark.label, { ...CENTRED, x: first[0], y: first[1] });
-        break;
-      case 'dataLabel':
-        node = drawing.label(mark.label, first[0], first[1], plot, entry.path);
-        break;
-      case 'row': {
-        // A stem-and-leaf display is a table: its lines run down from the top of the plot, a line
-        // apart, whatever the y axis spans. A row's point is [0, -line], its line from the top.
-        const line = drawing.lineHeight();
-        const row = -mark.points[0]![1];
-        if (drawing.width(mark.label) > plot.right - plot.left) fail(entry.path, 'has a row of text wider than the plot');
-        if (plot.top + (row + 1) * line > plot.bottom) fail(entry.path, 'has more rows of text than the plot is tall enough for');
-        node = drawing.textMark(mark.label, { ...START, x: plot.left, y: plot.top + (row + 0.5) * line });
-        break;
-      }
-      case 'dot':
-      case 'line':
-      case 'polygon':
-        node = shapeNode(drawing, mark, points, paint, [entry.name, mark.kind, i], entry.style);
-        break;
-      default:
-        node = unhandled(mark.kind);
-    }
-    const valueAxis = (mark.along === 'x' ? x : y).axis;
-    drawing.mark(`${entry.name}, ${labelOf(mark, (value) => formatAxisValue(value, valueAxis))}`, [node]);
-  });
 }
 
 function drawHistogram(

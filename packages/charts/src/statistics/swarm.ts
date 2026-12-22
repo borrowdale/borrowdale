@@ -1,6 +1,5 @@
 import type { Point } from '@borrowdale/core';
 import type { Rect } from '../frame.js';
-import { POINT_SIZE } from '../marks.js';
 import { fail } from '../read.js';
 import type { Glyph } from './geometry.js';
 
@@ -50,11 +49,13 @@ export function swarmOffset(
 export function placeSwarm(path: string, marks: readonly Glyph[], screen: Point[][], plot: Rect, mirrored: boolean): void {
   const circles: Circle[] = [];
   marks.forEach((mark, i) => {
+    // Every mark of a swarm is a dot, the one glyph with a size to clear.
+    if (mark.kind !== 'dot') return;
     const points = screen[i]!;
     const along = mark.along === 'x' ? 1 : 0;
     const value = points[0]![1 - along]!;
     const origin = points[0]![along]!;
-    const radius = (mark.size ?? POINT_SIZE) / 2;
+    const radius = mark.size / 2;
     const low = (along ? plot.top : plot.left) - origin + radius;
     const high = (along ? plot.bottom : plot.right) - origin - radius;
     // A one-sided swarm grows as a dot plot stacks: rightward, or up the screen when horizontal.
