@@ -9,7 +9,9 @@ import './style.css';
 import { fontFaceCss, loadFont } from '@borrowdale/text';
 import { excalifontFiles } from '@borrowdale/text/excalifont-files';
 import { escape, hydrateDrawings, reseed, download, textSvg, seed } from './drawing';
-import { galleryState, categories, codeBlock } from './gallery';
+import { galleryState, categories, codeBlock, type Category } from './gallery';
+import { forgetLoading, isLatest } from './latest';
+import { loadCountries } from './map-examples';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 // Prerendered pages link the font stylesheet; only the development server needs it added here.
 if (!document.querySelector('link[data-font-css]')) {
@@ -47,12 +49,21 @@ function focusedControl() {
 // it is now disabled, like Next on the last page), so keyboard users keep their place.
 function refresh() {
   const selector = focusedControl();
+  const typing = document.activeElement;
+  // A redraw replaces the search box too, with the caret at its start: also one that comes while somebody types.
+  const caret = typing instanceof HTMLInputElement ? typing.selectionStart ?? undefined : undefined;
   render();
   if (route() === 'gallery') announce(document.querySelector('.pagination > span')?.textContent ?? '');
   if (!selector) return;
   const next = document.querySelector<HTMLElement>(selector);
   if (next && !(next as HTMLButtonElement).disabled) next.focus({ preventScroll: true });
   else document.getElementById('main')?.focus({ preventScroll: true });
+  if (caret === undefined || !(next instanceof HTMLInputElement)) return;
+  try {
+    next.setSelectionRange(caret, caret);
+  } catch {
+    /* Search inputs do not support selection in some engines. */
+  }
 }
 // After moving to another page, focus its heading so screen readers announce where the reader is.
 function focusPage() {
@@ -86,6 +97,12 @@ function render() {
     bindEditor();
   }
 }
+// What a page is drawn from, where not every page needs it. The maps open without the country map when it
+// cannot be loaded: the few that draw it say so.
+async function loadData(category: Category) {
+  if (isDashboard(route())) await loadDashboards();
+  if (route() === 'gallery' && category === 'maps') await loadCountries().catch(() => undefined);
+}
 function bind() {
   document.getElementById('resketch')!.onclick = () => {
     reseed();
@@ -94,8 +111,10 @@ function bind() {
   };
   document.querySelectorAll<HTMLButtonElement>('[data-category]').forEach(
     (b) =>
-      (b.onclick = () => {
-        galleryState.category = b.dataset.category as typeof galleryState.category;
+      (b.onclick = async () => {
+        const category = b.dataset.category as Category;
+        if (!(await isLatest(loadData(category)))) return;
+        galleryState.category = category;
         galleryState.tag = 'all';
         galleryState.page = 0;
         refresh();
@@ -106,14 +125,7 @@ function bind() {
     const update = () => {
       galleryState.search = search.value;
       galleryState.page = 0;
-      const position = search.selectionStart;
       refresh();
-      const next = document.getElementById('gallery-search') as HTMLInputElement;
-      try {
-        next.setSelectionRange(position, position);
-      } catch {
-        /* Search inputs do not support selection in some engines. */
-      }
     };
     // Re-rendering replaces the input, which would end an IME composition after its first keystroke.
     search.oninput = (event) => {
@@ -196,20 +208,22 @@ app.addEventListener('click', async (event) => {
 });
 // The page currently rendered, so a Back or Forward that only changes the fragment just scrolls.
 let shown = '';
-async function navigate(fromHistory = false) {
-  if (isDashboard(route())) await loadDashboards();
+/** Shows the page at the address, and says whether it did: not when another was asked for while it loaded. */
+async function navigate(fromHistory = false): Promise<boolean> {
   const params = new URLSearchParams(location.search.slice(1));
-  const category = params.get('category');
   // Back and Forward keep the gallery as the reader left it; only a followed link or a fresh load picks
   // the category from the URL.
-  if (!fromHistory && category && categories.includes(category as typeof galleryState.category)) {
-    galleryState.category = category as typeof galleryState.category;
+  const category = fromHistory ? undefined : categories.find((name) => name === params.get('category'));
+  if (!(await isLatest(loadData(category ?? galleryState.category)))) return false;
+  if (category) {
+    galleryState.category = category;
     galleryState.tag = 'all';
     galleryState.page = 0;
   }
   shown = location.pathname + location.search;
   render();
   if (!scrollToFragment(location.hash) && !fromHistory) window.scrollTo(0, 0);
+  return true;
 }
 // Keep ordinary anchors usable without JavaScript; intercept local pages for draft persistence.
 app.addEventListener('click', (event) => {
@@ -235,16 +249,19 @@ app.addEventListener('click', (event) => {
     return;
   }
   history.pushState(null, '', url);
-  void navigate().then(() => {
-    if (!url.hash) focusPage();
+  void navigate().then((shows) => {
+    if (shows && !url.hash) focusPage();
   });
 });
 window.addEventListener('popstate', () => {
   if (location.pathname + location.search === shown) {
+    forgetLoading();
     scrollToFragment(location.hash);
     return;
   }
-  void navigate(true).then(focusPage);
+  void navigate(true).then((shows) => {
+    if (shows) focusPage();
+  });
 });
 const old = legacyPath(location.hash);
 if (old) history.replaceState(null, '', siteUrl(old));

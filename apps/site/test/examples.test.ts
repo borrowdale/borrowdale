@@ -1,5 +1,5 @@
 import statisticalCases from '../../examples/statistical-cases.json';
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeAll, describe, it, expect } from 'vitest';
 import { examples, categories, gallery, galleryState, chartExamples, chartTag } from '../src/gallery';
 import { editorCode } from '../src/editor';
 import { pageHtml } from '../src/pages';
@@ -9,6 +9,7 @@ import { dashboardState, worldDashboard, climateDashboard, quakeDashboard, boxCh
 import { dataRows } from '../src/data-table';
 import { chart, chartSpec, reseed } from '../src/drawing';
 import { storyExamples } from '../src/stories';
+import { loadCountries } from '../src/map-examples';
 import cartesianCases from '../../examples/cartesian-cases.json';
 import timeCases from '../../examples/time-cases.json';
 import gridCases from '../../examples/grid-cases.json';
@@ -18,6 +19,8 @@ import graphCases from '../../examples/graph-cases.json';
 import parallelCases from '../../examples/parallel-cases.json';
 import fieldCases from '../../examples/field-cases.json';
 import type { ChartSpec } from '@borrowdale/charts';
+
+beforeAll(loadCountries);
 
 // The gallery's chart examples with a name, and the spec the gallery holds under it.
 const galleryCharts = (name: string) =>
@@ -45,7 +48,7 @@ afterEach(() => {
 });
 
 describe('gallery coverage and actual rendering', () => {
-  it.each([['shapes', 'rectangle/outline/a'], ['patterns', 'lines/a']])('re-sketches %s fixtures and keeps their editable code in sync', (category, name) => {
+  it.each([['shapes', 'rectangle/outline/a'], ['patterns', 'lines/a'], ['maps', 'island-coast']])('re-sketches %s fixtures and keeps their editable code in sync', (category, name) => {
     const shape = examples.find((example) => example.category === category && example.name === name)!;
     const beforePreview = shape.render('svg');
     const beforeCode = executeExample(editorCode(shape));
@@ -280,6 +283,9 @@ describe('gallery coverage and actual rendering', () => {
       'cross-hatch',
       'lines',
     ]);
+    expect([...new Set(examples.filter((x) => x.category === 'maps').map((x) => x.tag))].sort()).toEqual(
+      ['azimuthalEqualArea', 'conicEqualArea', 'equalEarth', 'equirectangular', 'mercator', 'naturalEarth', 'orthographic'],
+    );
     expect(categories.every((c) => examples.some((x) => x.category === c))).toBe(true);
   });
 });

@@ -38,7 +38,7 @@ Provide a container such as `<div id="chart"></div>` in your app. The playground
 
 ## Choose a package
 
-Use `@borrowdale/charts` for data visualization, `@borrowdale/core` for drawing primitives, `@borrowdale/text` for measured lettering, and `@borrowdale/fills` for repeating patterns. Read their package references for precise options and limits.
+Use `@borrowdale/charts` for data visualization, `@borrowdale/geo` for maps, `@borrowdale/core` for drawing primitives, `@borrowdale/text` for measured lettering, and `@borrowdale/fills` for repeating patterns. Read their package references for precise options and limits.
 
 ## Run the website locally
 

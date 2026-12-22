@@ -1,14 +1,14 @@
 import { pageTitle, route } from './pages';
 import { docs } from './documents';
 import { findExample } from './editor';
-import { examples } from './gallery';
+import { examples, type Category } from './gallery';
 import { localPath, examplePath } from './routing';
 import { findStory } from './stories';
 import { escape } from './drawing';
 const descriptions: Record<string, string> = {
-  '/': 'BorrowdaleJS is a TypeScript toolkit for hand-drawn charts, shapes, text and patterns. Explore editable examples, documentation and open-data dashboards.',
+  '/': 'BorrowdaleJS is a TypeScript toolkit for hand-drawn charts, maps, shapes, text and patterns. Explore editable examples, documentation and open-data dashboards.',
   '/docs/':
-    'Learn BorrowdaleJS with shared guides, working code examples, and references for charts, shapes, text and repeating patterns.',
+    'Learn BorrowdaleJS with shared guides, working code examples, and references for charts, maps, shapes, text and repeating patterns.',
   '/docs/getting-started/':
     'Install BorrowdaleJS from npm and draw your first hand-drawn chart from a JavaScript spec, in Node.js 22 or later or in a browser.',
   '/docs/rendering/':
@@ -19,13 +19,15 @@ const descriptions: Record<string, string> = {
     'Make BorrowdaleJS charts understandable with accessible descriptions, data alternatives and clear labels. Learn the current limitations.',
   '/docs/charts/':
     'Chart API: cartesian, polar, statistical, financial, unit, Venn, hierarchy, contour, vector, graph and parallel charts, heatmaps and word clouds.',
+  '/docs/geo/':
+    'BorrowdaleJS map API: hand-drawn maps from GeoJSON and TopoJSON in seven projections, a globe among them, with borders, a graticule and a country map.',
   '/docs/core/':
     'BorrowdaleJS drawing API: seeded shapes, sketch styles, SVG paths, Canvas rendering and geometry primitives.',
   '/docs/text/':
     'BorrowdaleJS text API: measure and lay out Excalifont lettering, identify missing glyphs, and render text in SVG or Canvas.',
   '/docs/fills/':
     'BorrowdaleJS fill API: generate repeatable hand-drawn line, cross-hatch and circle patterns for SVG backgrounds.',
-  '/playground/': `Explore ${examples.length} editable BorrowdaleJS examples covering charts, shapes, text, patterns and native HTML component recipes.`,
+  '/playground/': `Explore ${examples.length} editable BorrowdaleJS examples covering charts, maps, shapes, text, patterns and native HTML component recipes.`,
   '/examples/':
     'Explore complete BorrowdaleJS dashboards and data stories built on open datasets, from World Bank and USGS data to NASA and EIA records. Every chart includes its code.',
   '/examples/world/':
@@ -39,7 +41,7 @@ const descriptions: Record<string, string> = {
   '/contributing/':
     'Contribute to BorrowdaleJS: set up Node.js 24, run tests, report reproducible bugs, improve documentation and propose focused changes.',
   '/changelog/':
-    'Follow the development of BorrowdaleJS: what each release of the four @borrowdale packages added, changed and fixed.',
+    'Follow the development of BorrowdaleJS: what each release of the five @borrowdale packages added, changed and fixed.',
   '/license/':
     'Read the BorrowdaleJS MIT license, Excalifont SIL OFL license, incorporated-code notices and open-dataset credits.',
 };
@@ -57,8 +59,9 @@ export function checkOrigin(origin: string) {
     throw new Error('SITE_ORIGIN must be an HTTPS origin without credentials, path, query or fragment.');
   return url;
 }
-const kinds: Record<string, string> = {
+const kinds: Record<Category, string> = {
   charts: 'Chart',
+  maps: 'Map',
   shapes: 'Shape',
   text: 'Text',
   patterns: 'Pattern',

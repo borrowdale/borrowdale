@@ -15,13 +15,15 @@ import charts from '../../../packages/charts/README.md?raw';
 import core from '../../../packages/core/README.md?raw';
 import text from '../../../packages/text/README.md?raw';
 import fills from '../../../packages/fills/README.md?raw';
+import geo from '../../../packages/geo/README.md?raw';
 import mit from '../../../LICENSE?raw';
 import ofl from '../../../packages/text/OFL.txt?raw';
 import coreNotices from '../../../packages/core/THIRD_PARTY_NOTICES.md?raw';
 import chartNotices from '../../../packages/charts/THIRD_PARTY_NOTICES.md?raw';
+import geoNotices from '../../../packages/geo/THIRD_PARTY_NOTICES.md?raw';
 import siteNotices from '../THIRD_PARTY_NOTICES.md?raw';
 // Each notices file opens with its own "# Third-party notices"; the license page supplies that heading once.
-const notices = [coreNotices, chartNotices, siteNotices].map((n) => n.replace(/^# .*\n/, '')).join('\n');
+const notices = [coreNotices, chartNotices, geoNotices, siteNotices].map((n) => n.replace(/^# .*\n/, '')).join('\n');
 export const docs = [
   {
     url: '/docs/',
@@ -60,6 +62,7 @@ export const docs = [
   },
   ...[
     { name: 'charts', body: charts, title: 'Charts' },
+    { name: 'geo', body: geo, title: 'Maps' },
     { name: 'core', body: core, title: 'Shapes' },
     { name: 'text', body: text, title: 'Text' },
     { name: 'fills', body: fills, title: 'Fills' },
@@ -147,6 +150,7 @@ export function documentPage(path: string) {
     '/docs/getting-started/': '/playground/charts/bars-grouped/',
     '/docs/charts/': '/playground/?category=charts',
     '/docs/cartesian/': '/playground/?category=charts',
+    '/docs/geo/': '/playground/?category=maps',
     '/docs/core/': '/playground/?category=shapes',
     '/docs/text/': '/playground/?category=text',
     '/docs/fills/': '/playground/?category=patterns',

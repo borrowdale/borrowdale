@@ -1,6 +1,7 @@
 import { sketch, toSvgSketch, type Shape, type SketchOptions } from '@borrowdale/core';
-import { layoutChart, toSvgChart, drawChart, type ChartSpec, type ChartImage } from '@borrowdale/charts';
+import { layoutChart, toSvgChart, drawChart, type ChartLayout, type ChartSpec, type ChartImage } from '@borrowdale/charts';
 import { pattern, type PatternOptions } from '@borrowdale/fills';
+import { layoutMap, type MapSpec } from '@borrowdale/geo';
 import { layoutText, textBounds, toSvgText, type LayoutTextOptions } from '@borrowdale/text';
 
 export const colors = ['#de9b24', '#397e92', '#3b7662', '#bd6556', '#7b79a3', '#8c8a50'] as const;
@@ -51,20 +52,39 @@ export function patternSvg(options: PatternOptions) {
   const p = pattern({ ...options, seed: exampleSeed(options.seed) });
   return `<svg viewBox="0 0 300 160" role="img" aria-label="${escape(options.kind)} pattern"><defs>${p.def}</defs><rect width="300" height="160" fill="${p.fill}"/></svg>`;
 }
-const pending = new Map<string, { spec: ChartSpec; images: Map<string, ChartImage> }>();
+const pending = new Map<string, { layout: () => ChartLayout; images: Map<string, ChartImage> }>();
 let chartId = 0;
 export function chart(spec: ChartSpec, renderer: 'svg' | 'canvas' = 'svg', assets: Record<string, string> = {}) {
   const images = new Map(Object.entries(assets).map(([name, dataUrl]) => [name, { dataUrl }]));
-  const resolved = { ...spec, seed };
+  return drawn({ ...spec, seed }, 'Chart preview', layoutChart, renderer, images);
+}
+// Every letter typed into the collection's search shows its maps again, and laying them all out takes a quarter of a
+// second: each is kept until the seed changes.
+const laidOut = new WeakMap<MapSpec, { at: number; layout: ChartLayout }>();
+function layoutOnce(spec: MapSpec, at: number): ChartLayout {
+  const known = laidOut.get(spec);
+  if (known?.at === at) return known.layout;
+  const layout = layoutMap({ ...spec, seed: at });
+  laidOut.set(spec, { at, layout });
+  return layout;
+}
+export function map(spec: MapSpec, renderer: 'svg' | 'canvas' = 'svg') {
+  const at = seed;
+  return drawn(spec, 'Map preview', () => layoutOnce(spec, at), renderer);
+}
+// A chart's or a map's markup. A canvas is only a place for one: hydrateDrawings draws it once it is on the page.
+function drawn<Spec extends { width: number; height: number; title?: string | undefined }>(
+  spec: Spec, untitled: string, layout: (spec: Spec) => ChartLayout, renderer: 'svg' | 'canvas', images = new Map<string, ChartImage>(),
+) {
   if (renderer === 'canvas') {
     const id = `chart-${++chartId}`;
-    pending.set(id, { spec: resolved, images });
-    return `<canvas id="${id}" width="${spec.width * 2}" height="${spec.height * 2}" role="img" aria-label="${escape(spec.title ?? 'Chart preview')}"></canvas>`;
+    pending.set(id, { layout: () => layout(spec), images });
+    return `<canvas id="${id}" width="${spec.width * 2}" height="${spec.height * 2}" role="img" aria-label="${escape(spec.title ?? untitled)}"></canvas>`;
   }
-  return toSvgChart(layoutChart(resolved), { images, idPrefix: `site-chart-${++chartId}` });
+  return toSvgChart(layout(spec), { images, idPrefix: `site-chart-${++chartId}` });
 }
 export function hydrateDrawings() {
-  for (const [id, { spec, images }] of pending) {
+  for (const [id, { layout, images }] of pending) {
     const canvas = document.getElementById(id) as HTMLCanvasElement | null;
     if (!canvas) continue;
     const draw = async () => {
@@ -78,7 +98,7 @@ export function hydrateDrawings() {
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Canvas rendering is unavailable.');
       context.scale(2, 2);
-      drawChart(context, layoutChart(spec), { images });
+      drawChart(context, layout(), { images });
     };
     void draw().catch(() => {
       if (!canvas.isConnected) return;
