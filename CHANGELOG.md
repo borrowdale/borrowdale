@@ -8,6 +8,25 @@ The four packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.16.0
+
+Published on 22 December 2026:
+
+- **`@borrowdale/charts`:** vectors, spikes, wind barbs and free polygons. A new `vector` series draws a
+  length and a direction at each place on two continuous axes, given by its components or, with `given`,
+  by the direction it points to or comes from. It draws arrows, with `display: 'spike'` narrow triangles,
+  or with `display: 'barb'` wind barbs, in metres a second, kilometres or miles an hour, or knots. Every
+  arrow of a chart shares one scale and every spike another, and `maxLength` sets how long the longest is
+  drawn. A new `polygon` series draws shapes of your own, with any holes, hatched in the series' colour.
+  Contour lines with a `color` of their own take a `format` for their levels.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+Everything 0.15.0 drew is drawn as before, but for a listed contour level of more than 20 decimals, which
+was written rounded and is now an error. The website's playground has four new examples: how a pendulum's
+angle and speed change, the heights of the fells around Borrowdale as spikes, the wind and pressure as a low
+passes Boston, and a garden plan. The accessibility guide no longer speaks of data tables beside charts,
+which the packages do not make.
+
 ## 0.15.0
 
 Published on 22 December 2026:
