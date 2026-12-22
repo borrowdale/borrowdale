@@ -1,11 +1,12 @@
 // Parallel coordinates and parallel sets: rows of values across a list of dimensions, each drawn as a
 // vertical axis of its own. A series' rows are read before the dimensions, and placed on them here
 // once the chart's axes are read.
+import type { CheckedChartBase } from './chart-base.js';
 import { categoryOf, checkAxis, MAX_NAME, valueReader, type CheckedBandAxis, type CheckedLinearAxis } from './check-axis.js';
 import { PALETTE_PAIRS } from './palette.js';
 import { bound, fail, fields, list, MAX_POINTS, MAX_VALUE, MIN_TOTAL, number, shortText, show, text, unique, type Check, type Fields } from './read.js';
 import type { AxisTick, NumberFormat, SeriesBase } from './types.js';
-import type { CheckedChartBase, SeriesOf } from './validate.js';
+import type { SeriesOf } from './validate.js';
 
 /** The fewest dimensions a parallel chart has: one axis alone joins nothing. */
 export const MIN_DIMENSIONS = 2;

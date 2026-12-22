@@ -1461,6 +1461,9 @@ series or slice with its own `color` keeps the first angle.
 Each mark's strokes are seeded from the chart `seed`, its series and its category, so a bar keeps
 its strokes when other data change.
 
+What `@borrowdale/geo` draws its maps with is in `@borrowdale/charts/internal`. It is not public API and can
+change in any release.
+
 ## Rendering
 
 | Function | Output | Needs |

@@ -1,11 +1,12 @@
 // A word cloud: words placed round the middle of the plot, each written whole at a size in proportion
 // to its value, without crossing another, in its own colour, its group's or the series'.
+import type { CheckedChartBase } from './chart-base.js';
 import { MAX_FONT_SIZE, MAX_NAME } from './check-axis.js';
 import { readNamedValues, type NamedValue } from './named-values.js';
 import { TEXT_PAIRS } from './palette.js';
 import { fail, list, number, oneOf, show, text, type Fields } from './read.js';
 import type { SeriesBase } from './types.js';
-import type { CheckedChartBase, SeriesOf } from './validate.js';
+import type { SeriesOf } from './validate.js';
 
 /**
  * The most words a word cloud places, set by time: laid out and written, 300 words took at most 317 ms

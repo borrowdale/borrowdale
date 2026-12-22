@@ -4,7 +4,8 @@ import { layoutCalendar } from './calendar.js';
 import { layoutCartesian, legendOf, legendSymbol, type LegendShape } from './cartesian.js';
 import type { ColorScale } from './color-scale.js';
 import { Drawing } from './drawing.js';
-import { GAP, PAD, type Rect } from './frame.js';
+import { GAP, type Rect } from './frame.js';
+import { drawTitle, finished } from './page.js';
 import { hatched, INK, LINE_WIDTH, paints, TEXT_PALETTE, type Palette, type Paint } from './palette.js';
 import { EMPTY_CELL, NO_VALUE } from './marks.js';
 import { layoutGauge } from './gauge.js';
@@ -32,7 +33,6 @@ const SWATCH = 10;
 const SWATCH_GAP = 4;
 const ENTRY_SPACING = 14;
 const ROW_GAP = 4;
-const TITLE_GROWTH = 4;
 // The length of a colour axis' ramp in the legend.
 const RAMP = 100;
 // The paint of a series coloured by value: never drawn, as its cells take the colour axis' colours
@@ -65,14 +65,7 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
   const drawing = new Drawing(chart);
   const entries = legendEntries(chart);
 
-  const rect: Rect = { left: PAD, top: PAD, right: chart.width - PAD, bottom: chart.height - PAD };
-  if (chart.title !== undefined) {
-    const size = chart.fontSize + TITLE_GROWTH;
-    const position = { x: chart.width / 2, y: rect.top, anchor: 'middle' as const, baseline: 'top' as const };
-    const title = drawing.fit(chart.title, rect.right - rect.left, 'title', size);
-    drawing.push(drawing.text(title, { ...position, fontSize: size }));
-    rect.top += drawing.lineHeight(size) + GAP;
-  }
+  const rect = drawTitle(drawing, chart);
   drawLegend(drawing, chart, entries, rect);
 
   const entryPaints = entries.map((entry) => entry.paint);
@@ -127,15 +120,7 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
     default:
       unknownSystem(chart);
   }
-  return {
-    width: chart.width,
-    height: chart.height,
-    ...(chart.title === undefined ? {} : { title: chart.title }),
-    family: chart.font.family,
-    nodes: drawing.nodes,
-    labels: drawing.labels,
-    missing: drawing.missing,
-  };
+  return finished(drawing, chart);
 }
 
 /**

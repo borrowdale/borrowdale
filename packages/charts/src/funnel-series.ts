@@ -2,11 +2,12 @@
 // bands of a silhouette.
 import { Budget } from '@borrowdale/core';
 import { fitPath } from '@borrowdale/core/internal';
+import type { CheckedChartBase } from './chart-base.js';
 import { checkNameColors, readNamedValues } from './named-values.js';
 import { boolean, fail, oneOf, probe, shortText, show, type Fields } from './read.js';
 import { readDisplay, type Choices } from './statistics/types.js';
 import type { SeriesBase } from './types.js';
-import type { CheckedChartBase, SeriesOf } from './validate.js';
+import type { SeriesOf } from './validate.js';
 
 /** The longest silhouette, in characters of path data. */
 const MAX_PATH = 10_000;

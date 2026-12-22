@@ -2,13 +2,14 @@
 // an arc diagram along a line, a network placed by a force layout or a tangled tree in levels. Every
 // edge is read, and its ends found, as the spec is read, so that each error names the entry it comes
 // from.
+import type { CheckedChartBase } from './chart-base.js';
 import { MAX_NAME } from './check-axis.js';
 import { DIRECTIONS, type Direction } from './direction.js';
 import { PALETTE_PAIRS } from './palette.js';
 import { color, fail, fields, list, MAX_VALUE, MIN_TOTAL, number, oneOf, show, text, unique, uniqueBy, type Check, type Fields } from './read.js';
 import { readDisplay, unhandled, type Choices } from './statistics/types.js';
 import type { SeriesBase } from './types.js';
-import type { CheckedChartBase, SeriesOf } from './validate.js';
+import type { SeriesOf } from './validate.js';
 
 /**
  * The most nodes each display draws, given in `nodes` or found as the ends of the edges, and the most

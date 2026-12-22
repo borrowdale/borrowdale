@@ -1,5 +1,6 @@
 // A unit chart: each category's value as a count of equal units, in a waffle grid, the seats of a
 // parliament, rows of pictograms, or the segments of a ring.
+import type { CheckedChartBase } from './chart-base.js';
 import { checkSweep, MAX_HOLE, MAX_PAD_ANGLE } from './check-axis.js';
 import { RADIANS } from './geometry.js';
 import { readNamedValues } from './named-values.js';
@@ -7,7 +8,7 @@ import { fail, integer, number, type Fields } from './read.js';
 import { readDisplay, type Choices } from './statistics/types.js';
 import { checkMarker } from './symbols.js';
 import type { Marker, SeriesBase } from './types.js';
-import type { CheckedChartBase, SeriesOf } from './validate.js';
+import type { SeriesOf } from './validate.js';
 
 /** The most units a unit chart draws. */
 export const MAX_UNITS = 2000;
