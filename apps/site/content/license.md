@@ -36,6 +36,6 @@ Each data story's page names its source and method, and its source archive inclu
 - **World Bank:** total population of every economy in 2025 (SP.POP.TOTL) and the economies' regions, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Terms of use](https://datacatalog.worldbank.org/public-licenses).
 - **GeoNames:** the population and time zone of each place of 500 or more people, used to split a country between its time zones, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Data](https://download.geonames.org/export/dump/).
 - **NASA:** Apollo by the Numbers, Apollo 11 Timeline. [Event table](https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11i_Timeline.htm).
-- **OpenFootball:** match records for the 2022 World Cup and the 2023/24 Champions League, CC0 1.0. [Project](https://github.com/openfootball).
+- **OpenFootball:** match records for the 2022 World Cup, the 2023/24 Champions League and the Premier League from 1992/93 to 2025/26, CC0 1.0. [Project](https://github.com/openfootball).
 
 BorrowdaleJS's code license does not replace the licenses or attribution requirements of those sources. References to third-party projects and data do not imply endorsement.

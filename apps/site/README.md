@@ -32,9 +32,9 @@ Snapshots were retrieved on 2026-10-29. Each JSON file preserves its original so
 
 ## Data stories
 
-Each data story at `/examples/stories/<slug>/` shows one finding: the published figure, its charts drawn live with their code, another way to draw the same data, tables of the values drawn, the method, the sources and downloads. The page is built from `src/stories/<slug>.ts`, which reads the chart specs, the headline and the pinned package version from the story's folder in `apps/examples/data-stories/`. A value a table prints that is missing or not a number stops the build. The figure files are in `public/examples/stories/<slug>/`.
+Each data story at `/examples/stories/<slug>/` shows one finding: the published figure, in one story a light-hearted section of short notes, its charts drawn live with their code, another way to draw the same data, tables of the values drawn, the method, the sources and downloads. The page is built from `src/stories/<slug>.ts`, which reads the chart specs, the headline, the pinned package version and, for the Boxing Day tree, the list of matches from the story's folder in `apps/examples/data-stories/`. A value a table prints that is missing or not a number stops the build. The figure files are in `public/examples/stories/<slug>/`.
 
-The build writes `<slug>-source.zip` beside each figure with `git archive`, from the commit it builds: the story's folder, the MIT licence, the font licence and the figure as SVG and PNG. It stops if any of those paths has uncommitted or untracked changes, so each archive matches the commit its page links to. Unpacked, `npm ci` and `node render-svg.mjs out` draw the figure again; each of the eight did so byte for byte when the pages were added.
+The build writes `<slug>-source.zip` beside each figure with `git archive`, from the commit it builds: the story's folder, the MIT licence, the font licence and the figure as SVG and PNG. It stops if any of those paths has uncommitted or untracked changes, so each archive matches the commit its page links to. Unpacked, `npm ci` and `node render-svg.mjs out` draw the figure again; each did so byte for byte when its page was added.
 
 ## Public documentation and URLs
 

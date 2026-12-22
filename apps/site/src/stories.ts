@@ -3,6 +3,7 @@ import type { Story, StoryChart } from './stories/shared';
 import { penguinMeasurements } from './stories/penguin-measurements';
 import { oilPriceChange } from './stories/oil-price-change';
 import { christmasDaylight } from './stories/christmas-daylight';
+import { boxingDayTree } from './stories/boxing-day-tree';
 import { newYearMidnights } from './stories/new-year-midnights';
 import { virginiaElectricity } from './stories/virginia-electricity';
 import { apollo11Timeline } from './stories/apollo-11-timeline';
@@ -16,6 +17,7 @@ export const stories: readonly Story[] = [
   penguinMeasurements,
   oilPriceChange,
   christmasDaylight,
+  boxingDayTree,
   newYearMidnights,
   virginiaElectricity,
   apollo11Timeline,

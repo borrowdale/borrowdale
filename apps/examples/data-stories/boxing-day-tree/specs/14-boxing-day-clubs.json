@@ -1,0 +1,72 @@
+{
+  "width": 1100,
+  "height": 360,
+  "fontSize": 17,
+  "legend": "none",
+  "style": {
+    "roughness": 0.7
+  },
+  "axes": {
+    "x": {
+      "type": "linear",
+      "min": -30,
+      "max": 50,
+      "step": 10
+    },
+    "y": {
+      "type": "band",
+      "categories": [
+        "Manchester United",
+        "Liverpool",
+        "Tottenham Hotspur",
+        "Arsenal",
+        "Manchester City",
+        "Aston Villa",
+        "Middlesbrough",
+        "Norwich City",
+        "West Bromwich Albion",
+        "Leicester City"
+      ]
+    }
+  },
+  "series": [
+    {
+      "type": "bar",
+      "name": "Presents",
+      "stack": "difference",
+      "data": [
+        44,
+        37,
+        31,
+        27,
+        18,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "color": "#c8372d",
+      "dataLabels": true
+    },
+    {
+      "type": "bar",
+      "name": "Coal",
+      "stack": "difference",
+      "data": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        -14,
+        -14,
+        -15,
+        -16,
+        -25
+      ],
+      "color": "#4a4a4a",
+      "dataLabels": true
+    }
+  ]
+}
