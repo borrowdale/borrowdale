@@ -28,6 +28,8 @@ Contours and rasters show their values by colour alone, though a filled contour 
 
 Arrows and spikes show a length by their size, with no scale beside them, and a wind barb by strokes that only readers of weather maps know. Their tooltips give each length and direction in figures. Say in the text how long the longest is, and what a barb stands for, and give the figures beside the chart where they matter: the packages make no table of a chart's data. The names of a `polygon` series' shapes are in its tooltips only, and its shapes all look alike: put those that differ in kind in series of their own, which the legend names, or write names over them with `label` annotations.
 
+A map names each region in its tooltip only, so say which regions matter in the text around it. Its land is one colour, and its outlines carry its meaning.
+
 Stacked areas, areas on a stream baseline, bump charts' bands and parallel sets' counts require nonnegative values. Chart families have specific axis requirements and cannot all be mixed together. Consult the [chart reference](../../../packages/charts/README.md) before composing series.
 
 ## Scope and verification

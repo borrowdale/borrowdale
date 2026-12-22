@@ -1,12 +1,13 @@
 // A Venn or Euler diagram: 2 or 3 sets as circles whose areas, and the areas where they overlap, are
 // in proportion to the sizes given. Every size is checked, and the circles placed, as the spec is read,
 // so that each error names the entry it comes from.
+import type { CheckedChartBase } from './chart-base.js';
 import { MAX_NAME } from './check-axis.js';
 import type { Circle } from './frame.js';
 import { color, fail, fields, list, MAX_VALUE, number, show, text, uniqueBy, type Fields } from './read.js';
 import { formatNumber, formatValue, PLAIN_FORMAT } from './scale.js';
 import type { SeriesBase } from './types.js';
-import type { CheckedChartBase, SeriesOf } from './validate.js';
+import type { SeriesOf } from './validate.js';
 import { exclusiveSizes, placeCircles, regionErrors } from './venn-geometry.js';
 
 export interface VennArea {

@@ -193,5 +193,6 @@ jobs:
       - run: npm run example
       - run: npm run example:text
       - run: npm run example:charts
+      - run: npm run example:geo
       - run: npm run typecheck
       - run: npm test

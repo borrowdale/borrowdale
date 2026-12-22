@@ -25,11 +25,11 @@ and `npm run typecheck` cover the website too. To work on it, run `npm run site`
 
 | Path | What it holds |
 |---|---|
-| `packages/core`, `packages/fills`, `packages/text`, `packages/charts` | The published packages: `src/`, `test/`, and a `README.md` that is the package's reference |
-| `packages/*/test/golden/` | The golden corpora: `corpus.json` lists the inputs, `goldens.json` the expected output. Charts also read `apps/examples/statistical-cases.json` |
+| `packages/core`, `packages/fills`, `packages/text`, `packages/charts`, `packages/geo` | The published packages: `src/`, `test/`, and a `README.md` that is the package's reference |
+| `packages/*/test/golden/` | The golden corpora: `corpus.json` lists the inputs, `goldens.json` the expected output. Charts also read `apps/examples/statistical-cases.json`, and maps `packages/geo/test/golden/maps.json` |
 | `apps/examples` | Runnable examples that load the built packages, and in `data-stories/` the code of each data story, pinned to a release on npm |
 | `apps/site` | The website: the guides in `content/`, and pages built from the package READMEs, the golden corpora and `apps/examples/statistical-cases.json` |
-| `scripts/` | Recording the goldens, generating the bundled font modules, and preparing the manifests the release publishes |
+| `scripts/` | Recording the goldens, generating the bundled font modules and country map, and preparing the manifests the release publishes |
 | `.changeset/` | Release notes waiting for the next release |
 
 ## Report a bug
@@ -88,9 +88,9 @@ been measured rather than what is expected.
   type's letters (`XYLineSeries` for `xyLine`). Limits are upper case with underscores
   (`MAX_ANGLE`); exported data, such as a font, is camelCase (`excalifont`).
 - Option keys are camelCase (`binWidth`, `fontFiles`).
-- The values of discriminants (a series' `type`, `display` and `method`, and a shape's `kind`) are
-  camelCase, with an acronym in lower case at the start and upper case inside (`qq`, `normalQQ`,
-  `xyLine`, `linearPath`).
+- The values of discriminants (a series' `type`, `display` and `method`, a projection's `type`, and a
+  shape's `kind`) are camelCase, with an acronym in lower case at the start and upper case inside
+  (`qq`, `normalQQ`, `xyLine`, `linearPath`).
 - Other option values name a style or a behaviour and are kebab-case (`step-before`, `min-max`, and
   a pattern's `kind`, such as `cross-hatch`).
 - A choice between named alternatives is a string union, which a later release can widen, not a
@@ -99,7 +99,7 @@ been measured rather than what is expected.
   behaviour on, such as `dataLabels` or `correlation`, stays a boolean.
 - An option name means one thing across the package: the gauge's `bands` are coloured stretches of
   the dial, so a horizon's folds are its `layers`.
-- Angles in chart and text options are in degrees. Core's `arc` shape and the trigonometry of
+- Angles in chart, map and text options are in degrees. Core's `arc` shape and the trigonometry of
   `@borrowdale/core/math` take radians.
 - A size option means the same extent wherever it appears: `binWidth` is a cell's full width on
   every display that takes it.
@@ -126,7 +126,7 @@ commit it builds, so it needs a Git checkout, and it stops while those folders h
 ### Add a changeset for anything a package user can notice
 
 Run `npx changeset` for a new or changed API, a change to drawn output, a new or changed error, or a
-change to supported runtimes, and describe the change for someone reading the changelog. The four
+change to supported runtimes, and describe the change for someone reading the changelog. The five
 packages share one version and are released together. While the version is 0.x, a breaking change
 or a substantial new feature is a minor release and anything else a patch. Changes to tests, CI or development tooling need no
 changeset.
@@ -144,7 +144,7 @@ never applied, and no release is published until it is deleted.
 
 Subjects follow `[scope] TYPE: sentence`:
 
-- **scope:** `core`, `fills`, `text`, `charts` or `site`, or `repo` for anything across the
+- **scope:** `core`, `fills`, `text`, `charts`, `geo` or `site`, or `repo` for anything across the
   repository;
 - **TYPE:** `FEAT`, `FIX`, `REFACTOR`, `TEST`, `DOCS`, `STYLE` or `CHORE`;
 - **sentence:** lower case, in the imperative, with no full stop at the end.

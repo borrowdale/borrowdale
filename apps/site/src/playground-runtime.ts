@@ -3,6 +3,8 @@ import * as charts from '@borrowdale/charts';
 import * as core from '@borrowdale/core';
 import * as text from '@borrowdale/text';
 import * as fills from '@borrowdale/fills';
+import * as geo from '@borrowdale/geo';
+import { countries } from '@borrowdale/geo/countries-110m';
 import { excalifontFiles } from '@borrowdale/text/excalifont-files';
 
 const modules: Record<string, Record<string, unknown>> = {
@@ -10,6 +12,8 @@ const modules: Record<string, Record<string, unknown>> = {
   '@borrowdale/core': core,
   '@borrowdale/text': text,
   '@borrowdale/fills': fills,
+  '@borrowdale/geo': geo,
+  '@borrowdale/geo/countries-110m': { countries },
   '@borrowdale/text/excalifont-files': { excalifontFiles },
 };
 

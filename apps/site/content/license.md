@@ -8,6 +8,9 @@ The drawing engine includes work derived from rough.js, hachure-fill, points-on-
 
 - [Drawing engine notices](../../../packages/core/THIRD_PARTY_NOTICES.md)
 - [Chart notices](../../../packages/charts/THIRD_PARTY_NOTICES.md)
+- [Map notices](../../../packages/geo/THIRD_PARTY_NOTICES.md)
+
+The maps' projections, clipping and graticule are ported from d3-geo, with a running sum from d3-array.
 
 ## Excalifont
 
@@ -32,6 +35,10 @@ The gallery's wind barbs draw a low passing Boston in December 2026.
 The gallery's parallel sets example counts the Titanic's passengers and crew.
 
 - **British Wreck Commissioner's inquiry, 1912:** the people saved, and on board, by class, sex and age, from the report's "Numbers saved". The report was published in 1912, and Project Gutenberg distributes its reprint as public domain in the United States. The example uses its counts and leaves out the combinations with nobody in them. [Report, as reprinted in US Senate Document No. 933](https://www.gutenberg.org/ebooks/39415).
+
+The country map of `@borrowdale/geo`, which the gallery's world maps draw, is made with Natural Earth.
+
+- **Natural Earth:** 1:110m countries, version 5.1.2, in the public domain. The map follows Natural Earth in drawing countries by who controls them, with one change: Crimea belongs to Ukraine. [Terms of use](https://www.naturalearthdata.com/about/terms-of-use/).
 
 ## Data stories
 

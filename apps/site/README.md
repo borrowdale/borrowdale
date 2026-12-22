@@ -16,9 +16,9 @@ Open http://127.0.0.1:5173/. The server binds to loopback only. `npm run site:bu
 
 The collection includes every case of the packages' golden corpora, among them the 41 Cartesian compositions and the 12 time, log, square-root and timeline ones, plus composed UI recipes. These cover the supported families and reference edge cases, rather than every possible combination of options. UI recipes combine native HTML with BorrowdaleJS primitives; they are not a separate component package.
 
-Click anywhere on an example card to open its own URL. Edit JavaScript on the left and see the SVG or HTML preview on the right. Run, automatic execution, Reset, Copy, and Command/Control+Enter are supported. Drafts remain in memory while navigating and are lost on reload. The collection can also preview charts using Canvas; the interactive editor uses SVG/HTML output.
+Click anywhere on an example card to open its own URL. Edit JavaScript on the left and see the SVG or HTML preview on the right. Run, automatic execution, Reset, Copy, and Command/Control+Enter are supported. Drafts remain in memory while navigating and are lost on reload. The collection can also preview charts and maps using Canvas; the interactive editor uses SVG/HTML output.
 
-The playground accepts named imports from the four local packages and `@borrowdale/text/excalifont-files`. Call `render(markup)` synchronously to display output. Execution runs in a fresh worker with a three-second timeout; markup appears in a sandboxed iframe that cannot run scripts or fetch subresources. The worker is not a security boundary for untrusted code: only run code you trust. The preview supplies Excalifont and the site stylesheet, including the UI recipe styles.
+The playground accepts named imports from the five local packages, `@borrowdale/geo/countries-110m` and `@borrowdale/text/excalifont-files`. Call `render(markup)` synchronously to display output. Execution runs in a fresh worker with a three-second timeout; markup appears in a sandboxed iframe that cannot run scripts or fetch subresources. The worker is not a security boundary for untrusted code: only run code you trust. The preview supplies Excalifont and the site stylesheet, including the UI recipe styles.
 
 ## Open-data dashboards
 
@@ -38,7 +38,7 @@ The build writes `<slug>-source.zip` beside each figure with `git archive`, from
 
 ## Public documentation and URLs
 
-The website and GitHub share the same Markdown sources: `apps/site/content/*.md`, the four package READMEs, `CONTRIBUTING.md` and `CHANGELOG.md`. The license page also renders the original MIT, font-license and third-party-notice files. Only these explicitly listed public files are included in the site.
+The website and GitHub share the same Markdown sources: `apps/site/content/*.md`, the five package READMEs, `CONTRIBUTING.md` and `CHANGELOG.md`. The license page also renders the original MIT, font-license and third-party-notice files. Only these explicitly listed public files are included in the site.
 
 `npm run site:build` produces a static HTML file for every page, including `/docs/`, `/playground/`, `/examples/`, their detail pages and the footer pages. Documentation is readable without JavaScript. Interactive examples and editing require JavaScript. Old hash links are translated to the corresponding paths in the browser.
 

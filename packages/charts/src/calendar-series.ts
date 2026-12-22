@@ -1,8 +1,9 @@
 // Reading a calendar series: a value per day over a range of days, each of which gets a cell.
+import type { CheckedChartBase } from './chart-base.js';
 import { anyValue } from './check-axis.js';
 import { fail, fields, list, MAX_POINTS, nullable, oneOf, show, text, uniqueBy, type Check, type Fields } from './read.js';
 import { DAY, ENGLISH_MONTHS, ENGLISH_WEEKDAYS, fieldsOf, formatTime, time, timeOf } from './time.js';
-import type { CheckedCalendarChart, CheckedChartBase, SeriesOf } from './validate.js';
+import type { CheckedCalendarChart, SeriesOf } from './validate.js';
 
 // For the names of the months and days of a calendar.
 const MAX_CALENDAR_NAME = 20;

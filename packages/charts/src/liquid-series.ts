@@ -1,7 +1,8 @@
 // A liquid fill: one level, from empty to full, as liquid in a container under a wave.
+import type { CheckedChartBase } from './chart-base.js';
 import { fail, integer, number, oneOf, type Fields } from './read.js';
 import type { SeriesBase } from './types.js';
-import type { CheckedChartBase, SeriesOf } from './validate.js';
+import type { SeriesOf } from './validate.js';
 
 /** A level as liquid in a container, its surface a wave, the level written in the middle as a percentage. */
 export interface LiquidSeries extends SeriesBase {

@@ -1,10 +1,10 @@
 import { Budget, sketch, type Shape, type SketchPath, type SketchStyle } from '@borrowdale/core';
 import { fitPath, type FitBox } from '@borrowdale/core/internal';
 import { fitText, layoutText, measureText, textBounds, type LayoutTextOptions } from '@borrowdale/text';
+import type { CheckedChartBase } from './chart-base.js';
 import { INK } from './palette.js';
 import { fail } from './read.js';
 import type { ChartNode } from './types.js';
-import type { CheckedChart } from './validate.js';
 import { rectangle, type Rect } from './frame.js';
 
 // Bounds the stroke engine's work for the whole chart: twice what one `sketch` call may do. Measured,
@@ -47,10 +47,13 @@ export type TextNode = Extract<ChartNode, { kind: 'text' }>;
 /** What tells one mark's strokes from another's: its series, category, part and the like. */
 export type SeedKey = readonly (string | number)[];
 
+/** What a drawing needs of the chart it is for. */
+type Drawn = Pick<CheckedChartBase, 'seed' | 'font' | 'fontSize' | 'style'>;
+
 /** Draws shapes and text for one chart, with one budget, and keeps every label it laid out. */
 export class Drawing {
   readonly nodes: ChartNode[] = [];
-  readonly #chart: CheckedChart;
+  readonly #chart: Drawn;
   readonly #budget = new Budget(MAX_OPERATIONS);
   #placed = 0;
   #written = 0;
@@ -62,7 +65,7 @@ export class Drawing {
   readonly #widths = new Map<string, number>();
   readonly #extents = new Map<string, Extent>();
 
-  constructor(chart: CheckedChart) {
+  constructor(chart: Drawn) {
     this.#chart = chart;
   }
 

@@ -6,6 +6,7 @@ import { examples, recipes, chartExamples, type Example } from './gallery';
 import coreCases from '../../../packages/core/test/golden/corpus.json';
 import textCases from '../../../packages/text/test/golden/corpus.json';
 import fillCases from '../../../packages/fills/test/golden/corpus.json';
+import { mapCode, mapExamples } from './map-examples';
 import { escape, seed, exampleSeed } from './drawing';
 export const exampleLink = (example: Example) => siteUrl(examplePath(example));
 const drafts = new Map<string, string>();
@@ -37,6 +38,7 @@ export function editorCode(e: Example) {
     const assets = images ? `const images = new Map(Object.entries(${json(images)}).map(([name, dataUrl]) => [name, { dataUrl }]));\n\n` : '';
     return `import { layoutChart, toSvgChart } from '@borrowdale/charts';\nimport { excalifontFiles } from '@borrowdale/text/excalifont-files';\n\n${assets}const spec = ${json({ ...spec, seed })};\n\nconst svg = toSvgChart(layoutChart(spec), { ${images ? 'images, ' : ''}fontFiles: excalifontFiles });\nrender(svg);`;
   }
+  if (e.category === 'maps') return `${mapCode(mapExamples.find((x) => x.name === e.name)!, seed)}\nrender(svg);`;
   if (e.category === 'shapes') {
     const entry = coreCases.find((x) => x.name === e.name)!;
     return `import { sketch, toSvgSketch } from '@borrowdale/core';\n\nconst shape = ${json(entry.shape)};\nconst options = ${json({ ...entry.options, seed: exampleSeed(entry.options.seed) })};\n\nconst drawing = sketch(shape, options);\nrender(\`<svg data-fit viewBox="0 0 300 240">\${toSvgSketch(drawing)}</svg>\`);\n// data-fit fits the preview to the drawn strokes.`;
@@ -62,7 +64,7 @@ export function editorPage(path = location.pathname) {
   return `<section class="editor-heading"><div><a class="eyebrow" href="/playground/?category=${e.category}">← BACK TO ${e.category.toUpperCase()}</a><h1>${escape(e.name.replaceAll('-', ' '))}</h1><p>Edit the JavaScript. Run it. See your drawing take shape.</p></div><span class="editor-family">${escape(e.tag)}</span></section>
   <div class="playground"><section class="editor-code-panel" aria-label="Code editor"><header><span>JAVASCRIPT</span><div><button id="editor-reset">Reset</button><button id="editor-copy">Copy</button><button id="editor-run" class="run-button">Run ↗</button></div></header><textarea id="editor-source" aria-label="Example JavaScript code" spellcheck="false" autocapitalize="off" autocorrect="off">${escape(drafts.get(exampleLink(e)) ?? editorCode(e))}</textarea><footer><label><input type="checkbox" id="editor-auto" checked> Auto-run</label><span>⌘ or Ctrl + Enter to run · ⌘ or Ctrl + ] to indent</span></footer></section>
   <section class="editor-preview-panel" aria-label="Live preview"><header><span>LIVE PREVIEW</span><span id="editor-status">Preparing…</span><span id="editor-announcer" class="visually-hidden" role="status"></span></header><iframe id="editor-preview" title="Live preview of ${escape(e.name.replaceAll('-', ' '))}" sandbox=""></iframe><pre id="editor-error" role="alert" hidden></pre><footer>Rendered by the local BorrowdaleJS packages</footer></section></div>
-  <p class="editor-help">Named imports from the four BorrowdaleJS packages are available. Call <code>render(svg)</code> to show the result. The preview loads Excalifont. In your app, put the SVG in a container. Drafts stay in memory while you browse; Reset restores the example. Execution stops after 3 seconds.</p>`;
+  <p class="editor-help">Named imports from the five BorrowdaleJS packages are available. Call <code>render(svg)</code> to show the result. The preview loads Excalifont. In your app, put the SVG in a container. Drafts stay in memory while you browse; Reset restores the example. Execution stops after 3 seconds.</p>`;
 }
 function previewDocument(output: string) {
   // The iframe cannot run scripts, submit forms, open popups or navigate the page around it, and the CSP

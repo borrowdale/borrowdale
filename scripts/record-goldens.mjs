@@ -1,5 +1,5 @@
 // Records the golden files from freshly built packages: `npm run goldens` (builds first).
-// Usage: node scripts/record-goldens.mjs [core] [fills] [text] [charts]   (every package when none is named)
+// Usage: node scripts/record-goldens.mjs [core] [fills] [text] [charts] [geo]   (every package when none is named)
 //
 // Two uses, and they are not interchangeable:
 // 1. A DELIBERATE output change in this repo: run `npm run goldens` and review the diff of every
@@ -14,7 +14,7 @@
 //      then record fills again here (use 1): a pattern's id comes from its kind, so the cross-hatch
 //        ids change with the name, and only their strokes come from rough.js
 //    Then run the tests here: any failing case is a port bug.
-// Text and charts goldens have no rough.js origin: they only ever come from use 1. Each package is imported
+// Text, charts and geo goldens have no rough.js origin: they only ever come from use 1. Each package is imported
 // only when it is recorded, so the script runs in a checkout that lacks the others.
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -48,6 +48,15 @@ const recorders = {
       const layout = layoutChart(spec);
       return { svg: toSvgChart(layout), missing: layout.missing };
     }, examples);
+  },
+  async geo() {
+    const { layoutMap, toSvgChart } = await import('@borrowdale/geo');
+    const { countries } = await import('@borrowdale/geo/countries-110m');
+    const { default: maps } = await import('../packages/geo/test/golden/maps.json', { with: { type: 'json' } });
+    record('../packages/geo/test/golden', ({ map, spec }) => {
+      const layout = layoutMap({ ...spec, map: { countries, ...maps }[map] });
+      return { svg: toSvgChart(layout), missing: layout.missing };
+    });
   },
 };
 

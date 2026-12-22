@@ -6,7 +6,7 @@ import { readDistribution } from './statistics/distribution.js';
 import { readRelationship } from './statistics/relationship.js';
 import { readMarket } from './statistics/market.js';
 import { checkAnnotations, type CheckedAnnotation } from './annotations.js';
-import { sketch, assertDrawable, type Seed, type SketchStyle } from '@borrowdale/core';
+import { assertDrawable, type SketchStyle } from '@borrowdale/core';
 import { ownDash } from '@borrowdale/core/internal';
 import { aSeries, hexColor, readEach } from './read.js';
 import { excalifont, type Font } from '@borrowdale/text';
@@ -21,7 +21,6 @@ import {
   categoryOf,
   checkSweep,
   checkY2Axis,
-  MAX_FONT_SIZE,
   MAX_NAME,
   readerOn,
   type CheckedAngleAxis,
@@ -61,6 +60,7 @@ import { readHeatmap, readHorizon, readPolarHeatmap, resolveCells, resolveHorizo
 import { readContour, readRaster, resolveField } from './field-series.js';
 import { readPolygons, resolvePolygons } from './polygon-series.js';
 import { readVector, resolveVectors, shareVectorScales, VECTOR_KEYS } from './vector-series.js';
+import { BASE_KEYS, checkStyle, readChartBase, type CheckedChartBase } from './chart-base.js';
 import { withColorAxis } from './color-axis.js';
 import { checkPieChart, checkPieSeries, type CheckedPieChart } from './pie-series.js';
 import { checkMarker } from './symbols.js';
@@ -79,27 +79,17 @@ import {
   type CheckedParallelCoordinatesChart,
   type CheckedParallelSetsChart,
 } from './parallel-series.js';
-import type { ColorScale } from './color-scale.js';
 import {
   BUMP_CURVES,
   BUMP_DISPLAYS,
   CURVES,
-  LEGEND_POSITIONS,
   VORONOI_DISPLAYS,
   type ChartSpec,
-  type LegendPosition,
   type SeriesType,
 } from './types.js';
 
-// Bounds on what a chart may ask for. The drawing work of everything within them is bounded again
-// by one Budget for the whole chart (see drawing.ts).
-const MAX_SIZE = 10_000;
 /** The most points of one Voronoi series: each draws a cell, so the drawing budget runs out soon after. */
 const MAX_VORONOI_POINTS = 1000;
-// Every mark's seed starts with the chart seed, and hashing it is work the budget does not see.
-const MAX_SEED = 100;
-// A browser's work to paint a stroke grows with its width, and the budget does not see it.
-const MAX_STROKE_WIDTH = 100;
 // A needle's length, as a share of the radius.
 const MIN_NEEDLE = 0.1;
 const DEFAULT_NEEDLE = 0.8;
@@ -476,19 +466,6 @@ export type SeriesOf<S extends System> = Extract<
 /** The axes the Cartesian series types `T` are drawn on. */
 export type AxesOf<T extends SeriesOf<'cartesian'>['type']> = Rules[T]['axes'];
 
-export interface CheckedChartBase {
-  width: number;
-  height: number;
-  title: string | undefined;
-  seed: string;
-  font: Font;
-  fontSize: number;
-  legend: LegendPosition | undefined;
-  style: SketchStyle;
-  /** The colour axis of a chart with series coloured by value. */
-  color: ColorScale | undefined;
-}
-
 export interface CheckedCartesianChart extends CheckedChartBase {
   system: 'cartesian';
   annotations: CheckedAnnotation[];
@@ -564,21 +541,8 @@ export type CheckedChart =
  */
 export function checkChart(spec: ChartSpec, font: Font = excalifont): CheckedChart {
   const r = fields('', spec);
-  r.allow(['width', 'height', 'title', 'seed', 'fontSize', 'legend', 'style', 'axes', 'series', 'annotations', 'colorAxis']);
-  const width = r.required('width', number(1, MAX_SIZE));
-  const height = r.required('height', number(1, MAX_SIZE));
-  const fontSize = r.optional('fontSize', number(1, MAX_FONT_SIZE)) ?? 12;
-  const base: CheckedChartBase = {
-    width,
-    height,
-    title: r.optional('title', text()),
-    seed: String(r.optional('seed', checkSeed) ?? 1),
-    font,
-    fontSize,
-    legend: r.optional('legend', oneOf(LEGEND_POSITIONS)),
-    style: r.optional('style', checkStyle) ?? {},
-    color: undefined,
-  };
+  r.allow([...BASE_KEYS, 'axes', 'series', 'annotations', 'colorAxis']);
+  const base = readChartBase(r, font);
   let points = 0;
   const reserve = (count: number): void => {
     points += count;
@@ -1148,27 +1112,6 @@ function checkGaugeBands(bands: CheckedGaugeBand[]): CheckedGaugeBand[] {
   return bands;
 }
 
-// Checked by core itself, so charts accepts what `sketch` accepts, with colours and widths capped.
-function checkStyle(path: string, raw: unknown): SketchStyle {
-  fields(path, raw);
-  // One copy, read once, is what is checked and what is drawn. An undefined entry is dropped rather
-  // than copied: merged over the defaults, it would replace them.
-  // The dash is copied too, by index, as core reads it.
-  const style = Object.fromEntries(Object.entries(raw as object)
-    .filter(([, entry]) => entry !== undefined)
-    .map(([key, entry]): [string, unknown] => [key, key === 'strokeLineDash' ? ownDash(entry) : entry]));
-  const r = fields(path, style);
-  if (r.has('seed')) {
-    fail(`${path}.seed`, 'is not allowed: each mark gets its own seed from the chart seed');
-  }
-  r.optional('stroke', color);
-  r.optional('fill', color);
-  r.optional('strokeWidth', number(0, MAX_STROKE_WIDTH));
-  r.optional('fillWeight', number(0, MAX_STROKE_WIDTH));
-  probe(path, () => sketch({ kind: 'line', x1: 0, y1: 0, x2: 1, y2: 1 }, style));
-  return style;
-}
-
 function checkDash(path: string, dash: unknown): number[] {
   // Copied by index first, as core reads it, so the copy checked is the copy drawn.
   const lengths = ownDash(dash) as number[];
@@ -1249,12 +1192,4 @@ function checkBubble(path: string, raw: unknown): [number, number, number] {
     fail(path, `has a negative size, ${size}`);
   }
   return [x, y, size];
-}
-
-function checkSeed(path: string, raw: unknown): Seed {
-  const ok = typeof raw === 'string' ? raw.length <= MAX_SEED : typeof raw === 'number' && Number.isFinite(raw);
-  if (!ok) {
-    fail(path, `must be a finite number or a string of at most ${MAX_SEED} characters, got ${show(raw)}`);
-  }
-  return raw as Seed;
 }

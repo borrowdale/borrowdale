@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Hand-drawn charts, components, text and backgrounds for the web.
+Hand-drawn charts, maps, components, text and backgrounds for the web.
 
 **Website: [borrowdalejs.com](https://borrowdalejs.com/)**, with the
 [documentation](https://borrowdalejs.com/docs/), a
@@ -26,10 +26,11 @@ industry was found.
 | [`@borrowdale/fills`](packages/fills) | Hand-drawn pattern fills and backgrounds |
 | [`@borrowdale/text`](packages/text) | Hand-written text for SVG and canvas, measured with no DOM |
 | [`@borrowdale/charts`](packages/charts) | Hand-drawn charts: bar, line, area, range area, interval, x-range and Gantt, scatter, bubble, pie, donut, nested rings, radar, rose, radial bar, polar line, area and scatter, gauges, timelines, statistical and financial charts, heatmaps, polar and calendar heatmaps and horizon charts coloured through a colour axis, on linear, time, log and square-root axes; stream graphs and bump charts; unit charts, funnels, liquid fills, Venn and Euler diagrams; treemaps, sunbursts, icicles, circle packing, trees, Voronoi treemaps and edge bundling; Voronoi diagrams, Delaunay meshes and convex hulls; contours, density contours and rasters; vector fields, spikes, wind barbs and free polygons; sankeys, chord diagrams, arc diagrams, networks and tangled trees; parallel coordinates and parallel sets; and word clouds |
+| [`@borrowdale/geo`](packages/geo) | Hand-drawn maps from GeoJSON and TopoJSON: outlines in seven projections, a globe among them, with a country map to start from |
 
 Planned: `@borrowdale/svg`, `@borrowdale/react`, `@borrowdale/elements`.
 
-The four packages share one version and are released together. Used in Node.js, they need version
+The five packages share one version and are released together. Used in Node.js, they need version
 22 or later.
 
 ## Documentation
@@ -58,13 +59,14 @@ npm run typecheck
 npm run example
 npm run example:text
 npm run example:charts
+npm run example:geo
 npm run goldens   # re-record golden drawings after a deliberate output change
 npm run fonts     # regenerate the bundled font modules from the font files
 ```
 
-`npm test` includes parity tests that draw every `@borrowdale/core`, `@borrowdale/text` and
-`@borrowdale/charts` golden in headless Chromium, Firefox and WebKit and require the output to match
-Node's byte for byte, so each golden is checked in V8, SpiderMonkey and JavaScriptCore. For text
+`npm test` includes parity tests that draw every `@borrowdale/core`, `@borrowdale/text`,
+`@borrowdale/charts` and `@borrowdale/geo` golden in headless Chromium, Firefox and WebKit and
+require the output to match Node's byte for byte, so each golden is checked in V8, SpiderMonkey and JavaScriptCore. For text
 they also require the width each browser draws to match the measured width. They fail, rather than
 skip, when a browser is not installed.
 

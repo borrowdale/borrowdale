@@ -1,6 +1,6 @@
 # BorrowdaleJS documentation
 
-BorrowdaleJS is a TypeScript toolkit for hand-drawn charts, shapes, text and patterns. The public name is BorrowdaleJS; package imports use the `@borrowdale` scope.
+BorrowdaleJS is a TypeScript toolkit for hand-drawn charts, maps, shapes, text and patterns. The public name is BorrowdaleJS; package imports use the `@borrowdale` scope.
 
 The latest release, 0.16.0, is on npm. Install the packages you need, then explore the same APIs the playground and examples use.
 
@@ -14,6 +14,7 @@ The latest release, 0.16.0, is on npm. Install the packages you need, then explo
 ## Package reference
 
 - [Charts](../../../packages/charts/README.md): chart families, data contracts, axes, legends and renderers.
+- [Maps](../../../packages/geo/README.md): GeoJSON and TopoJSON outlines, projections, the globe and the country map.
 - [Shapes](../../../packages/core/README.md): geometry, styles, SVG and Canvas drawing.
 - [Text](../../../packages/text/README.md): measuring, layout, fallback glyphs and Excalifont.
 - [Fills](../../../packages/fills/README.md): repeatable background patterns.

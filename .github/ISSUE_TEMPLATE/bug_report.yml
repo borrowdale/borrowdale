@@ -15,6 +15,7 @@ body:
         - "@borrowdale/fills"
         - "@borrowdale/text"
         - "@borrowdale/charts"
+        - "@borrowdale/geo"
         - Documentation or examples
         - Not sure
     validations:

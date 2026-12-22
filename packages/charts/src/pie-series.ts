@@ -1,8 +1,9 @@
 // A pie chart: slices of one or more nested rings, and the slice a pie of pie breaks out into parts.
+import type { CheckedChartBase } from './chart-base.js';
 import { checkSweep, MAX_CORNER_RADIUS, MAX_HOLE, MAX_NAME, MAX_PAD_ANGLE } from './check-axis.js';
 import { checkNameColors, readNamedValues } from './named-values.js';
 import { fail, fields, MAX_VALUE, number, show, text, type Fields } from './read.js';
-import type { CheckedChartBase, SeriesOf } from './validate.js';
+import type { SeriesOf } from './validate.js';
 
 /** A pie series with its ring resolved: where it starts and ends, as shares of the radius. */
 export type CheckedPie = SeriesOf<'pie'> & { innerRadius: number; outerRadius: number };

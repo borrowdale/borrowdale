@@ -1,0 +1,59 @@
+{
+  "name": "@borrowdale/geo",
+  "version": "0.0.0",
+  "description": "Hand-drawn maps for SVG and canvas, projected the same way in Node and the browser.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@borrowdale/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./countries-110m": {
+      "@borrowdale/source": "./src/countries-110m.ts",
+      "types": "./dist/countries-110m.d.ts",
+      "default": "./dist/countries-110m.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/*.tsbuildinfo",
+    "src",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "prepack": "tsc -b"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/borrowdale/borrowdale.git",
+    "directory": "packages/geo"
+  },
+  "homepage": "https://borrowdalejs.com/",
+  "bugs": {
+    "url": "https://github.com/borrowdale/borrowdale/issues"
+  },
+  "keywords": [
+    "hand-drawn",
+    "sketch",
+    "map",
+    "geojson",
+    "topojson",
+    "projection",
+    "svg",
+    "canvas"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@borrowdale/charts": "0.16.0",
+    "@borrowdale/core": "0.16.0",
+    "@borrowdale/text": "0.16.0"
+  }
+}

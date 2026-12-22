@@ -2,6 +2,7 @@
 // or packed circles, which fill the plot by value; as nodes joined by links: a tree, a radial tree,
 // an indented list or a word tree; or as an edge bundling, its leaves round a circle joined by edges
 // bundled along the tree.
+import type { CheckedChartBase } from './chart-base.js';
 import { checkSweep, MAX_CORNER_RADIUS, MAX_HOLE, MAX_NAME } from './check-axis.js';
 import { DIRECTIONS, type Direction } from './direction.js';
 import { optionalValue, readEdgeList, type EndpointResolver } from './graph-series.js';
@@ -9,7 +10,7 @@ import { hierarchyPath } from './hierarchy-walk.js';
 import { boolean, color, fail, fields, list, MAX_VALUE, MIN_TOTAL, number, oneOf, show, text, unique, type Fields } from './read.js';
 import { readDisplay, type Choices } from './statistics/types.js';
 import type { SeriesBase } from './types.js';
-import type { CheckedChartBase, SeriesOf } from './validate.js';
+import type { SeriesOf } from './validate.js';
 
 /** The most levels below the root. */
 const MAX_DEPTH = 10;
