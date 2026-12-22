@@ -73,7 +73,7 @@ const hexRanges = (ranges) => `[${ranges.map(([first, last]) => `[${hex(first)},
 
 writeFileSync(
   new URL('excalifont.ts', srcDir),
-  `${header}import { frozen } from '../frozen.js';
+  `${header}import { frozen } from '@borrowdale/core/internal';
 import type { Font } from '../types.js';
 
 /** Excalifont, the default font. Its woff2 files, for embedding or loading, are in \`@borrowdale/text/excalifont-files\`. */
@@ -99,7 +99,7 @@ ${files
 
 writeFileSync(
   new URL('excalifont-files.ts', srcDir),
-  `${header}import { frozen } from '../frozen.js';
+  `${header}import { frozen } from '@borrowdale/core/internal';
 import type { FontFiles } from '../types.js';
 
 /*! Excalifont: copyright (c) 2024 by Excalidraw. Excalifont is a trademark of Excalidraw.
