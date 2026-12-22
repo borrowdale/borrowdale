@@ -2,6 +2,8 @@ import type { Seed, Sketch, SketchStyle } from '@borrowdale/core';
 import type { Font, TextLayout } from '@borrowdale/text';
 import type { DistributionSeries, HistogramSeries, MarketSeries, RelationshipSeries } from './statistics/types.js';
 import type { ContourSeries, RasterSeries } from './field-series.js';
+import type { PolygonSeries } from './polygon-series.js';
+import type { VectorSeries } from './vector-series.js';
 import type { UnitsSeries } from './units-series.js';
 import type { FunnelSeries } from './funnel-series.js';
 import type { LiquidSeries } from './liquid-series.js';
@@ -364,11 +366,15 @@ export interface AxisTick {
   label?: string | undefined;
 }
 
-/** How tick labels and tooltips write numbers. Never locale-dependent, so every engine agrees. */
+/**
+ * How tick labels, tooltips and the levels on contour lines write numbers. Never locale-dependent, so every
+ * engine agrees.
+ */
 export interface NumberFormat {
   /**
    * A whole number from 0 to 20. By default, tick labels get the fewest decimals that tell the
-   * ticks apart, and tooltips every decimal the value has.
+   * ticks apart, and tooltips every decimal the value has. A series that works its values out from others
+   * says beside its `format` how many it writes.
    */
   decimals?: number | undefined;
   /** Between groups of three digits. Defaults to `,`. At most 10 characters. */
@@ -940,6 +946,8 @@ export type Series =
   | VoronoiSeries
   | ContourSeries
   | RasterSeries
+  | VectorSeries
+  | PolygonSeries
   | PieSeries
   | RadarSeries
   | RoseSeries

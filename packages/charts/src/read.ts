@@ -223,14 +223,17 @@ export function tuple<const N extends readonly string[]>(names: N): Check<{ [K i
 /**
  * Like `tuple`, but an entry may also be a string: a time, for a value on a time axis. The strings
  * are carried as they are until the axes are known, when each is read as a time or rejected
- * (`resolveValues` in validate.ts); the type says number because nothing reads them before then.
+ * (`resolveValues` in validate.ts); the type says number because nothing reads them before then. The
+ * entries after the coordinates may each have a check of their own, by name.
  */
-export function coordinates<const N extends readonly string[]>(names: N): Check<{ [K in keyof N]: number }> {
+export function coordinates<const N extends readonly string[]>(
+  names: N, checks: { [K in N[number]]?: Check<number> } = {},
+): Check<{ [K in keyof N]: number }> {
   return (path, value) => {
     if (!Array.isArray(value) || value.length !== names.length) {
       fail(path, `must be a [${names.join(', ')}] array, got ${show(value)}`);
     }
-    return names.map((_, i) => coordinate(`${path}[${i}]`, value[i] as unknown)) as { [K in keyof N]: number };
+    return names.map((name: N[number], i) => (checks[name] ?? coordinate)(`${path}[${i}]`, value[i] as unknown)) as { [K in keyof N]: number };
   };
 }
 

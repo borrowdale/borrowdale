@@ -1,6 +1,6 @@
-// Points here are [along, value]: `along` is the position on the band axis, which increases from one
-// point to the next, and `value` the position on the value axis. `horizontal` turns them into
-// [x, y] for a chart whose band axis is y.
+// Points here are [along, value], but for the rings of `ringsPath`, which are [x, y]: `along` is the
+// position on the band axis, which increases from one point to the next, and `value` the position on the
+// value axis. `horizontal` turns them into [x, y] for a chart whose band axis is y.
 import type { Point } from '@borrowdale/core';
 import type { Curve } from './types.js';
 
@@ -19,6 +19,15 @@ export function linePath(points: readonly Point[], curve: Curve, horizontal: boo
 export function areaPath(top: readonly Point[], bottom: readonly Point[], curve: Curve, horizontal: boolean): string {
   const back = reversed(bottom, commands(bottom, curve));
   return `${pathThrough(top[0]!, [...commands(top, curve), { to: bottom.at(-1)! }, ...back], horizontal)} Z`;
+}
+
+/**
+ * SVG path data for one shape of several closed rings, such as an area with holes: core fills a path by the
+ * even-odd rule, so a ring inside another leaves a hole. A path costs more of the drawing budget than a
+ * polygon, so a shape of one ring is better drawn as a polygon.
+ */
+export function ringsPath(rings: readonly (readonly Point[])[]): string {
+  return rings.map((ring) => `M${ring.map((point) => point.map(coordinate).join(' ')).join('L')}Z`).join('');
 }
 
 /**

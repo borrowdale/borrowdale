@@ -663,16 +663,16 @@ export function pointTitle(name: string, x: number, y: number, xAxis: CheckedLin
 }
 
 /**
- * Fails at `path` unless `axis` writes the boundary `at` as it is: a label that states where a class
- * or bin starts must state the value it starts at. A fixed `format.decimals` must write it without
+ * Fails at `path` unless the `format` of an axis or a series writes the boundary `at` as it is: a label that states
+ * where a class or bin starts, or a contour runs, must state that value. A fixed `decimals` must write it without
  * rounding; otherwise it may have no more decimals than a label writes.
  */
-export function checkWritten(at: number, path: string, axis: CheckedLinearAxis): void {
-  const { decimals } = axis.format;
-  if (writesExactly(at, decimalsFor(at, axis.format))) return;
+export function checkWritten(at: number, path: string, { path: owner, format }: { path: string; format: CheckedFormat }): void {
+  const { decimals } = format;
+  if (writesExactly(at, decimalsFor(at, format))) return;
   if (decimals === undefined) fail(path, `must have at most ${MAX_DECIMALS} decimals, got ${at}`);
   // The format's prefix, suffix and separators are the caller's text, escaped as every message's is.
-  fail(path, `is ${at}, which ${axis.path}.format.decimals ${decimals} writes as ${escaped(formatAxisValue(at, axis))}: give a value it writes exactly, or more decimals`);
+  fail(path, `is ${at}, which ${owner}.format.decimals ${decimals} writes as ${escaped(formatValue(at, format))}: give a value it writes exactly, or more decimals`);
 }
 
 /**

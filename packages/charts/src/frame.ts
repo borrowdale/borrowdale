@@ -30,11 +30,36 @@ export function rectangle({ left, top, right, bottom }: Rect): Shape {
   return { kind: 'rectangle', x: left, y: top, width: right - left, height: bottom - top };
 }
 
+/** An option that sets how far marks reach: its place in the spec, and its value. */
+export interface ReachOption {
+  path: string;
+  units: number;
+}
+
+/** How far marks reach past the points of their values to each side. */
+export type Reach = Readonly<Rect> & {
+  /** The option that sets it, where the spec gives one, and how far they reach with that at its least. */
+  readonly set?: { readonly by: ReachOption; readonly least: () => Readonly<Rect> } | undefined;
+};
+
+/** The reach of marks that reach as far to every side. */
+export function evenly(units: number): Reach {
+  return { left: units, top: units, right: units, bottom: units };
+}
+
+/** Whether `rect` is large enough to draw a plot in. */
+export function hasRoom({ left, top, right, bottom }: Rect): boolean {
+  return right - left >= 1 && bottom - top >= 1;
+}
+
+/** Fails unless `rect` has room for a plot. */
+export function assertRoom(rect: Rect, width: number, height: number): void {
+  if (!hasRoom(rect)) failRoom(width, height);
+}
+
 /** Throws when titles, legends and labels have left no room for the plot itself. */
-export function assertRoom({ left, top, right, bottom }: Rect, width: number, height: number): void {
-  if (right - left < 1 || bottom - top < 1) {
-    fail('', `${aChart(width, height)} leaves no room for the plot after its title, legend and labels`);
-  }
+export function failRoom(width: number, height: number): never {
+  return fail('', `${aChart(width, height)} leaves no room for the plot after its title, legend and labels`);
 }
 
 /**

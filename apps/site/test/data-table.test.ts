@@ -250,6 +250,30 @@ describe('data rows of events, ranges, cells and dates', () => {
     expect([dataRows(chart([{ type: 'contour', name: 'Depth', data }])), dataRows(chart([{ type: 'raster', name: 'Depth', data }]))]).toEqual([rows, rows]);
   });
 
+  it.each([
+    ['components', {}, [[1, 2, 0.5, -3]], [['Wind', '1, 2', '0.5 right, -3 up']]],
+    ['components of an arrow straight up', {}, [[1, 2, 0, 5]], [['Wind', '1, 2', '0 right, 5 up']]],
+    ['lengths and directions', { given: 'to' }, [[1, 2, 5, 37]], [['Wind', '1, 2', '5 towards 37°']]],
+    ['barbs, with their unit', { display: 'barb', given: 'from', unit: 'knots' }, [['2026-12-16', 2, 15, 250]], [['Wind', '2026-12-16, 2', '15 knots from 250°']]],
+    ['barbs of no unit, in m/s', { display: 'barb', given: 'from' }, [[1, 2, 15, 250]], [['Wind', '1, 2', '15 m/s from 250°']]],
+    ['spikes that point down as values below 0', { display: 'spike', format: { prefix: '£' } }, [[1, 2, 0, -5]], [['Wind', '1, 2', '-£5']]],
+    ['lengths of a format without a thousands separator', { given: 'to', format: { thousandsSeparator: '' } }, [[1, 2, 1234.5678, 0]], [['Wind', '1, 2', '1234.57 towards 0°']]],
+    ['the values of spikes, with their own suffix', { display: 'spike', format: { suffix: ' m' } }, [[3.4479, 2, 0, 894]], [['Wind', '3.4479, 2', '894 m']]],
+  ])('list vectors given as %s', (_, options, data, rows) => {
+    expect(dataRows(chart([{ type: 'vector', name: 'Wind', data, ...options }]))).toEqual(rows);
+  });
+
+  it('list the corners of each polygon and of its holes, one without a name by its number, and a last one that repeats the first once', () => {
+    const triangle = [[0, 0], [4, 0], [0, 4]];
+    const data = [{ name: 'Lawn', points: [...triangle, [0, 0]], holes: [[[1, 1], [2, 1], [1, 2]]] }, { points: triangle }];
+
+    expect(dataRows(chart([{ type: 'polygon', name: 'Garden', data }]))).toEqual([
+      ['Garden', 'Lawn, corner 1', '0, 0'], ['Garden', 'Lawn, corner 2', '4, 0'], ['Garden', 'Lawn, corner 3', '0, 4'],
+      ['Garden', 'Lawn, hole 1, corner 1', '1, 1'], ['Garden', 'Lawn, hole 1, corner 2', '2, 1'], ['Garden', 'Lawn, hole 1, corner 3', '1, 2'],
+      ['Garden', 'Polygon 2, corner 1', '0, 0'], ['Garden', 'Polygon 2, corner 2', '4, 0'], ['Garden', 'Polygon 2, corner 3', '0, 4'],
+    ]);
+  });
+
   it('list each cell of a polar heatmap by its angle and radius', () => {
     const visits = { width: 300, height: 200, axes: { angle: { type: 'band', categories: ['Mon', 'Tue'] }, radius: { type: 'band', categories: ['9am', '10am'] } },
       series: [{ type: 'polarHeatmap', name: 'Visits', data: [['Tue', '9am', 5], ['Mon', '10am', null]] }] } as ChartSpec;

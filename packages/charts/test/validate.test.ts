@@ -13,7 +13,7 @@ import {
 import { laying } from './support/layout.js';
 
 // Every series type, in the order the error message lists them.
-const SERIES_TYPES = 'bar, line, area, bump, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, contour, raster, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy, graph, wordCloud, parallelCoordinates, parallelSets';
+const SERIES_TYPES = 'bar, line, area, bump, rangeArea, interval, xRange, distribution, relationship, market, histogram, xyLine, xyArea, scatter, voronoi, bubble, contour, raster, vector, polygon, timeline, pie, radar, rose, radialBar, polarLine, polarArea, polarScatter, heatmap, horizon, polarHeatmap, calendar, gauge, units, funnel, liquid, venn, hierarchy, graph, wordCloud, parallelCoordinates, parallelSets';
 
 const bands = { x: { type: 'band', categories: ['a', 'b'] }, y: { type: 'linear' } };
 const longKey = 'k'.repeat(101);
@@ -155,6 +155,8 @@ describe('chart validation', () => {
     ['a percent axis with no band axis', { ...bars, axes: { x: { type: 'linear' }, y: { type: 'linear', percent: true } }, series: [{ type: 'scatter', name: 'A', data: [[1, 2]] }] }, 'Invalid chart: axes.y.percent needs a band axis: only stacking series (bar, area) use it'],
     ['a line on a percent axis', { ...bars, axes: { x: bands.x, y: { type: 'linear', percent: true } }, series: [{ type: 'line', name: 'A', data: [1, 2] }] }, 'Invalid chart: series[0] is a line series on axes.y, a percent axis, which only stacking series (bar, area) can use'],
     ['a scatter series on a band axis', { ...bars, series: [{ type: 'scatter', name: 'A', data: [[1, 2]] }] }, 'Invalid chart: series[0] is a scatter series, which needs both axes continuous: linear, time, log or sqrt'],
+    ['a raster series on a band axis', { ...bars, series: [{ type: 'raster', name: 'A', data: { x: [0, 1], y: [0, 1], values: [[1, 2], [3, 4]] } }] }, 'Invalid chart: series[0] is a raster series, which needs both axes continuous: linear, time, log or sqrt'],
+    ['a polygon series on a band axis', { ...bars, series: [{ type: 'polygon', name: 'A', data: [{ points: [[0, 0], [1, 0], [0, 1]] }] }] }, 'Invalid chart: series[0] is a polygon series, which needs both axes continuous: linear, time, log or sqrt'],
     ['a bar series with two linear axes', { ...bars, axes: xy }, 'Invalid chart: series[0] is a bar series, which needs one band axis'],
     ['an interval series with two linear axes', { ...bars, axes: xy, series: [{ type: 'interval', name: 'I', data: [[1, 2]] }] }, 'Invalid chart: series[0] is an interval series, which needs one band axis'],
     ['a distribution series on a band axis', { ...bars, series: [{ type: 'distribution', display: 'box', name: 'D', data: [1, 2] }] }, 'Invalid chart: series[0] is a distribution series, which needs linear x and y axes'],

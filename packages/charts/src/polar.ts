@@ -4,7 +4,7 @@ import type { TextAnchor, TextBaseline } from '@borrowdale/text';
 import type { CheckedFormat, CheckedLinearAxis } from './check-axis.js';
 import { categoryIndex } from './cell-series.js';
 import { colorAxisOf, type ColorScale } from './color-scale.js';
-import { coordinate, linePath } from './curves.js';
+import { coordinate, linePath, ringsPath } from './curves.js';
 import type { Drawing, SeedKey } from './drawing.js';
 import { aChart, assertRoom, BAND_PADDING, GAP, type Rect } from './frame.js';
 import {
@@ -460,7 +460,7 @@ function drawRadar(
   if (isRanges(entry.data)) {
     const [low, high] = [around(entry.data.map(([value]) => value)), around(entry.data.map(([, value]) => value))];
     // The inner outline a hole in the outer, by the even-odd rule the engine fills paths with.
-    const band: Shape = { kind: 'path', d: `${linePath(high, 'linear', false)} Z ${linePath(low, 'linear', false)} Z` };
+    const band: Shape = { kind: 'path', d: ringsPath([high, low]) };
     drawing.mark(entry.name, [drawing.shape(band, style, key, entry.style)]);
     return;
   }
@@ -546,7 +546,7 @@ function drawPolarArea(
     }
     const from = run.points.map((edge) => edge.from);
     const fill: Shape = run.closed
-      ? { kind: 'path', d: `${linePath(to, 'linear', false)} Z ${linePath(from, 'linear', false)} Z` }
+      ? { kind: 'path', d: ringsPath([to, from]) }
       : { kind: 'polygon', points: [...to, ...from.reverse()] };
     return [
       drawing.shape(fill, { ...hatched(paint), stroke: 'none' }, [...key, 'fill'], entry.style),

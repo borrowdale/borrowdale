@@ -80,6 +80,8 @@ export type { ChartImage, ChartRenderOptions } from './images.js';
 
 export type { DistributionSeries, HistogramSeries, MarketSeries, RelationshipSeries } from './statistics/types.js';
 export type { ContourDisplay, ContourSeries, Interpolation, RasterSeries, ValueGrid } from './field-series.js';
+export type { SpeedUnit, VectorDisplay, VectorSeries } from './vector-series.js';
+export type { ChartPolygon, PolygonSeries } from './polygon-series.js';
 export type { UnitsCategory, UnitsSeries } from './units-series.js';
 export type { FunnelSeries, FunnelStage } from './funnel-series.js';
 export type { LiquidSeries } from './liquid-series.js';

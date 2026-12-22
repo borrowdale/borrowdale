@@ -5,6 +5,8 @@ import { extent, placeInBands, spansOf, type AxisOf, type BandPlace, type Series
 import { bubbleDiameter, drawPoints, largestBubble } from './cartesian-points.js';
 import { drawContour, drawRaster, TracedCells } from './field-marks.js';
 import { fieldPlaces } from './field-series.js';
+import { drawPolygons } from './polygon-marks.js';
+import { drawVectors, vectorsReach } from './vector-marks.js';
 import { drawVoronoi } from './voronoi-marks.js';
 import { drawHeatmap, drawHorizon } from './cells.js';
 import type { ColorScale } from './color-scale.js';
@@ -31,7 +33,7 @@ import {
 import type { CheckedAxis, CheckedLinearAxis } from './check-axis.js';
 import { areaPath, linePath, straightPoints } from './curves.js';
 import type { Drawing } from './drawing.js';
-import { assertRoom, type Rect } from './frame.js';
+import { aChart, evenly, failRoom, hasRoom, type Reach, type ReachOption, type Rect } from './frame.js';
 import { LabelRoom } from './label-room.js';
 import { POINT_SIZE } from './marks.js';
 import { LINE_WIDTH, type Paint } from './palette.js';
@@ -62,15 +64,15 @@ interface Mark<S extends CartesianSeries, A extends keyof Drawers<S> = AxesOf<S[
   /** How the legend shows it. */
   legend: (entry: S) => LegendShape;
   /**
-   * How far its marks may reach past the point of their value, on a plot whose shorter side is
-   * `plotSize` or less: the plot keeps that much room inside its edges. Text is measured with
+   * How far its marks may reach past the point of their value to each side, on a plot whose shorter side
+   * is `plotSize` or less: the plot keeps that much room inside its edges. Text is measured with
    * `drawing`.
    */
-  reach: (plotSize: number, entry: S, chartStyle: SketchStyle, drawing: Drawing) => number;
+  reach: (plotSize: number, entry: S, chartStyle: SketchStyle, drawing: Drawing) => Reach;
   draw: Drawers<S>[A];
 }
 
-const none = (): number => 0;
+const none = (): Reach => evenly(0);
 
 /** How a legend entry shows its series: a line or a hatched box, with a symbol where it has one. */
 export interface LegendShape {
@@ -102,7 +104,7 @@ const computed: Mark<ComputedSeries> = {
     : marks.every((mark) => mark.kind === 'dot') ? { line: false, symbol: marks[0]?.symbol }
     : BOX,
   points: glyphPoints,
-  reach: (_size, entry, _style, drawing) => glyphsReach(entry, drawing),
+  reach: (_size, entry, _style, drawing) => evenly(glyphsReach(entry, drawing)),
   draw: drawGlyphs,
 };
 const distribution: Mark<Extract<ComputedSeries, { type: 'distribution' }>> = {
@@ -114,25 +116,25 @@ const distribution: Mark<Extract<ComputedSeries, { type: 'distribution' }>> = {
 
 const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = {
   bar: { zero: true, slot: true, legend: (entry) => (entry.shape === 'pictorial' ? { line: false, symbol: entry.symbol } : BOX), reach: none, draw: drawBars },
-  line: { zero: false, slot: false, legend: marked(true), reach: (_size, entry) => entry.symbol ? POINT_SIZE / 2 : 0, draw: drawLine },
+  line: { zero: false, slot: false, legend: marked(true), reach: (_size, entry) => evenly(entry.symbol ? POINT_SIZE / 2 : 0), draw: drawLine },
   area: { zero: true, slot: false, legend: boxed, reach: none, draw: drawArea },
   bump: {
     zero: false, slot: false, legend: (entry) => (entry.display === 'area' ? BOX : marked(true)(entry)),
-    reach: (_size, entry) => (entry.symbol ? POINT_SIZE / 2 : 0),
+    reach: (_size, entry) => evenly(entry.symbol ? POINT_SIZE / 2 : 0),
     // A line through its ranks, or bands about them: a line's and a range area's drawing, at the ranks.
     draw: (context, placed, paint) => (placed.entry.display === 'area' ? drawArea : drawLine)(context, placed, paint),
   },
   rangeArea: { zero: false, slot: false, legend: boxed, reach: none, draw: drawArea },
-  interval: { zero: false, slot: true, legend: boxed, reach: () => POINT_SIZE / 2, draw: drawIntervals },
-  xRange: { zero: false, slot: true, legend: boxed, reach: () => MILESTONE / 2, draw: drawXRange },
+  interval: { zero: false, slot: true, legend: boxed, reach: () => evenly(POINT_SIZE / 2), draw: drawIntervals },
+  xRange: { zero: false, slot: true, legend: boxed, reach: () => evenly(MILESTONE / 2), draw: drawXRange },
   distribution, relationship: computed, market: computed,
   histogram: { zero: true, slot: false, legend: boxed, reach: none, draw: drawHistogram },
   xyLine: {
     zero: false, slot: false, legend: marked(true), points: ({ data }) => present(data),
-    reach: (_size, entry, style) => Math.max(POINT_SIZE,
+    reach: (_size, entry, style) => evenly(Math.max(POINT_SIZE,
       entry.widths?.reduce((max, width) => Math.max(max, width), 0) ?? 0,
       entry.segments?.reduce((max, segment) => Math.max(max, segment?.width ?? 0), 0) ?? 0,
-      entry.style.strokeWidth ?? style.strokeWidth ?? LINE_WIDTH) / 2,
+      entry.style.strokeWidth ?? style.strokeWidth ?? LINE_WIDTH) / 2),
     draw: drawXYLine,
   },
   xyArea: {
@@ -140,20 +142,25 @@ const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = 
     // Both edges of the area count on y.
     points: ({ data }) => present(data).flatMap(([x, y, base]) => [[x, y], [x, base]] as const),
   },
-  scatter: { zero: false, slot: false, legend: marked(false), points: ({ data }) => data, reach: () => POINT_SIZE / 2, draw: drawPoints },
+  scatter: { zero: false, slot: false, legend: marked(false), points: ({ data }) => data, reach: () => evenly(POINT_SIZE / 2), draw: drawPoints },
   // Filled cells show a box; edges and hulls a line, with the points' symbol.
   voronoi: {
     zero: false, slot: false, legend: (entry) => (entry.display === 'cells' ? BOX : marked(true)(entry)), points: ({ data }) => data,
-    reach: () => POINT_SIZE / 2, draw: drawVoronoi,
+    reach: () => evenly(POINT_SIZE / 2), draw: drawVoronoi,
   },
   contour: {
     zero: false, slot: false, legend: (entry) => (entry.display === 'lines' ? { line: true, symbol: undefined } : BOX),
     points: ({ field }) => fieldPlaces(field), reach: none, draw: drawContour,
   },
   raster: { zero: false, slot: false, legend: boxed, points: ({ field }) => fieldPlaces(field), reach: none, draw: drawRaster },
+  vector: {
+    zero: false, slot: false, legend: (entry) => (entry.display === 'spike' ? BOX : { line: true, symbol: undefined }),
+    points: ({ data }) => data.map(({ at }) => at), reach: vectorsReach, draw: drawVectors,
+  },
+  polygon: { zero: false, slot: false, legend: boxed, points: ({ data }) => data.flatMap(({ rings }) => rings.flat()), reach: none, draw: drawPolygons },
   bubble: {
     zero: false, slot: false, legend: marked(false), points: ({ data }) => data,
-    reach: (size) => bubbleDiameter(size) / 2, draw: drawPoints,
+    reach: (size) => evenly(bubbleDiameter(size) / 2), draw: drawPoints,
   },
   heatmap: {
     zero: false, slot: false, legend: boxed, reach: none, draw: drawHeatmap,
@@ -222,25 +229,24 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     (axis.type === 'band' ? { type: 'band', axis } : scaledLinear(key, axis, length));
 
   const line = drawing.lineHeight();
-  // Points, bubbles and the marks of statistical series reach past the point of their value: each end
-  // of x and y keeps that much room.
-  const reach = Math.max(
-    0,
-    ...series.map((entry) => markOf(entry).reach(
-      Math.min(rect.right - rect.left, rect.bottom - rect.top), entry, chart.style, drawing)),
-  );
-  const room: Record<keyof Rect, EndRoom> = {
-    left: endRoom(chart.x, 'min', reach),
-    right: endRoom(chart.x, 'max', reach),
-    bottom: endRoom(chart.y, 'min', reach),
-    top: endRoom(chart.y, 'max', reach),
-  };
+  // Points, bubbles, vectors and the marks of statistical series reach past the point of their value: each
+  // end of x and y keeps the room its side needs.
+  const reaches = series.map((entry) => markOf(entry).reach(
+    Math.min(rect.right - rect.left, rect.bottom - rect.top), entry, chart.style, drawing));
   // The plot is what is left once the axes have their room: below it the x axis' labels and title,
   // above and below its ends the y axes' end labels, and beside it the y axes' labels and titles.
-  const fitPlot = (reserve: Reserve) => {
+  // Undefined where marks of these reaches leave the plot no room.
+  const plotFor = (reserve: Reserve, kept: readonly Readonly<Rect>[]) => {
+    const reachTo = (side: keyof Rect): number => Math.max(0, ...kept.map((reach) => reach[side]));
+    const room: Record<keyof Rect, EndRoom> = {
+      left: endRoom(chart.x, 'min', reachTo('left')),
+      right: endRoom(chart.x, 'max', reachTo('right')),
+      bottom: endRoom(chart.y, 'min', reachTo('bottom')),
+      top: endRoom(chart.y, 'max', reachTo('top')),
+    };
     const top = rect.top + Math.max(reserve.up, room.top.outside);
     const bottom = rect.bottom - Math.max(reserve.bottom, reserve.down, room.bottom.outside);
-    assertRoom({ left: rect.left, top, right: rect.right, bottom }, chart.width, chart.height);
+    if (!hasRoom({ ...rect, top, bottom })) return undefined;
     const y = scaled('y', chart.y, bottom - top);
     const y2 = chart.y2 && scaledLinear('y2', chart.y2, bottom - top);
     const left = guide('left', 'y', y, drawing, line);
@@ -262,7 +268,7 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
       right: plot.right - room.right.inside,
       bottom: plot.bottom - room.bottom.inside,
     };
-    assertRoom(data, chart.width, chart.height);
+    if (!hasRoom(data)) return undefined;
     const guides: Guides = [below, left, ...(right ? [right] : [])];
     return { plot, data, x, y, y2, guides };
   };
@@ -274,15 +280,27 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     guide('left', 'y', scaled('y', chart.y, rect.bottom - rect.top), drawing, line),
     ...(chart.y2 ? [guide('right', 'y2', scaledLinear('y2', chart.y2, rect.bottom - rect.top), drawing, line)] : []),
   ]);
-  let fitted = fitPlot(first);
-  const needed = reserveFor(fitted.guides);
-  if (needed.bottom > first.bottom || needed.up > first.up || needed.down > first.down) {
-    fitted = fitPlot({
+  const fitPlot = (kept: readonly Readonly<Rect>[]) => {
+    const fitted = plotFor(first, kept);
+    const needed = fitted && reserveFor(fitted.guides);
+    if (!needed || (needed.bottom <= first.bottom && needed.up <= first.up && needed.down <= first.down)) return fitted;
+    return plotFor({
       bottom: Math.max(first.bottom, needed.bottom),
       up: Math.max(first.up, needed.up),
       down: Math.max(first.down, needed.down),
-    });
-  }
+    }, kept);
+  };
+  // An option is named only where the plot would fit with it at its least, or, the first of them, where it would
+  // only with all of them at theirs.
+  const failFit = (): never => {
+    const options = [...new Set(reaches.flatMap(({ set }) => set?.by ?? []))];
+    const fitsAtLeast = (lowered: readonly ReachOption[]): boolean =>
+      fitPlot(reaches.map((reach) => (reach.set && lowered.includes(reach.set.by) ? reach.set.least() : reach))) !== undefined;
+    const asked = options.find((option) => fitsAtLeast([option])) ?? (fitsAtLeast(options) ? options[0] : undefined);
+    if (asked) fail(asked.path, `is ${asked.units}, which leaves no room for the plot in ${aChart(chart.width, chart.height)}`);
+    return failRoom(chart.width, chart.height);
+  };
+  const fitted = fitPlot(reaches) ?? failFit();
   const { plot, data, guides: [below, left, right] } = fitted;
   const x = placeAxis(fitted.x, [plot.left, plot.right], [data.left, data.right]);
   const y = placeAxis(fitted.y, [plot.top, plot.bottom], [data.bottom, data.top]);
