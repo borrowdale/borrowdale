@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandScale, formatNumber, formatValue, keptApart, place, scaleOf, type Scale } from '../src/scale.js';
+import { bandScale, formatNumber, formatValue, keptApart, multiplesOf, place, scaleOf, type Scale } from '../src/scale.js';
 import type { CheckedFormat, CheckedLinearAxis } from '../src/check-axis.js';
 
 const plain: CheckedFormat = { decimals: undefined, thousandsSeparator: ',', decimalSeparator: '.', prefix: '', suffix: '' };
@@ -190,6 +190,17 @@ describe('a linear scale', () => {
 
   it('maps the domain onto the range it is placed on, which may run backwards', () => {
     expect(place(scaleOf(axis, [0, 87], 250), [300, 100]).at(25)).toBe(250);
+  });
+});
+
+describe('multiplesOf', () => {
+  it.each([
+    ['both ends that are multiples', 0.1, 0.1, 0.4, [0.1, 0.2, 0.3, 0.4]],
+    ['those inside other ends', 5, -7, 12, [-5, 0, 5, 10]],
+    ['none between two multiples', 5, 1, 4, []],
+  ])('gives %s, exact in decimals', (_, step, lo, hi, expected) => {
+    const multiples = multiplesOf(step, lo, hi);
+    expect([multiples.count, multiples.values()]).toEqual([expected.length, expected]);
   });
 });
 

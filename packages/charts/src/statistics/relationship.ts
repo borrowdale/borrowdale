@@ -1,6 +1,7 @@
 import { log } from '@borrowdale/core/math';
-import { fail, integer, list, MAX_VALUE, number, tuple, type Fields } from '../read.js';
+import { fail, integer, list, MAX_VALUE, number, rising, tuple, type Fields } from '../read.js';
 import { binGrid } from './bin-grid.js';
+import { densityLines } from './density-2d.js';
 import {
   average,
   checkGeometry,
@@ -258,6 +259,18 @@ function stanfordBoundaries(limit: number, data: readonly (readonly [number, num
   ];
 }
 
+const DEFAULT_SHARES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+
+function readBandwidths(r: Fields): [number, number] | undefined {
+  return r.optional('bandwidth', (path, raw) => {
+    const [x, y] = tuple(['x', 'y'])(path, raw);
+    const positive = number(Number.MIN_VALUE, MAX_VALUE);
+    return [positive(`${path}[0]`, x), positive(`${path}[1]`, y)];
+  });
+}
+
+const checkShares = rising('share', 1, 20, number(0.02, 0.98));
+
 export function readRelationship(r: Fields, path: string, reserve: (count: number) => void) {
   const display = readDisplay(r, RELATIONSHIPS);
   const data = r.required('data', list(1, 1000, tuple(['x', 'y']), reserve));
@@ -286,6 +299,9 @@ export function readRelationship(r: Fields, path: string, reserve: (count: numbe
       });
       break;
     }
+    case 'density2d':
+      marks.push(...densityLines(path, data, readBandwidths(r), r.optional('shares', checkShares) ?? DEFAULT_SHARES, reserve));
+      break;
     case 'histogram2d':
     case 'hexbin':
       marks.push(...countCells(path, (display === 'hexbin' ? hexagons : rectangles)(path, binSize(r)), data));

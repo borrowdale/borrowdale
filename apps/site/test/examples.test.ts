@@ -16,6 +16,7 @@ import proportionCases from '../../examples/proportion-cases.json';
 import hierarchyCases from '../../examples/hierarchy-cases.json';
 import graphCases from '../../examples/graph-cases.json';
 import parallelCases from '../../examples/parallel-cases.json';
+import fieldCases from '../../examples/field-cases.json';
 import type { ChartSpec } from '@borrowdale/charts';
 
 // The gallery's chart examples with a name, and the spec the gallery holds under it.
@@ -116,6 +117,11 @@ describe('gallery coverage and actual rendering', () => {
     ['voronoi-mesh', 'voronoi mesh'],
     ['delaunay', 'delaunay triangulation'],
     ['convex-hull', 'convex hull'],
+    ['contour-map', 'filled contour'],
+    ['isobars-over-temperature', 'raster + contour lines'],
+    ['contour-lines', 'scatter + contour lines'],
+    ['raster-nearest', 'raster'],
+    ['density-contours', 'density2d'],
     ['sankey', 'sankey'],
     ['vertical-sankey', 'vertical sankey'],
     ['chord-diagram', 'chord diagram'],
@@ -156,7 +162,7 @@ describe('gallery coverage and actual rendering', () => {
     expect(timeCases.length).toBeGreaterThan(0);
   });
 
-  it.each([...timeCases, ...statisticalCases, ...gridCases, ...proportionCases, ...hierarchyCases, ...graphCases, ...parallelCases, ...storyExamples])('includes the $name composition in the editable gallery', ({ name, spec }) => {
+  it.each([...timeCases, ...statisticalCases, ...gridCases, ...proportionCases, ...hierarchyCases, ...graphCases, ...parallelCases, ...fieldCases, ...storyExamples])('includes the $name composition in the editable gallery', ({ name, spec }) => {
     expect(galleryCharts(name)).toHaveLength(1);
     expect(gallerySpec(name)).toEqual(spec);
     expect(executeExample(editorCode(galleryCharts(name)[0]!))).toContain('<svg');
@@ -245,6 +251,8 @@ describe('gallery coverage and actual rendering', () => {
         'rose',
         'scatter',
         'voronoi',
+        'contour',
+        'raster',
         'timeline',
         'xRange',
         'units',

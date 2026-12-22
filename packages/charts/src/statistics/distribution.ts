@@ -1,4 +1,3 @@
-import { log } from '@borrowdale/core/math';
 import { boolean, fail, list, MAX_VALUE, number, oneOf, text, type Fields } from '../read.js';
 import { SYMBOL_NAMES, type SymbolName } from '../types.js';
 import { binGrid } from './bin-grid.js';
@@ -6,9 +5,9 @@ import {
   average,
   checkDrawable,
   checkGeometry,
+  defaultBandwidth,
   deviation,
   dot,
-  exp,
   gaussian,
   grid,
   increasing,
@@ -95,9 +94,8 @@ function curve(values: number[], density: number[]): Curve {
   return { values, density, peak: Math.max(...density) };
 }
 
-// A Gaussian kernel density estimate. The default bandwidth is Silverman's rule of thumb; a
-// constant sample takes one unit or one percent of its value, whichever is larger.
-// The grid counts toward the point budget before the kernel sum, the costly part, is computed.
+// A Gaussian kernel density estimate. The grid counts toward the point budget before the kernel sum, the
+// costly part, is computed.
 function kernelDensity(
   path: string,
   data: readonly number[],
@@ -105,8 +103,7 @@ function kernelDensity(
   bandwidth: number | undefined,
   reserve: (count: number) => void,
 ): Curve {
-  const sd = data.length > 1 ? deviation(data, true) : 0;
-  const h = bandwidth ?? (sd ? 1.06 * sd * exp(-0.2 * log(data.length)) : Math.max(1, Math.abs(sorted[0]!) * 0.01));
+  const h = bandwidth ?? defaultBandwidth(data);
   const given = bandwidth !== undefined;
   const values = densityGrid(path, sorted, h, given);
   reserve(values.length);

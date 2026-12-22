@@ -1,5 +1,6 @@
 // Where labels already placed lie, so a new one can be kept from crossing them: a timeline's event
-// labels, a tree's and a graph's names. And a name written where it fits, without crossing another.
+// labels, a tree's and a graph's names, contours' levels. And a name written where it fits, without
+// crossing another.
 import type { TextAnchor, TextBaseline } from '@borrowdale/text';
 import type { Drawing, Extent } from './drawing.js';
 import type { Rect } from './frame.js';
@@ -60,6 +61,14 @@ function overlaps(a: Rect, b: Rect): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
+/** Keeps `box` in `room` where it is inside the plot and crosses nothing there yet, and says whether it did. */
+export function takeRoom(box: Rect, plot: Rect, room: LabelRoom): boolean {
+  const inPlot = box.left >= plot.left && box.right <= plot.right && box.top >= plot.top && box.bottom <= plot.bottom;
+  if (!inPlot || !room.clear(box)) return false;
+  room.add(box);
+  return true;
+}
+
 /** Where a layout writes a node's name, and how it is anchored there. */
 export interface Spot {
   x: number;
@@ -87,9 +96,7 @@ export function writeName(drawing: Drawing, text: string, spot: Spot, plot: Rect
   const extent = drawing.extent(fitted, options);
   if (spot.height !== undefined && extent.up + extent.down > spot.height) return undefined;
   const box = boxAt(extent, spot.x, spot.y);
-  const inPlot = box.left >= plot.left && box.right <= plot.right && box.top >= plot.top && box.bottom <= plot.bottom;
-  if (!inPlot || !room.clear(box)) return undefined;
-  room.add(box);
+  if (!takeRoom(box, plot, room)) return undefined;
   return drawing.textMark(fitted, { ...options, x: spot.x, y: spot.y });
 }
 

@@ -241,6 +241,15 @@ describe('data rows of events, ranges, cells and dates', () => {
     expect(dataRows(load)).toEqual([['Load', '2,000', '5'], ['Load', '', 'No data'], ['Load', '2,010', '-2']]);
   });
 
+  it.each([
+    ['a grid row by row, its gaps included', { x: [1, 2], y: [10, 20], values: [[5, null], [7, 8]] },
+      [['Depth', '1, 10', '5'], ['Depth', '2, 10', 'No data'], ['Depth', '1, 20', '7'], ['Depth', '2, 20', '8']]],
+    ['samples as they are given', [[3, 4, 1.5], [1, 2, 6]], [['Depth', '3, 4', '1.5'], ['Depth', '1, 2', '6']]],
+    ['places too close for two decimals', [[3.4479, 54.3854, 1.255], [3.4479, 54.3937, 6]], [['Depth', '3.4479, 54.3854', '1.26'], ['Depth', '3.4479, 54.3937', '6']]],
+  ])('list the values of %s', (_, data, rows) => {
+    expect([dataRows(chart([{ type: 'contour', name: 'Depth', data }])), dataRows(chart([{ type: 'raster', name: 'Depth', data }]))]).toEqual([rows, rows]);
+  });
+
   it('list each cell of a polar heatmap by its angle and radius', () => {
     const visits = { width: 300, height: 200, axes: { angle: { type: 'band', categories: ['Mon', 'Tue'] }, radius: { type: 'band', categories: ['9am', '10am'] } },
       series: [{ type: 'polarHeatmap', name: 'Visits', data: [['Tue', '9am', 5], ['Mon', '10am', null]] }] } as ChartSpec;

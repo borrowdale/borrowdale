@@ -117,6 +117,18 @@ export function list<T>(
   };
 }
 
+/** A `list` of numbers, each above the one before it; `what` names one in the message. */
+export function rising(what: string, min: number, max: number, entry: Check<number>): Check<number[]> {
+  const read = list(min, max, entry);
+  return (path, raw) => {
+    const values = read(path, raw);
+    values.forEach((value, i) => {
+      if (i > 0 && !(value > values[i - 1]!)) fail(`${path}[${i}]`, `must be greater than the ${what} before it (${values[i - 1]}), got ${value}`);
+    });
+    return values;
+  };
+}
+
 export function number(min: number, max: number, alternative = ''): Check<number> {
   return (path, value) => {
     if (typeof value !== 'number' || !(value >= min && value <= max)) {

@@ -21,7 +21,7 @@ import {
   type Check,
   type Fields,
 } from './read.js';
-import { ENGLISH_MONTHS, interval, time, writtenOn, type TimeInterval } from './time.js';
+import { ENGLISH_MONTHS, interval, MAX_TIME, MIN_TIME, time, writtenOn, type TimeInterval } from './time.js';
 import { STACK_BASELINES, TIME_UNITS, type StackBaseline } from './types.js';
 
 export const MAX_CATEGORIES = 1_000;
@@ -318,12 +318,27 @@ export function valueReader(kind: AxisKind): Check<number> {
     case 'time':
       return time;
     case 'log':
-      return number(MIN_LOG, MAX_VALUE, 'on a log axis');
+      return number(...shownOn(kind), 'on a log axis');
     case 'rank':
-      return number(0.5, MAX_SERIES + 0.5, 'on a rank axis');
+      return number(...shownOn(kind), 'on a rank axis');
     case 'linear':
     case 'sqrt':
       return anyValue;
+  }
+}
+
+/** The least and the most an axis of `kind` shows. */
+export function shownOn(kind: AxisKind): [least: number, most: number] {
+  switch (kind) {
+    case 'time':
+      return [MIN_TIME, MAX_TIME];
+    case 'log':
+      return [MIN_LOG, MAX_VALUE];
+    case 'rank':
+      return [0.5, MAX_SERIES + 0.5];
+    case 'linear':
+    case 'sqrt':
+      return [-MAX_VALUE, MAX_VALUE];
   }
 }
 
@@ -366,8 +381,11 @@ export function checkSweep(r: Fields, path: string, [start, end]: [number, numbe
   return { startAngle, endAngle };
 }
 
-// A positive step whose decimals a format can write, so its ticks are exact decimals.
-const checkStep: Check<number> = (path, value) => {
+/**
+ * A step between values: above 0, and of decimals a format can write, so that its multiples are exact
+ * decimals.
+ */
+export const checkStep: Check<number> = (path, value) => {
   if (typeof value !== 'number' || !(value > 0 && value <= MAX_VALUE)) {
     fail(path, `must be a number above 0 and at most ${bound(MAX_VALUE)}, got ${show(value)}`);
   }

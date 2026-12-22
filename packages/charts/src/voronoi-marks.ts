@@ -4,12 +4,11 @@
 // to rounding, however close the points or however nearly on one line.
 import type { Point } from '@borrowdale/core';
 import type { PlacedOnXY, XYContext } from './cartesian.js';
-import { Delaunay } from './delaunay.js';
+import { apart, Delaunay } from './delaunay.js';
 import { POINT_SIZE, solid } from './marks.js';
 import { hatchable, hatched, LINE_WIDTH, type Paint } from './palette.js';
 import type { Segment } from './polygon.js';
 import { edgesBetween, powerDiagram } from './power-diagram.js';
-import { fail } from './read.js';
 import { pointTitle } from './scale.js';
 import { unhandled } from './statistics/types.js';
 import { markerNode } from './symbols.js';
@@ -18,12 +17,9 @@ import type { SeriesOf } from './validate.js';
 
 type VoronoiSeries = Extract<SeriesOf<'cartesian'>, { type: 'voronoi' }>;
 
-/** Delaunator counts points within this of each other on both axes as one: 2^-52. */
-const SAME_SPOT = 2.220446049250313e-16;
-
 export function drawVoronoi({ drawing, plot, x, y }: XYContext, { entry }: PlacedOnXY<VoronoiSeries>, paint: Paint): void {
   const points = entry.data.map(([px, py]): Point => [x.scale.at(px), y.scale.at(py)]);
-  apart(points, entry.path);
+  apart(points, `${entry.path}.data`, 'a Voronoi diagram needs its points apart');
   // The cells and the edges between them, worked out only for the displays that draw them.
   const box: Point[] = [[plot.left, plot.top], [plot.right, plot.top], [plot.right, plot.bottom], [plot.left, plot.bottom]];
   const voronoiCells = () => powerDiagram(points.map(([px, py]) => ({ x: px, y: py, weight: 0 })), box);
@@ -68,20 +64,4 @@ export function drawVoronoi({ drawing, plot, x, y }: XYContext, { entry }: Place
         return unhandled(entry.display);
     }
   }
-}
-
-/**
- * Fails at a point drawn at the same spot as another, which would have no cell of its own and which
- * the triangulation leaves out: within 2^-52 on both axes, delaunator's tolerance. Drawn positions lie at least 8 units in,
- * where doubles that close are equal, so such points are equal and sort next to each other.
- */
-function apart(points: readonly Point[], path: string): void {
-  const order = points.map((_, i) => i).sort((i, j) => points[i]![0] - points[j]![0] || points[i]![1] - points[j]![1] || i - j);
-  order.slice(1).forEach((i, k) => {
-    const j = order[k]!;
-    const [[ax, ay], [bx, by]] = [points[i]!, points[j]!];
-    if (Math.abs(ax - bx) <= SAME_SPOT && Math.abs(ay - by) <= SAME_SPOT) {
-      fail(`${path}.data[${Math.max(i, j)}]`, `is drawn at the same spot as data[${Math.min(i, j)}]: a Voronoi diagram needs its points apart`);
-    }
-  });
 }

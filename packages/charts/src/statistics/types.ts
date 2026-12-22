@@ -118,6 +118,17 @@ interface RelationshipOptions extends RegressionOptions {
    * Defaults to `binWidth`.
    */
   binHeight?: number | undefined;
+  /**
+   * The density's kernel bandwidth on x and on y, each positive, in data units. Each defaults to 1.06
+   * times the sample standard deviation of its coordinates times their count to the power -0.2, or where
+   * they are all the same the larger of 1 and one percent of their absolute value.
+   */
+  bandwidth?: readonly [x: number, y: number] | undefined;
+  /**
+   * The shares of the peak density that lines are drawn at, 0.02 to 0.98, increasing. Defaults to 0.1 to
+   * 0.9 by tenths. The peak is the density's highest value on the lattice it is traced through.
+   */
+  shares?: readonly number[] | undefined;
   /** One point estimate per interval, each within its interval. */
   estimates: readonly number[];
   /** The positive alert limit that, with the diagonal, bounds the integrity regions. */
@@ -129,6 +140,7 @@ interface RelationshipOptions extends RegressionOptions {
 export const RELATIONSHIPS = {
   histogram2d: ['binWidth', 'binHeight'],
   hexbin: ['binWidth', 'binHeight'],
+  density2d: ['bandwidth', 'shares'],
   stanford: ['binWidth', 'binHeight', 'alertLimit'],
   regression: ['method', 'degree', 'span'],
   qq: [],

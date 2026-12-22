@@ -1,12 +1,13 @@
-// Delaunay triangulations, for a Voronoi series' triangles and hull. The edge walk and the hull are
-// ported from d3-delaunay 6.0.6 (Copyright 2018-2026 Observable, Inc., 2021 Mapbox, ISC; see
-// THIRD_PARTY_NOTICES.md), returning arrays rather than drawing to a context. Points all on one line
-// are this package's own case: d3 moves them off the line by a hundred-millionth of its length, and
-// here they are joined in order along it instead, their hull its two ends. Only + − × ÷ and Math's
-// exact min, max and sqrt are used, so every JavaScript engine draws the same edges.
+// Delaunay triangulations, for a Voronoi series' triangles and hull, and to fill in a field between its
+// samples. The edge walk and the hull are ported from d3-delaunay 6.0.6 (Copyright 2018-2026 Observable,
+// Inc., 2021 Mapbox, ISC; see THIRD_PARTY_NOTICES.md), returning arrays rather than drawing to a context.
+// Points all on one line are this package's own case: d3 moves them off the line by a hundred-millionth
+// of its length, and here they are joined in order along it instead, their hull its two ends. Only
+// + − × ÷ and Math's exact min, max and sqrt are used, so every JavaScript engine draws the same edges.
 import type { Point } from '@borrowdale/core';
-import { Delaunator } from './delaunator.js';
+import { Delaunator, EPSILON } from './delaunator.js';
 import type { Segment } from './polygon.js';
+import { fail } from './read.js';
 
 /**
  * A triangulation is on one line when every triangle is flat: each third corner lies off the line
@@ -40,7 +41,7 @@ function alongLine(coords: Float64Array): number[] {
     .sort((i, j) => coords[2 * i + major]! - coords[2 * j + major]! || coords[2 * i + minor]! - coords[2 * j + minor]! || i - j);
 }
 
-/** The Delaunay triangulation of points, which must be distinct, as a chart's Voronoi series checks. */
+/** The Delaunay triangulation of points, which must be distinct, as a chart's Voronoi series and fields check. */
 export class Delaunay {
   readonly points: Float64Array;
   readonly halfedges: Int32Array;
@@ -85,4 +86,21 @@ export class Delaunay {
     const ends = this.collinear && [this.collinear[0]!, this.collinear[this.collinear.length - 1]!];
     return Array.from(ends ?? this.hull, (h) => [this.points[2 * h]!, this.points[2 * h + 1]!] as const);
   }
+}
+
+/**
+ * Fails at a point of the list at `path` drawn at the same spot as another, which the triangulation
+ * leaves out; `needs` ends the message, saying what needs its points apart. The same spot is within
+ * 2^-52 on both axes, delaunator's tolerance. Drawn positions lie at least 8 units in, where doubles
+ * that close are equal, so such points are equal and sort next to each other.
+ */
+export function apart(points: readonly Point[], path: string, needs: string): void {
+  const order = points.map((_, i) => i).sort((i, j) => points[i]![0] - points[j]![0] || points[i]![1] - points[j]![1] || i - j);
+  order.slice(1).forEach((i, k) => {
+    const j = order[k]!;
+    const [[ax, ay], [bx, by]] = [points[i]!, points[j]!];
+    if (Math.abs(ax - bx) <= EPSILON && Math.abs(ay - by) <= EPSILON) {
+      fail(`${path}[${Math.max(i, j)}]`, `is drawn at the same spot as data[${Math.min(i, j)}]: ${needs}`);
+    }
+  });
 }

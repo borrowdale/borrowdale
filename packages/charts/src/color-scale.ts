@@ -30,6 +30,10 @@ export const MAX_CLASSES = 12;
 const ROUNDING = 1e-12;
 // How long the scale is taken to be when its free ends are rounded out to ticks: a ramp's length.
 const RAMP_LENGTH = 120;
+// How long it is taken to be when contours take their levels from its ticks: about ten, though a rounded step can give 5 or 23.
+const LEVELS_LENGTH = 700;
+/** The most levels contours are drawn at. */
+export const MAX_LEVELS = 100;
 
 /** A colour axis as validation reads it: the options given, defaults resolved later per chart. */
 export interface CheckedColorAxis extends CheckedLinearAxis {
@@ -63,6 +67,16 @@ export type ColorLegend =
   /** `labels` has one more entry than `colors`: an empty one is an open end. */
   | { kind: 'classes'; colors: string[]; labels: string[] };
 
+/** Values divided at increasing levels, and the colour between each two, below the first and above the last. */
+export interface Bands {
+  levels: readonly number[];
+  /** Each level as it is written: a listed tick by its own label, a class boundary as the legend writes it. */
+  labels: readonly string[];
+  /** A value inside a band as it is written beside those: as finely, so that a range never runs backwards. */
+  format: (value: number) => string;
+  colors: readonly string[];
+}
+
 /** A colour axis resolved for one chart: how it colours, writes and labels values. */
 export interface ColorScale {
   domain: [number, number];
@@ -70,6 +84,8 @@ export interface ColorScale {
   /** A value as tooltips and labels write it, in the axis' format. */
   format: (value: number) => string;
   legend: ColorLegend;
+  /** The bands it divides values into, as a contour draws them; worked out only when asked. */
+  bands: () => Bands;
   /** Written before the legend. */
   title: string | undefined;
 }
@@ -181,9 +197,17 @@ function continuous(
     const t = i / (stops.length - 1);
     return t === 0 ? 0 : t === 1 ? 1 : (inverse(fraction, t, lo, hi) - lo) / (hi - lo);
   });
+  const color = (value: number): string => interpolate(stops, fraction(value));
   return {
     domain,
-    color: (value) => interpolate(stops, fraction(value)),
+    color,
+    bands: () => {
+      const levels = levelsOn(axis, domain);
+      // Each band in the colour of its middle value.
+      const ends = [lo, ...levels, hi];
+      const labels = levels.map((level) => axis.ticks?.find((tick) => tick.value === level)?.label || formatAxisValue(level, axis));
+      return { levels, labels, format: (value) => formatAxisValue(value, axis), colors: ends.slice(1).map((end, i) => color((ends[i]! + end) / 2)) };
+    },
     format: (value) => formatAxisValue(value, axis),
     title: axis.title,
     legend: {
@@ -192,6 +216,17 @@ function continuous(
       labels: [formatAxisValue(lo, axis), formatAxisValue(hi, axis)],
     },
   };
+}
+
+/**
+ * The levels of a continuous scale: its axis' ticks between the ends, by its `step` or listed `ticks`, or
+ * where it sets neither, about ten round ones.
+ */
+function levelsOn(axis: CheckedLinearAxis, [lo, hi]: [number, number]): number[] {
+  const { ticks } = scaleOf({ ...axis, min: lo, max: hi }, [lo, hi], LEVELS_LENGTH);
+  const levels = ticks.filter((tick) => tick > lo && tick < hi);
+  if (levels.length > MAX_LEVELS) fail(`${axis.path}.${axis.ticks ? 'ticks' : 'step'}`, `gives ${levels.length} contour levels, more than ${MAX_LEVELS}`);
+  return levels;
 }
 
 // The value at which an increasing piecewise-linear `fraction` reaches `t`, found by bisection: 60
@@ -231,6 +266,7 @@ function classed(axis: CheckedLinearAxis, stops: readonly string[], breaks: read
   return {
     domain: ends?.domain ?? [breaks[0]!, breaks.at(-1)!],
     color: (value) => colors[classOf(breaks, value)]!,
+    bands: () => ({ levels: breaks, labels: inner, format: boundary, colors }),
     format: (value) => formatAxisValue(value, axis),
     title: axis.title,
     legend: {

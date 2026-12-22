@@ -6,7 +6,7 @@ import chartCases from '../../../packages/charts/test/golden/corpus.json';
 import textCases from '../../../packages/text/test/golden/corpus.json';
 import fillCases from '../../../packages/fills/test/golden/corpus.json';
 import type { Shape, SketchOptions } from '@borrowdale/core';
-import type { ChartSpec, ChordLinks, StackBaseline, VoronoiDisplay } from '@borrowdale/charts';
+import type { ChartSpec, ChordLinks, ContourDisplay, StackBaseline, VoronoiDisplay } from '@borrowdale/charts';
 import type { LayoutTextOptions } from '@borrowdale/text';
 import type { PatternOptions } from '@borrowdale/fills';
 import { axisOf } from './data-table';
@@ -39,9 +39,9 @@ export const chartExamples = [...chartCases, ...presentationExamples, ...statist
  * heatmap by its shape, prefixed `correlation` when it is one, a pictorial bar and a pie of pie by
  * name, a hierarchy by its display, a pack as circle packing (packed bubbles where it packs leaves
  * alone) and an upward icicle as a flame graph, a tree by the chart it makes, a Voronoi series by what
- * it draws, a graph by the diagram it makes, a word cloud by name, an area on a centred or wiggling
- * baseline as a stream graph, a bump series by the chart it makes, parallel coordinates and parallel
- * sets by name, else its type.
+ * it draws, a contour series by its bands or lines, a graph by the diagram it makes, a word cloud by
+ * name, an area on a centred or wiggling baseline as a stream graph, a bump series by the chart it
+ * makes, parallel coordinates and parallel sets by name, else its type.
  */
 function seriesTag(series: ChartSpec['series'][number], spec: ChartSpec): string {
   switch (series.type) {
@@ -63,6 +63,8 @@ function seriesTag(series: ChartSpec['series'][number], spec: ChartSpec): string
       return hierarchyTag(series);
     case 'voronoi':
       return voronoiTags[series.display ?? 'cells'];
+    case 'contour':
+      return contourTags[series.display ?? 'filled'];
     case 'graph':
       return graphTag(series);
     case 'wordCloud':
@@ -85,6 +87,11 @@ const voronoiTags: Record<VoronoiDisplay, string> = {
   mesh: 'voronoi mesh',
   delaunay: 'delaunay triangulation',
   hull: 'convex hull',
+};
+// A contour series by how it shows its levels; a new display fails to compile until it has a tag.
+const contourTags: Record<ContourDisplay, string> = {
+  filled: 'filled contour',
+  lines: 'contour lines',
 };
 // A hierarchy by its display: a pack as circle packing, or packed bubbles where it packs leaves alone,
 // an upward icicle as a flame graph, and a tree by the chart it makes.

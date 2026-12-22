@@ -58,6 +58,7 @@ import {
 } from './read.js';
 import { checkCalendarChart, readCalendar } from './calendar-series.js';
 import { readHeatmap, readHorizon, readPolarHeatmap, resolveCells, resolveHorizon, resolvePolarCells } from './cell-series.js';
+import { readContour, readRaster, resolveField } from './field-series.js';
 import { withColorAxis } from './color-axis.js';
 import { checkPieChart, checkPieSeries, type CheckedPieChart } from './pie-series.js';
 import { checkMarker } from './symbols.js';
@@ -335,6 +336,13 @@ const SERIES_RULES = {
     keys: ['dataLabels', 'data', 'symbol'],
     read: (r: Fields, _path: string, reserve: ReservePoints) => ({ symbol: readSymbol(r), data: r.required('data', list(0, MAX_POINTS, checkBubble, reserve)) }),
   },
+  contour: {
+    system: 'cartesian',
+    axes: 'continuous',
+    keys: ['data', 'interpolate', 'columns', 'display', 'levels', 'dataLabels'],
+    read: readContour,
+  },
+  raster: { system: 'cartesian', axes: 'continuous', keys: ['data', 'interpolate', 'columns'], read: readRaster },
   timeline: {
     system: 'timeline',
     keys: ['dataLabels', 'data'],
@@ -817,30 +825,65 @@ function resolveValues(
   axes: { x: CheckedAxis; y: CheckedAxis },
 ): void {
   for (const entry of series) {
-    // Statistical series compute their geometry in linear data units: there is nothing to read.
-    if (inDataUnits(entry)) continue;
-    if (entry.type === 'heatmap') {
-      resolveCells(entry, axes);
-    } else if (entry.type === 'horizon' && roles.kind === 'band') {
-      resolveHorizon(entry, roles.value, roles.band);
-    } else if (entry.type === 'xRange' && roles.kind === 'band') {
-      resolveXRange(entry, readerOn(roles.value), roles.band);
-    } else if (entry.type !== 'xRange' && entry.type !== 'horizon' && !('axis' in entry) && roles.kind === 'continuous') {
-      // Both axes are continuous: each coordinate is read by the axis it is on.
-      const [x, y] = [readerOn(roles.x), readerOn(roles.y)];
-      const readers = entry.type === 'bubble' ? [x, y, anyValue] : entry.type === 'xyArea' ? [x, y, y] : [x, y];
-      readEach(entry.data, `${entry.path}.data`, readers);
-      if (entry.type === 'xyArea') {
-        checkArea(entry);
+    const { path } = entry;
+    switch (entry.type) {
+      case 'heatmap':
+        resolveCells(entry, axes);
+        break;
+      case 'horizon': {
+        const { value, band } = bandRoles(roles, path);
+        resolveHorizon(entry, value, band);
+        break;
       }
-    } else if ('axis' in entry && roles.kind === 'band') {
-      resolveOnAxis(entry, valueAxisOf(entry, roles));
-    } else {
-      // Each other pairing of a series and the chart's axes was rejected before: a series here is
-      // of a type this does not read, whose values would be left unread.
-      throw new Error(`Unread chart values: ${entry.path}, ${aSeries(entry.type)}`);
+      case 'xRange': {
+        const { value, band } = bandRoles(roles, path);
+        resolveXRange(entry, readerOn(value), band);
+        break;
+      }
+      case 'bar':
+      case 'line':
+      case 'area':
+      case 'bump':
+      case 'rangeArea':
+      case 'interval':
+        resolveOnAxis(entry, valueAxisOf(entry, bandRoles(roles, path)));
+        break;
+      case 'contour':
+      case 'raster':
+        resolveField(entry.field, `${path}.data`, xyRoles(roles, path));
+        break;
+      case 'xyLine':
+      case 'scatter':
+      case 'voronoi':
+      case 'bubble':
+      case 'xyArea': {
+        // Each coordinate is read by the axis it is on; a bubble's third entry is its size.
+        const { x, y } = xyRoles(roles, path);
+        readEach(entry.data, `${path}.data`, [readerOn(x), readerOn(y), entry.type === 'bubble' ? anyValue : readerOn(y)]);
+        if (entry.type === 'xyArea') checkArea(entry);
+        break;
+      }
+      // Their geometry is computed in linear data units: there is nothing to read.
+      case 'distribution':
+      case 'relationship':
+      case 'market':
+      case 'histogram':
+        break;
+      default:
+        unhandled(entry);
     }
   }
+}
+
+// The axes a series' rule says it is drawn on, as `fitsAxes` has made sure they are.
+function bandRoles(roles: AxisRoles, path: string): Extract<AxisRoles, { kind: 'band' }> {
+  if (roles.kind !== 'band') throw new Error(`${path} needs a band axis`);
+  return roles;
+}
+
+function xyRoles(roles: AxisRoles, path: string): Extract<AxisRoles, { kind: 'continuous' }> {
+  if (roles.kind !== 'continuous') throw new Error(`${path} needs two continuous axes`);
+  return roles;
 }
 
 /**
@@ -869,14 +912,6 @@ function rolesOf(x: CheckedAxis, y: CheckedAxis, y2: CheckedLinearAxis | undefin
     fail('axes.y2', 'needs x to be the band axis');
   }
   return y.type === 'band' ? { kind: 'band', band: y, along: 'y', value: x, y2: undefined } : { kind: 'continuous', x, y };
-}
-
-/** The types whose geometry is computed in linear data units. */
-type DataUnitType = { [T in keyof Rules]: Rules[T] extends { axes: 'linear' } ? T : never }[keyof Rules];
-
-function inDataUnits(entry: SeriesOf<'cartesian'>): entry is Extract<SeriesOf<'cartesian'>, { type: DataUnitType }> {
-  const rule: Rule = SERIES_RULES[entry.type];
-  return rule.system === 'cartesian' && rule.axes === 'linear';
 }
 
 /** Whether a series that needs `axes` can be drawn on these. */
