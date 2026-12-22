@@ -99,10 +99,16 @@ const figureTag = (s: Story) =>
 // The longest run of a story text outside its code spans; the page writes it escaped, as it is.
 const plainRun = (text: string) => escape(text).split('`').reduce((longest, run) => (run.length > longest.length ? run : longest));
 // The method, the paragraphs on how the figure works, the light-hearted notes and the sources of a story that its page leaves out.
-const missingFromPage = (s: Story) =>
-  [plainRun(s.method), ...s.how.map(plainRun), ...(s.aside?.items.flatMap(({ label, text }) => [escape(label), plainRun(text)]) ?? []), ...s.sources.map((l) => `href="${escape(l.url)}"`), ...s.sources.map((l) => escape(l.label))].filter(
-    (text) => !pageHtml(storyPath(s)).includes(text),
-  );
+const missingFromPage = (s: Story) => {
+  const html = pageHtml(storyPath(s));
+  return [
+    plainRun(s.method),
+    ...s.how.map(plainRun),
+    ...(s.aside?.items.flatMap(({ label, text }) => [escape(label), plainRun(text)]) ?? []),
+    ...s.sources.map((l) => `href="${escape(l.url)}"`),
+    ...s.sources.map((l) => escape(l.label)),
+  ].filter((text) => !html.includes(text));
+};
 // Markup in every text a story gives its page, as a pasted text could hold it.
 const markup = '<i>x</i>';
 const penguins = story('penguin-measurements');
