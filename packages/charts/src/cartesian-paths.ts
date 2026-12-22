@@ -1,25 +1,21 @@
 // The lines and areas of a cartesian chart: of series drawn one value per category, and of x-y series.
 import type { Point, SketchStyle } from '@borrowdale/core';
-import type { Frame, MarkContext, Placed as PlacedSeries } from './cartesian.js';
-import type { CheckedLinearAxis } from './check-axis.js';
+import type { BandContext, Frame, PlacedOnBands, PlacedOnXY, XYContext } from './cartesian.js';
 import type { Drawing, SeedKey } from './drawing.js';
-import type { Rect } from './frame.js';
 import { loneDot, piecesOf, POINT_SIZE, runsOf, solid } from './marks.js';
 import { hatched, LINE_WIDTH, type Paint } from './palette.js';
-import { formatAxisValue, type PlacedScale } from './scale.js';
+import { formatAxisValue } from './scale.js';
 import { markerNode } from './symbols.js';
 import type { ChartNode, Curve } from './types.js';
 import type { SeriesOf } from './validate.js';
 
 type CartesianSeries = SeriesOf<'cartesian'>;
 
-type XYLine = Extract<SeriesOf<'cartesian'>, { type: 'xyLine' }>;
-type XYArea = Extract<SeriesOf<'cartesian'>, { type: 'xyArea' }>;
-interface Context { drawing: Drawing; x: PlacedScale | undefined; frame: { plot: Rect } }
-interface Placed<T> { entry: T; scale: PlacedScale; axis: CheckedLinearAxis }
+type XYLine = Extract<CartesianSeries, { type: 'xyLine' }>;
+type XYArea = Extract<CartesianSeries, { type: 'xyArea' }>;
 
-export function drawXYLine({ drawing, x, frame }: Context, { entry, scale, axis }: Placed<XYLine>, paint: Paint): void {
-  const points = entry.data.map((point) => point && [x!.at(point[0]), scale.at(point[1])] as Point);
+export function drawXYLine({ drawing, plot, x, y }: XYContext, { entry }: PlacedOnXY<XYLine>, paint: Paint): void {
+  const points = entry.data.map((point) => point && [x.scale.at(point[0]), y.scale.at(point[1])] as Point);
   const style = { stroke: paint.color, strokeWidth: LINE_WIDTH, ...(entry.dash ? { strokeLineDash: entry.dash } : {}) };
   const nodes: ChartNode[] = [];
   if (entry.widths) {
@@ -59,7 +55,6 @@ export function drawXYLine({ drawing, x, frame }: Context, { entry, scale, axis 
       : drawing.outline({ kind: 'linearPath', points: run }, style, [entry.name, 'run', i], entry.style)));
   }
   if (entry.gradient) {
-    const { plot } = frame;
     const from: Point = [plot.left, plot.bottom];
     const to: Point = entry.gradient.axis === 'x' ? [plot.right, plot.bottom] : [plot.left, plot.top];
     nodes.forEach((node, i) => {
@@ -69,17 +64,17 @@ export function drawXYLine({ drawing, x, frame }: Context, { entry, scale, axis 
   points.forEach((point, i) => {
     if (point && entry.symbol) nodes.push(markerNode(drawing, entry.symbol, point, POINT_SIZE,
       solid(paint.color), [entry.name, 'point', i], entry.style));
-    if (point && entry.dataLabels) nodes.push(drawing.label(formatAxisValue(entry.data[i]![1], axis),
-      point[0], point[1], frame.plot, `${entry.path}.dataLabels`));
+    if (point && entry.dataLabels) nodes.push(drawing.label(formatAxisValue(entry.data[i]![1], y.axis),
+      point[0], point[1], plot, `${entry.path}.dataLabels`));
   });
   drawing.mark(entry.name, nodes);
 }
 
-export function drawXYArea({ drawing, x }: Context, { entry, scale }: Placed<XYArea>, paint: Paint): void {
+export function drawXYArea({ drawing, x, y }: XYContext, { entry }: PlacedOnXY<XYArea>, paint: Paint): void {
   const nodes: ChartNode[] = [];
   runsOf(entry.data).forEach((run, i) => {
-    const low = run.map(([px, value]): Point => [x!.at(px), scale.at(value)]);
-    const high = run.map(([px, , value]): Point => [x!.at(px), scale.at(value)]);
+    const low = run.map(([px, value]): Point => [x.scale.at(px), y.scale.at(value)]);
+    const high = run.map(([px, , value]): Point => [x.scale.at(px), y.scale.at(value)]);
     const outline = { stroke: paint.color, strokeWidth: LINE_WIDTH };
     if (run.length === 1) {
       nodes.push(drawing.outline({ kind: 'linearPath', points: [low[0]!, high[0]!] }, outline,
@@ -118,11 +113,11 @@ export function drawXYArea({ drawing, x }: Context, { entry, scale }: Placed<XYA
 
 /** A line series, or a bump series as a line through its ranks: its runs, symbols and data labels. */
 export function drawLine(
-  context: MarkContext,
-  placed: PlacedSeries<Extract<CartesianSeries, { type: 'line' | 'bump' }>>,
+  context: BandContext,
+  placed: PlacedOnBands<Extract<CartesianSeries, { type: 'line' | 'bump' }>>,
   paint: Paint,
 ): void {
-  const { drawing, frame } = context;
+  const { drawing, plot, frame } = context;
   const { entry, scale } = placed;
   // A line's span is its value, and a bump line's its rank.
   const points = placed.spans.map((span, i): Point | null => span && [frame.center(i), scale.at(span[1])]);
@@ -135,18 +130,18 @@ export function drawLine(
     if (entry.symbol) nodes.push(markerNode(drawing, entry.symbol, [x, y], POINT_SIZE,
       solid(paint.color), [entry.name, 'point', i], entry.style));
     if (entry.dataLabels) nodes.push(drawing.label(formatAxisValue(entry.data[i]!, placed.axis), x, y,
-      frame.plot, `${entry.path}.dataLabels`));
+      plot, `${entry.path}.dataLabels`));
   });
   drawing.mark(entry.name, nodes);
 }
 
 /**
  * An area, a range area or a bump series as bands: each run filled and outlined above, and below where
- * it owns its lower edge (`Placed.low`); a bump band's symbols at its ranks.
+ * it owns its lower edge (`PlacedOnBands.low`); a bump band's symbols at its ranks.
  */
 export function drawArea(
-  context: MarkContext,
-  placed: PlacedSeries<Extract<CartesianSeries, { type: 'area' | 'rangeArea' | 'bump' }>>,
+  context: BandContext,
+  placed: PlacedOnBands<Extract<CartesianSeries, { type: 'area' | 'rangeArea' | 'bump' }>>,
   paint: Paint,
 ): void {
   const { drawing, frame } = context;

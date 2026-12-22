@@ -3,15 +3,58 @@
 import type { Shape } from '@borrowdale/core';
 import { cos, sin } from '@borrowdale/core/math';
 import type { TextAnchor, TextBaseline } from '@borrowdale/text';
-import type { CheckedAxis } from './check-axis.js';
+import type { CheckedAxis, CheckedBandAxis, CheckedLinearAxis } from './check-axis.js';
 import type { Drawing, Extent } from './drawing.js';
 import { aChart, assertRoom, BAND_PADDING, GAP, TICK, type Rect } from './frame.js';
 import { GRID, GRID_WIDTH, INK } from './palette.js';
 import { fail } from './read.js';
-import { bandScale, type BandScale, type PlacedScale, type Scale } from './scale.js';
+import { bandScale, place, type BandScale, type PlacedScale, type Scale } from './scale.js';
 
 /** A cartesian chart's axes: the x axis, the y axis and the second y axis. */
 export type AxisKey = 'x' | 'y' | 'y2';
+
+/** A continuous axis with its scale over the data. */
+export interface ScaledLinearAxis {
+  type: 'linear';
+  axis: CheckedLinearAxis;
+  scale: Scale;
+}
+
+/** An axis before the plot is known: a band axis' bands wait for it. */
+export type ScaledAxis = { type: 'band'; axis: CheckedBandAxis } | ScaledLinearAxis;
+
+/** A band axis with its bands laid along the plot. */
+export interface PlacedBandAxis {
+  type: 'band';
+  axis: CheckedBandAxis;
+  bands: BandScale;
+}
+
+/** A continuous axis with its values laid along the plot. */
+export interface PlacedLinearAxis {
+  type: 'linear';
+  axis: CheckedLinearAxis;
+  scale: PlacedScale;
+}
+
+export type PlacedAxis = PlacedBandAxis | PlacedLinearAxis;
+
+/** `scaled` with its values running from one position to the other. */
+export function placeLinear({ axis, scale }: ScaledLinearAxis, along: [number, number]): PlacedLinearAxis {
+  return { type: 'linear', axis, scale: place(scale, along) };
+}
+
+/**
+ * `scaled` along the plot: a band axis fills `plot`, and a continuous one runs over `data`, the plot
+ * less the room kept inside it for the marks at its ends.
+ */
+export function placeAxis(scaled: ScaledAxis, plot: [number, number], data: [number, number]): PlacedAxis {
+  if (scaled.type === 'linear') {
+    return placeLinear(scaled, data);
+  }
+  const { axis } = scaled;
+  return { type: 'band', axis, bands: bandScale(axis.categories.length, plot, BAND_PADDING, axis.weights) };
+}
 
 type Side = 'bottom' | 'left' | 'right';
 
@@ -36,6 +79,9 @@ export interface Guide {
   depth: number;
 }
 
+/** A chart's axes as drawn: x below the plot, y on its left, and any second y axis on its right. */
+export type Guides = [below: Guide, left: Guide, ...right: Guide[]];
+
 /** The room an axis' labels need below the plot and above and below its ends. */
 export interface Reserve {
   bottom: number;
@@ -43,11 +89,10 @@ export interface Reserve {
   down: number;
 }
 
-export function reserveFor(guides: readonly Guide[]): Reserve {
-  const [below, ...sides] = guides;
+export function reserveFor([below, ...sides]: Guides): Reserve {
   const shown = sides.filter((side) => !side.axis.hidden);
   return {
-    bottom: below!.axis.hidden ? 0 : below!.depth,
+    bottom: below.axis.hidden ? 0 : below.depth,
     up: Math.max(0, ...shown.map((side) => side.ends.up)),
     down: Math.max(0, ...shown.map((side) => side.ends.down)),
   };
@@ -66,12 +111,12 @@ const NO_ENDS: Extent = { left: 0, right: 0, up: 0, down: 0 };
 export function guide(
   side: Side,
   key: AxisKey,
-  axis: CheckedAxis,
-  scale: Scale | undefined,
+  scaled: ScaledAxis,
   drawing: Drawing,
   line: number,
 ): Guide {
-  const labels = axis.type === 'band' ? axis.categories : scale!.labels;
+  const axis: CheckedAxis = scaled.axis;
+  const labels = scaled.type === 'band' ? scaled.axis.categories : scaled.scale.labels;
   const angle = axis.labelAngle;
   const [first, last] = [labels[0] ?? '', labels.at(-1) ?? ''];
   const shown = (ends: Extent): Extent => (axis.hidden ? NO_ENDS : ends);
@@ -196,14 +241,15 @@ function lineShape([x1, y1, x2, y2]: [number, number, number, number]): Shape {
 export function drawGrid(
   drawing: Drawing,
   plot: Rect,
-  { side, key, axis }: Guide,
-  scale: PlacedScale | undefined,
+  { side, key }: Guide,
+  placed: PlacedAxis,
 ): void {
-  if (axis.type !== 'linear' || axis.hidden || !axis.grid) {
+  if (placed.type !== 'linear' || placed.axis.hidden || !placed.axis.grid) {
     return;
   }
-  for (const tick of scale!.ticks) {
-    const shape = lineShape(SIDES[side].grid(plot, scale!.at(tick)));
+  const { scale } = placed;
+  for (const tick of scale.ticks) {
+    const shape = lineShape(SIDES[side].grid(plot, scale.at(tick)));
     drawing.push(drawing.outline(shape, { stroke: GRID, strokeWidth: GRID_WIDTH }, ['grid', key, tick]));
   }
 }
@@ -213,8 +259,7 @@ export function drawGuide(
   plot: Rect,
   rect: Rect,
   guide: Guide,
-  scale: PlacedScale | undefined,
-  bands: BandScale | undefined,
+  placed: PlacedAxis,
   line: number,
 ): void {
   const { side, key, axis, labels, halves, reach, room } = guide;
@@ -225,8 +270,9 @@ export function drawGuide(
   const ink = { stroke: INK, strokeWidth: 1 };
   const label = (at: number) => ({ ...rules.label(plot, at), ...guide.style });
   drawing.push(drawing.outline(lineShape(rules.edge(plot)), ink, ['axis', key]));
-  if (axis.type === 'linear') {
-    const shown = new Set(scale!.labelled(room, scale!.at));
+  if (placed.type === 'linear') {
+    const { scale, axis: { ticks } } = placed;
+    const shown = new Set(scale.labelled(room, scale.at));
     // A flat label below the plot is centred on its tick, and has twice the way to the nearer side
     // of the chart: the room past the ends holds the end labels, but a label labelled alone, or one
     // wider than the chart, can need more, and is cut short. Beside the plot every label has room.
@@ -235,18 +281,19 @@ export function drawGuide(
       if (side !== 'bottom' || axis.labelAngle !== 0 || halves[i]! <= way + LABEL_ROUNDING) {
         return labels[i]!;
       }
-      return drawing.fit(labels[i]!, 2 * way, axis.ticks === undefined ? axis.path : `${axis.path}.ticks[${i}]`);
+      return drawing.fit(labels[i]!, 2 * way, ticks === undefined ? axis.path : `${axis.path}.ticks[${i}]`);
     };
-    scale!.ticks.forEach((tick, i) => {
-      const at = scale!.at(tick);
+    scale.ticks.forEach((tick, i) => {
+      const at = scale.at(tick);
       drawing.push(drawing.outline(lineShape(rules.tick(plot, at)), ink, ['tick', key, tick]));
       if (shown.has(i)) {
         drawing.push(drawing.text(fitted(i, at), label(at)));
       }
     });
   } else {
-    for (const i of shownBands(bands!, labels.length, room, axis.weights !== undefined)) {
-      drawing.push(drawing.text(labels[i]!, label(bands!.start(i) + bands!.width(i) / 2)));
+    const { bands, axis: { weights } } = placed;
+    for (const i of shownBands(bands, labels.length, room, weights !== undefined)) {
+      drawing.push(drawing.text(labels[i]!, label(bands.start(i) + bands.width(i) / 2)));
     }
   }
   if (axis.title !== undefined) {

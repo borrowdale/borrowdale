@@ -59,6 +59,13 @@ export function categoryIndex(place: CheckedPlace): number {
   if (!('band' in place)) throw new Error('A place on a band axis is a category');
   return place.band;
 }
+
+/** The stretch of values of a place on a continuous axis. */
+export function stretchOf(place: CheckedPlace): { from: number; to: number } {
+  if ('band' in place) throw new Error('A place on a continuous axis is a stretch of its values');
+  return place;
+}
+
 // An entry of a list, copied as it is, to be read by its position.
 const anyItem: Check<unknown> = (_path, item) => item;
 

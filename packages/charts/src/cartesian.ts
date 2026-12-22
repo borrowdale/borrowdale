@@ -3,7 +3,7 @@ import { labelOf, type Glyph } from './statistics/geometry.js';
 import { unhandled } from './statistics/types.js';
 import { drawArea, drawLine, drawXYLine, drawXYArea } from './cartesian-paths.js';
 import { drawVoronoi } from './voronoi-marks.js';
-import { drawHeatmap, drawHorizon, type PlaceName } from './cells.js';
+import { drawHeatmap, drawHorizon } from './cells.js';
 import type { ColorScale } from './color-scale.js';
 import { barShape } from './bar-shape.js';
 import { annotationValues, drawAnnotations } from './annotations.js';
@@ -13,27 +13,37 @@ import {
   drawGuide,
   fitBandEnds,
   guide,
+  placeAxis,
+  placeLinear,
   reserveFor,
   type AxisKey,
+  type Guide,
+  type Guides,
+  type PlacedAxis,
+  type PlacedBandAxis,
+  type PlacedLinearAxis,
   type Reserve,
+  type ScaledAxis,
+  type ScaledLinearAxis,
 } from './cartesian-axes.js';
 import type { CheckedAxis, CheckedLinearAxis } from './check-axis.js';
 import { bumpSpans } from './bump.js';
 import { areaPath, linePath, straightPoints } from './curves.js';
 import { CENTRED, START, type Drawing, type SeedKey } from './drawing.js';
-import { assertRoom, BAND_PADDING, type Rect } from './frame.js';
+import { assertRoom, rectangle, type Rect } from './frame.js';
 import { POINT_SIZE, solid } from './marks.js';
 import { countDensity, hatched, LINE_WIDTH, roleFill, roleStroke, type Paint } from './palette.js';
 import { fail, MAX_VALUE, show } from './read.js';
 import { stackGroup, stackSpans, type Span } from './stack.js';
-import { bandScale, emptyExtent, formatAxisValue, formatShare, formatValue, place, pointTitle, scaleOf, type BandScale, type PlacedScale } from './scale.js';
+import { emptyExtent, formatAxisValue, formatShare, formatValue, pointTitle, scaleOf, type BandScale, type PlacedScale } from './scale.js';
 import { markerNode } from './symbols.js';
 import type { ChartNode, ChartValue, Curve, Marker } from './types.js';
-import type { CheckedPlace } from './cell-series.js';
-import { isStacking, type CheckedCartesianChart, type SeriesOf } from './validate.js';
+import { isStacking, valueAxisOf, type AxesOf, type CheckedCartesianChart, type SeriesOf } from './validate.js';
 
 type CartesianSeries = SeriesOf<'cartesian'>;
 type MarkType = CartesianSeries['type'];
+/** The axis a series' values are on: none on two band axes, where only cells are drawn. */
+type AxisOf = (entry: CartesianSeries) => CheckedLinearAxis | undefined;
 
 // The share of a bar's slot left as a gap between bars side by side.
 const BAR_GAP = 0.1;
@@ -43,8 +53,20 @@ const MILESTONE = 12;
 // Between an xRange item's label and the end of its bar or milestone.
 const LABEL_GAP = 4;
 
-/** What a series type is on a cartesian chart. A new type fails to compile until it has an entry. */
-interface Mark<S extends CartesianSeries> {
+/** How a series is drawn, by the axes its type is drawn on. */
+interface Drawers<S extends CartesianSeries> {
+  band: (context: BandContext, placed: PlacedOnBands<S>, paint: Paint) => void;
+  rows: Drawers<S>['band'];
+  continuous: (context: XYContext, placed: PlacedOnXY<S>, paint: Paint) => void;
+  linear: Drawers<S>['continuous'];
+  any: (context: MarkContext, placed: Placed<S>, paint: Paint) => void;
+}
+
+/**
+ * What a series type, drawn on axes `A`, is on a cartesian chart. A new type fails to compile until it
+ * has an entry.
+ */
+interface Mark<S extends CartesianSeries, A extends keyof Drawers<S> = AxesOf<S['type']>> {
   /** Stands on zero, so its value axis always shows zero. */
   zero: boolean;
   /** Takes a slot of its own beside other series in each band, as bars do. */
@@ -64,7 +86,7 @@ interface Mark<S extends CartesianSeries> {
    * `drawing`.
    */
   reach: (plotSize: number, entry: S, chartStyle: SketchStyle, drawing: Drawing) => number;
-  draw: (context: MarkContext, placed: Placed<S>, paint: Paint) => void;
+  draw: Drawers<S>[A];
 }
 
 const none = (): number => 0;
@@ -111,7 +133,7 @@ const distribution: Mark<Extract<ComputedSeries, { type: 'distribution' }>> = {
   draw: (context, placed, paint) => {
     const screen = screenPoints(context, placed);
     const { entry } = placed;
-    if (entry.swarm) placeSwarm(entry.path, entry.marks, screen, context.frame.plot, entry.swarm.mirrored);
+    if (entry.swarm) placeSwarm(entry.path, entry.marks, screen, context.plot, entry.swarm.mirrored);
     drawGlyphs(context, placed, paint, screen);
   },
 };
@@ -155,7 +177,7 @@ const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = 
     reach: (size) => bubbleDiameter(size) / 2, draw: drawPoints,
   },
   heatmap: {
-    zero: false, slot: false, legend: boxed, reach: none, draw: (context, { entry }) => drawHeatmap(context, entry),
+    zero: false, slot: false, legend: boxed, reach: none, draw: drawHeatmap,
     // A stretch of a continuous axis; a category spans none.
     values: ({ data }, key) => key === 'y2' ? [] : data.flatMap((cell) => {
       const place = key === 'x' ? cell.x : cell.y;
@@ -179,6 +201,13 @@ function markOf<S extends CartesianSeries>(entry: S): Mark<S> {
   return MARKS[entry.type] as unknown as Mark<S>;
 }
 
+/** The drawer of a series, for the context and placing its chart's axes give. */
+function drawerOf(entry: CartesianSeries): Drawers<CartesianSeries>['any'] {
+  // One cast: checkCartesianChart lets a series only on axes its type is drawn on (`fitsAxes`), so
+  // the context and placing made for the chart's axes are the ones its drawer takes.
+  return markOf(entry).draw as Drawers<CartesianSeries>['any'];
+}
+
 /** How the legend shows a series of a cartesian chart. */
 export function legendOf(entry: CartesianSeries): LegendShape {
   return markOf(entry).legend(entry);
@@ -186,34 +215,36 @@ export function legendOf(entry: CartesianSeries): LegendShape {
 
 /** Lays out axes, gridlines and series of a chart with x and y axes into `rect`. */
 export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, rect: Rect, paints: Paint[]): void {
-  const { x, y, y2, roles, series } = chart;
-  const band = roles.kind === 'band' ? roles.band : undefined;
-  const horizontal = roles.kind === 'band' && roles.along === 'y';
-  const linear: Record<AxisKey, CheckedLinearAxis | undefined> = {
-    x: x.type === 'linear' ? x : undefined,
-    y: y.type === 'linear' ? y : undefined,
-    y2,
+  const { roles, series } = chart;
+  const axisOf: AxisOf = (entry) => {
+    switch (roles.kind) {
+      case 'band':
+        return valueAxisOf(entry, roles);
+      case 'continuous':
+        return roles.y;
+      case 'cells':
+        return undefined;
+    }
   };
-  const valueAxisOf = (entry: CartesianSeries): AxisKey =>
-    'axis' in entry && entry.axis === 'y2' ? 'y2' : horizontal ? 'x' : 'y';
-  const spans = spansOf(series, valueAxisOf, linear);
-  const cuts = areaCutsOf(series, valueAxisOf);
-  const lowEdges = lowEdgesOf(series, valueAxisOf, linear);
+  const spans = spansOf(series, axisOf);
   // A linear axis with nothing drawn on it spans its listed ticks, or starts at its fixed end, at 0,
   // or at 1 on a log axis.
-  const extentOf = (key: AxisKey): [number, number] => {
-    const data = extent(key, series, spans, valueAxisOf);
+  const extentOf = (key: AxisKey, axis: CheckedLinearAxis): [number, number] => {
+    const data = extent(key, axis, series, spans, axisOf);
     // A stream's baseline moves with its data, so its edges can pass the most an axis shows, though
     // every value is within it.
-    const axis = linear[key];
-    if (axis && axis.baseline !== 'zero' && data && (data[0] < -MAX_VALUE || data[1] > MAX_VALUE)) {
+    if (axis.baseline !== 'zero' && data && (data[0] < -MAX_VALUE || data[1] > MAX_VALUE)) {
       const reach = data[0] < -MAX_VALUE ? data[0] : data[1];
       fail(`${axis.path}.baseline`, `is ${show(axis.baseline)}, but its streams reach ${reach}, past ±1e15`);
     }
     const values = chart.annotations.flatMap(annotationValues).filter((item) => item.axis === key && typeof item.value === 'number').map((item) => item.value as number);
-    if (values.length === 0) return data ?? emptyExtent(linear[key]!);
+    if (values.length === 0) return data ?? emptyExtent(axis);
     return [Math.min(data?.[0] ?? Infinity, ...values), Math.max(data?.[1] ?? -Infinity, ...values)];
   };
+  const scaledLinear = (key: AxisKey, axis: CheckedLinearAxis, length: number): ScaledLinearAxis =>
+    ({ type: 'linear', axis, scale: scaleOf(axis, extentOf(key, axis), length) });
+  const scaled = (key: AxisKey, axis: CheckedAxis, length: number): ScaledAxis =>
+    (axis.type === 'band' ? { type: 'band', axis } : scaledLinear(key, axis, length));
 
   const line = drawing.lineHeight();
   // Points, bubbles and the marks of statistical series reach past the point of their value: each end
@@ -224,10 +255,10 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
       Math.min(rect.right - rect.left, rect.bottom - rect.top), entry, chart.style, drawing)),
   );
   const room: Record<keyof Rect, EndRoom> = {
-    left: endRoom(linear.x, 'min', reach),
-    right: endRoom(linear.x, 'max', reach),
-    bottom: endRoom(linear.y, 'min', reach),
-    top: endRoom(linear.y, 'max', reach),
+    left: endRoom(chart.x, 'min', reach),
+    right: endRoom(chart.x, 'max', reach),
+    bottom: endRoom(chart.y, 'min', reach),
+    top: endRoom(chart.y, 'max', reach),
   };
   // The plot is what is left once the axes have their room: below it the x axis' labels and title,
   // above and below its ends the y axes' end labels, and beside it the y axes' labels and titles.
@@ -235,14 +266,14 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     const top = rect.top + Math.max(reserve.up, room.top.outside);
     const bottom = rect.bottom - Math.max(reserve.bottom, reserve.down, room.bottom.outside);
     assertRoom({ left: rect.left, top, right: rect.right, bottom }, chart.width, chart.height);
-    const yScale = linear.y && scaleOf(linear.y, extentOf('y'), bottom - top);
-    const y2Scale = y2 && scaleOf(y2, extentOf('y2'), bottom - top);
-    const left = guide('left', 'y', y, yScale, drawing, line);
-    const right = y2 && guide('right', 'y2', y2, y2Scale, drawing, line);
-    let plotLeft = rect.left + (y.hidden ? 0 : left.depth);
+    const y = scaled('y', chart.y, bottom - top);
+    const y2 = chart.y2 && scaledLinear('y2', chart.y2, bottom - top);
+    const left = guide('left', 'y', y, drawing, line);
+    const right = y2 && guide('right', 'y2', y2, drawing, line);
+    let plotLeft = rect.left + (left.axis.hidden ? 0 : left.depth);
     let plotRight = rect.right - (!right || right.axis.hidden ? 0 : right.depth);
-    const xScale = linear.x && scaleOf(linear.x, extentOf('x'), plotRight - plotLeft);
-    const below = guide('bottom', 'x', x, xScale, drawing, line);
+    const x = scaled('x', chart.x, plotRight - plotLeft);
+    const below = guide('bottom', 'x', x, drawing, line);
     // The first and last x labels reach past the ends of the axis.
     plotLeft = Math.max(plotLeft, rect.left + below.ends.left, rect.left + room.left.outside);
     plotRight = Math.min(plotRight, rect.right - below.ends.right, rect.right - room.right.outside);
@@ -257,16 +288,16 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
       bottom: plot.bottom - room.bottom.inside,
     };
     assertRoom(data, chart.width, chart.height);
-    const guides = [below, left, ...(right ? [right] : [])];
-    return { plot, data, scales: { x: xScale, y: yScale, y2: y2Scale }, guides };
+    const guides: Guides = [below, left, ...(right ? [right] : [])];
+    return { plot, data, x, y, y2, guides };
   };
   // A linear axis' labels are its ticks', and those depend on the plot's size. So room is reserved
   // for ticks over the whole chart first, then again, once, for the plot's own ticks should they
   // reach further, which only rotated labels can.
   const first = reserveFor([
-    guide('bottom', 'x', x, linear.x && scaleOf(linear.x, extentOf('x'), rect.right - rect.left), drawing, line),
-    guide('left', 'y', y, linear.y && scaleOf(linear.y, extentOf('y'), rect.bottom - rect.top), drawing, line),
-    ...(y2 ? [guide('right', 'y2', y2, scaleOf(y2, extentOf('y2'), rect.bottom - rect.top), drawing, line)] : []),
+    guide('bottom', 'x', scaled('x', chart.x, rect.right - rect.left), drawing, line),
+    guide('left', 'y', scaled('y', chart.y, rect.bottom - rect.top), drawing, line),
+    ...(chart.y2 ? [guide('right', 'y2', scaledLinear('y2', chart.y2, rect.bottom - rect.top), drawing, line)] : []),
   ]);
   let fitted = fitPlot(first);
   const needed = reserveFor(fitted.guides);
@@ -277,74 +308,64 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
       down: Math.max(first.down, needed.down),
     });
   }
-  const { plot, data, guides } = fitted;
-  const [xScale, yScale, y2Scale] = [fitted.scales.x, fitted.scales.y, fitted.scales.y2];
+  const { plot, data, guides: [below, left, right] } = fitted;
+  const x = placeAxis(fitted.x, [plot.left, plot.right], [data.left, data.right]);
+  const y = placeAxis(fitted.y, [plot.top, plot.bottom], [data.bottom, data.top]);
+  const y2 = fitted.y2 && placeLinear(fitted.y2, [data.bottom, data.top]);
+  const axes: (readonly [Guide, PlacedAxis])[] = [[below, x], [left, y]];
+  if (right && y2) axes.push([right, y2]);
 
-  const scales: Record<AxisKey, PlacedScale | undefined> = {
-    x: xScale && place(xScale, [data.left, data.right]),
-    y: yScale && place(yScale, [data.bottom, data.top]),
-    y2: y2Scale && place(y2Scale, [data.bottom, data.top]),
-  };
-  const bandsOn = (axis: CheckedAxis, along: [number, number]): BandScale | undefined =>
-    axis.type === 'band' ? bandScale(axis.categories.length, along, BAND_PADDING, axis.weights) : undefined;
-  const bandScales = { x: bandsOn(x, [plot.left, plot.right]), y: bandsOn(y, [plot.top, plot.bottom]) };
-  const bands = horizontal ? bandScales.y : bandScales.x;
-  const frame = makeFrame(plot, horizontal, bands);
-  const categoriesOf = (key: 'x' | 'y'): readonly string[] => {
-    const axis = key === 'x' ? x : y;
-    return axis.type === 'band' ? axis.categories : [];
-  };
-
-  const annotationAt = (key: AxisKey, value: ChartValue): number => {
-    if (typeof value === 'number') return scales[key]!.at(value);
-    const onAxis = key === 'y2' ? undefined : bandScales[key];
-    const index = categoriesOf(key === 'y2' ? 'y' : key).indexOf(value);
-    return onAxis!.start(index) + onAxis!.width(index) / 2;
-  };
+  // An annotation is read against its axis, so a chart that has one on y2 has that axis.
+  const annotationAt = (key: AxisKey, value: ChartValue): number => positionOn({ x, y, y2 }[key]!, value);
   drawAnnotations(drawing, chart.annotations, 'back', plot, annotationAt);
-  for (const entry of guides) {
-    drawGrid(drawing, plot, entry, scales[entry.key]);
+  for (const [guide, axis] of axes) {
+    drawGrid(drawing, plot, guide, axis);
   }
-  const slots = slotsOf(series, valueAxisOf);
-  const context: MarkContext = {
-    drawing,
-    frame,
-    categories: band?.categories ?? [],
-    slotCount: slots.count,
-    x: scales.x,
-    xAxis: linear.x,
-    largestBubble: largestBubble(series),
-    span: (key, place) => 'band' in place
-      ? [bandScales[key]!.start(place.band), bandScales[key]!.start(place.band) + bandScales[key]!.width(place.band)]
-      : [scales[key]!.at(place.from), scales[key]!.at(place.to)],
-    placeName: (key, place) => 'band' in place
-      ? categoriesOf(key)[place.band]!
-      : `${formatAxisValue(place.from, linear[key]!)} to ${formatAxisValue(place.to, linear[key]!)}`,
-    color: chart.color,
+  const base: MarkContext = { drawing, plot, x, y, color: chart.color };
+  const drawSeries = (context: MarkContext, placedOf: (entry: CartesianSeries) => Placed): void =>
+    series.forEach((entry, i) => drawerOf(entry)(context, placedOf(entry), paints[i]!));
+  const drawOnBands = ({ axis: { categories }, bands }: PlacedBandAxis, values: PlacedLinearAxis, horizontal: boolean): void => {
+    const cuts = areaCutsOf(series, axisOf);
+    const lowEdges = lowEdgesOf(series, axisOf);
+    const slots = slotsOf(series, axisOf);
+    const context: BandContext = { ...base, frame: makeFrame(bands, horizontal), categories, slotCount: slots.count };
+    drawSeries(context, (entry): PlacedOnBands => {
+      const { axis, scale } = y2 && axisOf(entry) === y2.axis ? y2 : values;
+      return {
+        entry,
+        axis,
+        scale,
+        spans: spans.get(entry) ?? [],
+        slot: slots.slotOf(entry),
+        cuts: entry.type === 'area' ? cuts.get(stackOf(entry, axisOf)) : undefined,
+        low: lowEdges.get(entry) ?? noLowEdge,
+      };
+    });
   };
-  series.forEach((entry, i) => {
-    // On two band axes there is no value axis to place a series on: only cells are drawn there.
-    if (roles.kind === 'cells') {
-      if (entry.type !== 'heatmap') throw new Error(`${entry.path} is not cells, on two band axes`);
-      drawHeatmap(context, entry);
-      return;
-    }
-    const key = valueAxisOf(entry);
-    const placed: Placed = {
-      entry,
-      axis: linear[key]!,
-      scale: scales[key]!,
-      spans: spans.get(entry) ?? [],
-      slot: slots.slotOf(entry),
-      cuts: entry.type === 'area' ? cuts.get(stackOf(entry, valueAxisOf)) : undefined,
-      low: lowEdges.get(entry) ?? noLowEdge,
-    };
-    markOf(entry).draw(context, placed, paints[i]!);
-  });
-  drawAnnotations(drawing, chart.annotations, 'front', plot, annotationAt);
-  for (const entry of guides) {
-    drawGuide(drawing, plot, rect, entry, scales[entry.key], entry.key === 'x' ? bandScales.x : bandScales.y, line);
+  if (x.type === 'band' && y.type === 'linear') {
+    drawOnBands(x, y, false);
+  } else if (x.type === 'linear' && y.type === 'band') {
+    drawOnBands(y, x, true);
+  } else if (x.type === 'linear' && y.type === 'linear') {
+    const context: XYContext = { ...base, x, y, largestBubble: largestBubble(series) };
+    drawSeries(context, (entry): PlacedOnXY => ({ entry, spans: spans.get(entry) ?? [] }));
+  } else {
+    drawSeries(base, (entry) => ({ entry }));
   }
+  drawAnnotations(drawing, chart.annotations, 'front', plot, annotationAt);
+  for (const [guide, axis] of axes) {
+    drawGuide(drawing, plot, rect, guide, axis, line);
+  }
+}
+
+/** Where a value lies along its axis: the middle of a category's band, or a number on its scale. */
+function positionOn(placed: PlacedAxis, value: ChartValue): number {
+  if (placed.type === 'band') {
+    const index = placed.axis.categories.findIndex((category) => category === value);
+    return placed.bands.start(index) + placed.bands.width(index) / 2;
+  }
+  // Read by the axis it is on, so a number, times included.
+  return placed.scale.at(value as number);
 }
 
 /** Room kept at one end of an axis, outside the plot or inside it. */
@@ -354,24 +375,35 @@ interface EndRoom {
 }
 
 /**
- * The room marks reaching `reach` past their values need at an end of a linear axis. A free end is
- * widened, inside the plot, keeping its ticks; at an end fixed with `min` or `max` the plot keeps the
- * room outside it instead, from the edge of the chart, so a mark there stays on the chart.
+ * The room marks reaching `reach` past their values need at an end of an axis: none on a band axis. A
+ * free end of a linear axis is widened, inside the plot, keeping its ticks; at an end fixed with `min`
+ * or `max` the plot keeps the room outside it instead, from the edge of the chart, so a mark there
+ * stays on the chart.
  */
-function endRoom(axis: CheckedLinearAxis | undefined, end: 'min' | 'max', reach: number): EndRoom {
-  if (axis === undefined) {
+function endRoom(axis: CheckedAxis, end: 'min' | 'max', reach: number): EndRoom {
+  if (axis.type === 'band') {
     return { outside: 0, inside: 0 };
   }
   return axis[end] === undefined ? { outside: 0, inside: reach } : { outside: reach, inside: 0 };
 }
 
-/** A series with everything resolved about where it is drawn, once, before it is drawn. */
+/** A series to draw. Everything about where it is drawn is resolved once, before it is drawn. */
 export interface Placed<S extends CartesianSeries = CartesianSeries> {
   entry: S;
+}
+
+/** A series on two continuous axes. */
+export interface PlacedOnXY<S extends CartesianSeries = CartesianSeries> extends Placed<S> {
+  /** Where each bin of a histogram starts and ends on y; empty for every other series. */
+  spans: Span[];
+}
+
+/** A series along a band axis. */
+export interface PlacedOnBands<S extends CartesianSeries = CartesianSeries> extends Placed<S> {
   /** The axis of its values, and its placed scale. */
   axis: CheckedLinearAxis;
   scale: PlacedScale;
-  /** Where each bar or area of each category starts and ends; empty for scatter and bubbles. */
+  /** Where each bar or area of each category starts and ends; empty for cells, rows and ranges. */
   spans: Span[];
   /** Its slot beside other series in each band, as bars stand; -1 for a series without one. */
   slot: number;
@@ -385,28 +417,37 @@ export interface Placed<S extends CartesianSeries = CartesianSeries> {
   low: (category: number) => boolean;
 }
 
-/** What every series of the chart is drawn in. */
+/** What a series of any chart with x and y axes is drawn in. */
 export interface MarkContext {
   drawing: Drawing;
-  frame: Frame;
-  categories: readonly string[];
-  /** How many slots each band is split into. */
-  slotCount: number;
-  /** The x scale and axis of a chart with two linear axes. */
-  x: PlacedScale | undefined;
-  xAxis: CheckedLinearAxis | undefined;
-  /** The largest bubble size of the whole chart, so equal sizes draw equal in every series. */
-  largestBubble: number;
-  /** Where a cell's place on axis `key` starts and ends across the plot. */
-  span: (key: 'x' | 'y', place: CheckedPlace) => [number, number];
-  placeName: PlaceName;
+  plot: Rect;
+  x: PlacedAxis;
+  y: PlacedAxis;
   /** The colour axis, for series coloured by value. */
   color: ColorScale | undefined;
 }
 
-/** The plot and its orientation: marks give positions as [along, value] and get [x, y] back. */
+/** What a series along a band axis is drawn in. */
+export interface BandContext extends MarkContext {
+  frame: Frame;
+  categories: readonly string[];
+  /** How many slots each band is split into. */
+  slotCount: number;
+}
+
+/** What a series on two continuous axes is drawn in. */
+export interface XYContext extends MarkContext {
+  x: PlacedLinearAxis;
+  y: PlacedLinearAxis;
+  /** The largest bubble size of the whole chart, so equal sizes draw equal in every series. */
+  largestBubble: number;
+}
+
+/**
+ * The orientation of a chart with a band axis: marks give positions as [along, value] and get [x, y]
+ * back.
+ */
 export interface Frame {
-  plot: Rect;
   /** Whether the value axis runs across, with the bands stacked down the plot. */
   horizontal: boolean;
   /** The centre of category `index`'s band, along the band axis. */
@@ -438,12 +479,11 @@ function slotIn(
   return { center: entry.overlay ? frame.center(index) : band.start + (slot + 0.5) * slotWidth, width: slotWidth * entry.width };
 }
 
-function makeFrame(plot: Rect, horizontal: boolean, bands: BandScale | undefined): Frame {
+function makeFrame(bands: BandScale, horizontal: boolean): Frame {
   return {
-    plot,
     horizontal,
-    center: (i) => bands!.start(i) + bands!.width(i) / 2,
-    band: (i) => ({ start: bands!.start(i), width: bands!.width(i) }),
+    center: (i) => bands.start(i) + bands.width(i) / 2,
+    band: (i) => ({ start: bands.start(i), width: bands.width(i) }),
     point: ([along, value]) => (horizontal ? [value, along] : [along, value]),
     box: (along, thickness, from, to) => {
       const [low, size] = [Math.min(from, to), Math.abs(to - from)];
@@ -474,18 +514,14 @@ function makeFrame(plot: Rect, horizontal: boolean, bands: BandScale | undefined
  * from the axis' baseline where it has one. Lines span one value and range areas their pair; bump
  * series span their rank, or the band about it.
  */
-function spansOf(
-  series: readonly CartesianSeries[],
-  valueAxisOf: (entry: CartesianSeries) => AxisKey,
-  linear: Record<AxisKey, CheckedLinearAxis | undefined>,
-): Map<CartesianSeries, Span[]> {
+function spansOf(series: readonly CartesianSeries[], axisOf: AxisOf): Map<CartesianSeries, Span[]> {
   const stacking = series.filter(isStacking);
   const spans = new Map<CartesianSeries, Span[]>([
     ...stackSpans(
       stacking,
-      (entry) => stackOf(entry, valueAxisOf),
-      (entry) => linear[valueAxisOf(entry)]?.percent ?? false,
-      (entry) => linear[valueAxisOf(entry)]?.baseline ?? 'zero',
+      (entry) => stackOf(entry, axisOf),
+      (entry) => axisOf(entry)?.percent ?? false,
+      (entry) => axisOf(entry)?.baseline ?? 'zero',
     ),
     ...bumpSpans(series.filter((entry) => entry.type === 'bump')),
   ]);
@@ -527,23 +563,19 @@ function spansOf(
 const noLowEdge = (): boolean => false;
 
 /**
- * Where each series that draws lower edges owns one (`Placed.low`): a range area and a bump band at
+ * Where each series that draws lower edges owns one (`PlacedOnBands.low`): a range area and a bump band at
  * every category, and an area on a baseline other than 0 where it stands on the baseline, at the
  * categories where no area listed before it in its stack has a value.
  */
-function lowEdgesOf(
-  series: readonly CartesianSeries[],
-  valueAxisOf: (entry: CartesianSeries) => AxisKey,
-  linear: Record<AxisKey, CheckedLinearAxis | undefined>,
-): Map<CartesianSeries, (category: number) => boolean> {
+function lowEdgesOf(series: readonly CartesianSeries[], axisOf: AxisOf): Map<CartesianSeries, (category: number) => boolean> {
   const lowEdges = new Map<CartesianSeries, (category: number) => boolean>();
   // For each stack on a baseline, the categories where an area listed so far has a value.
   const taken = new Map<string, boolean[]>();
   for (const entry of series) {
     if (entry.type === 'rangeArea' || (entry.type === 'bump' && entry.display === 'area')) {
       lowEdges.set(entry, () => true);
-    } else if (entry.type === 'area' && (linear[valueAxisOf(entry)]?.baseline ?? 'zero') !== 'zero') {
-      const stack = stackOf(entry, valueAxisOf);
+    } else if (entry.type === 'area' && (axisOf(entry)?.baseline ?? 'zero') !== 'zero') {
+      const stack = stackOf(entry, axisOf);
       const below = taken.get(stack) ?? [];
       const owns = entry.data.map((value, i) => value !== null && !below[i]);
       lowEdges.set(entry, (i) => owns[i] ?? false);
@@ -562,17 +594,14 @@ function lowEdgesOf(
  * repeats the point at a cut in the runs on both sides of it, and ignores a cut at a run's first or
  * last point.
  */
-function areaCutsOf(
-  series: readonly CartesianSeries[],
-  valueAxisOf: (entry: CartesianSeries) => AxisKey,
-): Map<string, Set<number>> {
+function areaCutsOf(series: readonly CartesianSeries[], axisOf: AxisOf): Map<string, Set<number>> {
   // Each stack's layers, in the order they stack.
   const stacks = new Map<string, (readonly (number | null)[])[]>();
   for (const entry of series) {
     if (entry.type !== 'area' || entry.stack === undefined || entry.curve !== 'monotone') {
       continue;
     }
-    const key = stackOf(entry, valueAxisOf);
+    const key = stackOf(entry, axisOf);
     stacks.set(key, [...(stacks.get(key) ?? []), entry.data]);
   }
   const groups = new Map<string, Set<number>>();
@@ -597,11 +626,8 @@ function areaCutsOf(
 }
 
 /** The series a bar or area stacks with: its own, or every one of its type on its axis with its stack name. */
-function stackOf(
-  entry: Extract<CartesianSeries, { stack: unknown }>,
-  valueAxisOf: (entry: CartesianSeries) => AxisKey,
-): string {
-  return stackGroup(entry, valueAxisOf(entry));
+function stackOf(entry: Extract<CartesianSeries, { stack: unknown }>, axisOf: AxisOf): string {
+  return stackGroup(entry, axisOf(entry)?.path ?? '');
 }
 
 /**
@@ -610,9 +636,10 @@ function stackOf(
  */
 function extent(
   key: AxisKey,
+  axis: CheckedLinearAxis,
   series: readonly CartesianSeries[],
   spans: Map<CartesianSeries, Span[]>,
-  valueAxisOf: (entry: CartesianSeries) => AxisKey,
+  axisOf: AxisOf,
 ): [number, number] | undefined {
   let low = Infinity;
   let high = -Infinity;
@@ -638,13 +665,13 @@ function extent(
       continue;
     }
     if (entry.type === 'xRange') {
-      for (const item of valueAxisOf(entry) === key ? entry.data : []) {
+      for (const item of axisOf(entry) === axis ? entry.data : []) {
         take(item.from);
         take(item.to ?? item.from);
       }
       continue;
     }
-    if (valueAxisOf(entry) !== key) {
+    if (axisOf(entry) !== axis) {
       continue;
     }
     if (markOf(entry).zero) {
@@ -663,10 +690,10 @@ function extent(
 /** Series that take a slot of their own stand side by side in a band: the slot of each, and how many. */
 function slotsOf(
   series: readonly CartesianSeries[],
-  valueAxisOf: (entry: CartesianSeries) => AxisKey,
+  axisOf: AxisOf,
 ): { slotOf: (entry: CartesianSeries) => number; count: number } {
   const keyOf = (entry: CartesianSeries): string =>
-    'stack' in entry ? stackOf(entry, valueAxisOf) : `#${entry.index}`;
+    'stack' in entry ? stackOf(entry, axisOf) : `#${entry.index}`;
   const keys = [...new Set(series.filter((entry) => markOf(entry).slot &&
     !((entry.type === 'interval' || entry.type === 'xRange') && entry.overlay)).map(keyOf))];
   return { slotOf: (entry) => keys.indexOf(keyOf(entry)), count: keys.length };
@@ -683,8 +710,8 @@ function largestBubble(series: readonly CartesianSeries[]): number {
 }
 
 // Each glyph's points on screen, before any marker is moved aside.
-function screenPoints({ x }: MarkContext, { entry, scale }: Placed<ComputedSeries>): Point[][] {
-  return entry.marks.map((mark) => mark.points.map(([u, v]): Point => [x!.at(u), scale.at(v)]));
+function screenPoints({ x, y }: XYContext, { entry }: PlacedOnXY<ComputedSeries>): Point[][] {
+  return entry.marks.map((mark) => mark.points.map(([u, v]): Point => [x.scale.at(u), y.scale.at(v)]));
 }
 
 /**
@@ -733,7 +760,7 @@ function shapeNode(
 }
 
 function drawGlyphs(
-  { drawing, frame, xAxis }: MarkContext, { entry, axis }: Placed<ComputedSeries>, paint: Paint, screen: Point[][],
+  { drawing, plot, x, y }: XYContext, { entry }: PlacedOnXY<ComputedSeries>, paint: Paint, screen: Point[][],
 ): void {
   entry.marks.forEach((mark, i) => {
     const points = screen[i]!;
@@ -744,16 +771,16 @@ function drawGlyphs(
         node = drawing.textMark(mark.label, { ...CENTRED, x: first[0], y: first[1] });
         break;
       case 'dataLabel':
-        node = drawing.label(mark.label, first[0], first[1], frame.plot, entry.path);
+        node = drawing.label(mark.label, first[0], first[1], plot, entry.path);
         break;
       case 'row': {
         // A stem-and-leaf display is a table: its lines run down from the top of the plot, a line
         // apart, whatever the y axis spans. A row's point is [0, -line], its line from the top.
         const line = drawing.lineHeight();
         const row = -mark.points[0]![1];
-        if (drawing.width(mark.label) > frame.plot.right - frame.plot.left) fail(entry.path, 'has a row of text wider than the plot');
-        if (frame.plot.top + (row + 1) * line > frame.plot.bottom) fail(entry.path, 'has more rows of text than the plot is tall enough for');
-        node = drawing.textMark(mark.label, { ...START, x: frame.plot.left, y: frame.plot.top + (row + 0.5) * line });
+        if (drawing.width(mark.label) > plot.right - plot.left) fail(entry.path, 'has a row of text wider than the plot');
+        if (plot.top + (row + 1) * line > plot.bottom) fail(entry.path, 'has more rows of text than the plot is tall enough for');
+        node = drawing.textMark(mark.label, { ...START, x: plot.left, y: plot.top + (row + 0.5) * line });
         break;
       }
       case 'dot':
@@ -764,26 +791,26 @@ function drawGlyphs(
       default:
         node = unhandled(mark.kind);
     }
-    const valueAxis = mark.along === 'x' ? xAxis! : axis;
+    const valueAxis = (mark.along === 'x' ? x : y).axis;
     drawing.mark(`${entry.name}, ${labelOf(mark, (value) => formatAxisValue(value, valueAxis))}`, [node]);
   });
 }
 
 function drawHistogram(
-  { drawing, frame, x, xAxis }: MarkContext,
-  { entry, scale, axis, spans }: Placed<Extract<CartesianSeries, { type: 'histogram' }>>,
+  { drawing, x, y }: XYContext,
+  { entry, spans }: PlacedOnXY<Extract<CartesianSeries, { type: 'histogram' }>>,
   paint: Paint,
 ): void {
   entry.data.forEach((height, i) => {
     const left = entry.edges[i]!;
     const right = entry.edges[i + 1]!;
-    const start = x!.at(left);
-    const edges = `${formatAxisValue(left, xAxis!)}, ${formatAxisValue(right, xAxis!)}`;
-    const label = `${entry.name}, [${edges}${i === entry.data.length - 1 ? ']' : ')'}: ${formatAxisValue(height, axis)}`;
+    const edges = `${formatAxisValue(left, x.axis)}, ${formatAxisValue(right, x.axis)}`;
+    const label = `${entry.name}, [${edges}${i === entry.data.length - 1 ? ']' : ')'}: ${formatAxisValue(height, y.axis)}`;
     const nodes: ChartNode[] = [];
     if (height > 0) {
-      const [from, to] = spans[i]!;
-      const box = frame.box(start, x!.at(right) - start, scale.at(from), scale.at(to));
+      // A bin's height is above 0, so its bar runs up the screen from the first end of its span.
+      const [bottom, top] = spans[i]!.map((value) => y.scale.at(value)) as [number, number];
+      const box = rectangle({ left: x.scale.at(left), top, right: x.scale.at(right), bottom });
       nodes.push(drawing.shape(box, hatched(paint), [entry.name, 'histogram', left, right], entry.style));
     }
     drawing.mark(label, nodes);
@@ -791,8 +818,8 @@ function drawHistogram(
 }
 
 function drawIntervals(
-  { drawing, frame, slotCount, categories }: MarkContext,
-  { entry, scale, slot, axis }: Placed<Extract<CartesianSeries, { type: 'interval' }>>,
+  { drawing, plot, frame, slotCount, categories }: BandContext,
+  { entry, scale, slot, axis }: PlacedOnBands<Extract<CartesianSeries, { type: 'interval' }>>,
   paint: Paint,
 ): void {
   entry.data.forEach((pair, i) => {
@@ -823,15 +850,15 @@ function drawIntervals(
     });
     if (entry.dataLabels) {
       const [x, y] = frame.point([center, to]);
-      nodes.push(drawing.label(formatAxisValue(pair[1], axis), x, y, frame.plot, `${entry.path}.dataLabels`));
+      nodes.push(drawing.label(formatAxisValue(pair[1], axis), x, y, plot, `${entry.path}.dataLabels`));
     }
     drawing.mark(`${entry.name}, ${categories[i]}: ${formatAxisValue(pair[0], axis)} to ${formatAxisValue(pair[1], axis)}`, nodes);
   });
 }
 
 function drawXRange(
-  { drawing, frame, slotCount, categories }: MarkContext,
-  { entry, scale, slot, axis }: Placed<Extract<CartesianSeries, { type: 'xRange' }>>,
+  { drawing, plot, frame, slotCount, categories }: BandContext,
+  { entry, scale, slot, axis }: PlacedOnBands<Extract<CartesianSeries, { type: 'xRange' }>>,
   paint: Paint,
 ): void {
   const { horizontal } = frame;
@@ -851,7 +878,7 @@ function drawXRange(
       const length = lengthOf(item.label);
       const at = Math.abs(end - start) >= length + 2 * LABEL_GAP ? (start + end) / 2 : end + direction * (LABEL_GAP + length / 2);
       const [x, y] = frame.point([center, at]);
-      nodes.push(drawing.label(item.label, x, y, frame.plot, `${entry.path}.dataLabels`));
+      nodes.push(drawing.label(item.label, x, y, plot, `${entry.path}.dataLabels`));
     };
     if (item.to === undefined) {
       const size = Math.min(MILESTONE, width);
@@ -879,11 +906,11 @@ function drawXRange(
 }
 
 function drawBars(
-  context: MarkContext,
-  placed: Placed<Extract<CartesianSeries, { type: 'bar' }>>,
+  context: BandContext,
+  placed: PlacedOnBands<Extract<CartesianSeries, { type: 'bar' }>>,
   paint: Paint,
 ): void {
-  const { drawing, frame, slotCount } = context;
+  const { drawing, plot, frame, slotCount } = context;
   const { entry, scale, slot } = placed;
   placed.spans.forEach((span, i) => {
     const value = entry.data[i];
@@ -903,7 +930,7 @@ function drawBars(
     if (entry.dataLabels) {
       // At the middle of the bar as drawn, which on a square-root axis is not its middle value.
       const [x, y] = frame.point([along + thickness / 2, (from + to) / 2]);
-      nodes.push(drawing.label(formatAxisValue(value, placed.axis), x, y, frame.plot, `${entry.path}.dataLabels`));
+      nodes.push(drawing.label(formatAxisValue(value, placed.axis), x, y, plot, `${entry.path}.dataLabels`));
     }
     drawing.mark(`${entry.name}, ${category}: ${formatAxisValue(value, placed.axis)}`, nodes);
   });
@@ -932,21 +959,16 @@ function pictorialBar(
 }
 
 function drawPoints(
-  context: MarkContext,
-  placed: Placed<Extract<CartesianSeries, { type: 'scatter' | 'bubble' }>>,
+  { drawing, plot, x, y, largestBubble }: XYContext,
+  { entry }: PlacedOnXY<Extract<CartesianSeries, { type: 'scatter' | 'bubble' }>>,
   paint: Paint,
 ): void {
-  const { drawing, frame } = context;
-  const { entry, scale: y } = placed;
-  const x = context.x!;
-  const xAxis = context.xAxis!;
-  const plotSize = Math.min(frame.plot.right - frame.plot.left, frame.plot.bottom - frame.plot.top);
+  const plotSize = Math.min(plot.right - plot.left, plot.bottom - plot.top);
   const maxDiameter = bubbleDiameter(plotSize);
   entry.data.forEach((point, i) => {
     const [px, py] = point;
     const size = point[2];
     // A bubble's area, not its diameter, is proportional to its size.
-    const { largestBubble } = context;
     const diameter =
       size === undefined ? POINT_SIZE : largestBubble === 0 ? 0 : maxDiameter * Math.sqrt(size / largestBubble);
     if (diameter === 0) {
@@ -954,9 +976,9 @@ function drawPoints(
     }
     const style: SketchStyle = size === undefined ? solid(paint.color) : hatched(paint);
     const sizeText = size === undefined ? '' : `, size ${formatValue(size)}`;
-    drawing.mark(`${pointTitle(entry.name, px, py, xAxis, placed.axis)}${sizeText}`, [
-      markerNode(drawing, entry.symbol, [x.at(px), y.at(py)], diameter, style, [entry.name, i], entry.style),
-      ...(entry.dataLabels ? [drawing.label(formatAxisValue(py, placed.axis), x.at(px), y.at(py), frame.plot,
+    drawing.mark(`${pointTitle(entry.name, px, py, x.axis, y.axis)}${sizeText}`, [
+      markerNode(drawing, entry.symbol, [x.scale.at(px), y.scale.at(py)], diameter, style, [entry.name, i], entry.style),
+      ...(entry.dataLabels ? [drawing.label(formatAxisValue(py, y.axis), x.scale.at(px), y.scale.at(py), plot,
         `${entry.path}.dataLabels`)] : []),
     ]);
   });
