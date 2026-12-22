@@ -3,3 +3,4 @@ dist/
 *.tsbuildinfo
 apps/examples/out/
 apps/examples/data-stories/*/out/
+apps/examples/data-stories/*/england/

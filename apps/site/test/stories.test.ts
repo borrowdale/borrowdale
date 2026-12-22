@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { layoutChart, type ChartSpec } from '@borrowdale/charts';
@@ -30,6 +31,11 @@ function rowsOf(slug: string, caption: string) {
 const figureHead = (s: Story) =>
   readFileSync(new URL(`../public/examples/stories/${s.slug}/${s.figure.file}.svg`, import.meta.url), 'utf8').slice(0, 300);
 const readme = (s: Story) => readFileSync(new URL(`../../examples/data-stories/${s.slug}/README.md`, import.meta.url), 'utf8');
+// The start of a story file's SHA-256, which any change to the file changes.
+const digest = (path: string) =>
+  createHash('sha256').update(readFileSync(new URL(`../../examples/data-stories/${path}`, import.meta.url))).digest('hex').slice(0, 16);
+// The commit that a story's first source link names.
+const sourceCommit = (s: Story) => at(s.sources, 0).url.match(/[0-9a-f]{40}/)?.[0];
 // What the page says about a story that its source folder's README must say too.
 const missingFromReadme = (s: Story) =>
   [`# ${s.title}`, s.finding, s.method, s.credit, ...s.sources.map((l) => `](${l.url})`)].filter((text) => !readme(s).includes(text));
@@ -92,11 +98,17 @@ const figureTag = (s: Story) =>
   `<img src="/examples/stories/${s.slug}/${s.figure.file}.svg" width="${s.figure.width}" height="${s.figure.height}" alt="${escape(s.figure.alt)}">`;
 // The longest run of a story text outside its code spans; the page writes it escaped, as it is.
 const plainRun = (text: string) => escape(text).split('`').reduce((longest, run) => (run.length > longest.length ? run : longest));
-// The method, the paragraphs on how the figure works and the sources of a story that its page leaves out.
-const missingFromPage = (s: Story) =>
-  [plainRun(s.method), ...s.how.map(plainRun), ...s.sources.map((l) => `href="${escape(l.url)}"`), ...s.sources.map((l) => escape(l.label))].filter(
-    (text) => !pageHtml(storyPath(s)).includes(text),
-  );
+// The method, the paragraphs on how the figure works, the light-hearted notes and the sources of a story that its page leaves out.
+const missingFromPage = (s: Story) => {
+  const html = pageHtml(storyPath(s));
+  return [
+    plainRun(s.method),
+    ...s.how.map(plainRun),
+    ...(s.aside?.items.flatMap(({ label, text }) => [escape(label), plainRun(text)]) ?? []),
+    ...s.sources.map((l) => `href="${escape(l.url)}"`),
+    ...s.sources.map((l) => escape(l.label)),
+  ].filter((text) => !html.includes(text));
+};
 // Markup in every text a story gives its page, as a pasted text could hold it.
 const markup = '<i>x</i>';
 const penguins = story('penguin-measurements');
@@ -110,6 +122,7 @@ const marked: Story = {
   finding: markup,
   date: markup,
   figure: { ...penguins.figure, file: markup, alt: markup },
+  aside: { title: markup, items: [{ label: markup, text: markup }] },
   how: [markup, markup],
   charts: [markedChart],
   view: {
@@ -142,7 +155,7 @@ describe('data story pages', () => {
     expect(pageHtml(storyPath(s))).toContain(figureTag(s));
   });
 
-  it.each(stories)('gives the method, how the figure works and every source of $slug on its page', (s) => {
+  it.each(stories)('gives the method, how the figure works, the notes and every source of $slug on its page', (s) => {
     expect(missingFromPage(s)).toEqual([]);
   });
 
@@ -159,6 +172,8 @@ describe('data story pages', () => {
     ['apollo-11-timeline', 'apollo-11-mission'],
     ['new-year-midnights', 'new-year-population'],
     ['argentina-france-2022', 'argentina-france-goals'],
+    ['boxing-day-tree', 'boxing-day-tree'],
+    ['boxing-day-tree', 'boxing-day-presents-and-coal'],
   ])('draws on the %s page its %s chart', (slug, name) => {
     expect(page(slug)).toContain(`href="/playground/charts/${name}/">Edit in the playground →</a>`);
   });
@@ -197,6 +212,21 @@ describe('data story pages', () => {
 
   it('leaves out the figure’s charts where the figure is not a chart', () => {
     expect(page('champions-league-bracket')).not.toContain('id="code"');
+  });
+
+  it('gives a story its light-hearted section, each note led by its label', () => {
+    expect(page('boxing-day-tree')).toContain('<h2 id="aside-title">What Santa left under the tree</h2>');
+    expect(page('boxing-day-tree')).toContain('<li><strong>The saddest cracker:</strong> Norwich City. Eight Boxing Days, no win, one goal.</li>');
+  });
+
+  it('lists the notes of that section under its heading', () => {
+    expect(storyPage({ ...penguins, aside: { title: 'Notes', items: [{ label: 'One', text: 'First.' }, { label: 'Two', text: 'Second.' }] } })).toContain(
+      '<section class="story-section" id="aside" aria-labelledby="aside-title"><h2 id="aside-title">Notes</h2><ul class="story-aside" role="list"><li><strong>One:</strong> First.</li><li><strong>Two:</strong> Second.</li></ul></section>',
+    );
+  });
+
+  it('leaves that section out where a story has none', () => {
+    expect(page('penguin-measurements')).not.toContain('id="aside"');
   });
 
   it('gives a story table a caption, column headers and row headers', () => {
@@ -452,6 +482,95 @@ describe('data story values', () => {
     ]);
   });
 
+  // matches.mjs writes the match list and specs.mjs both specs from it. A new digest belongs to a new run of
+  // the scripts, never to an edit by hand, which could leave the tree and the tables telling different matches.
+  it.each([
+    ['matches.json', '697d9812b0030d22'],
+    ['specs/14-boxing-day.json', '16a5672107f53267'],
+    ['specs/14-boxing-day-clubs.json', '22f5a416efcf88fa'],
+  ])('holds the Boxing Day %s as its script wrote it', (file, expected) => {
+    expect(digest(`boxing-day-tree/${file}`)).toBe(expected);
+  });
+
+  it('checks out in the Boxing Day README the version of the season files its page links', () => {
+    expect(readme(story('boxing-day-tree'))).toContain(`git -C england checkout ${sourceCommit(story('boxing-day-tree'))}\n`);
+  });
+
+  // The finding, the alt text, the light-hearted notes and the figure's own text write numbers like these by
+  // hand, so change them together.
+  it('hangs every Boxing Day match on the tree', () => {
+    expect(rowsOf('boxing-day-tree', 'Boxing Day matches by number of goals')).toEqual([
+      ['9', '1', '0', '0', '1'],
+      ['8', '0', '1', '0', '1'],
+      ['7', '5', '0', '0', '5'],
+      ['6', '5', '2', '1', '8'],
+      ['5', '12', '0', '11', '23'],
+      ['4', '21', '13', '17', '51'],
+      ['3', '32', '0', '26', '58'],
+      ['2', '26', '30', '12', '68'],
+      ['1', '22', '0', '15', '37'],
+      ['0', '0', '31', '0', '31'],
+      ['All matches', '124', '77', '82', '283'],
+    ]);
+  });
+
+  it('counts beside each branch the matches on it', () => {
+    expect(chartNamed('boxing-day-tree').annotations).toMatchObject([
+      { at: [expect.any(Number), 9], text: '1' },
+      { at: [expect.any(Number), 8], text: '1' },
+      { at: [expect.any(Number), 7], text: '5' },
+      { at: [expect.any(Number), 6], text: '8' },
+      { at: [expect.any(Number), 5], text: '23' },
+      { at: [expect.any(Number), 4], text: '51' },
+      { at: [expect.any(Number), 3], text: '58' },
+      { at: [expect.any(Number), 2], text: '68' },
+      { at: [expect.any(Number), 1], text: '37' },
+      { at: [expect.any(Number), 0], text: '31' },
+    ]);
+  });
+
+  it('gives Boxing Day and the other days the goals a match that the myth compares', () => {
+    expect(rowsOf('boxing-day-tree', 'Goals a match, Boxing Day and other days')).toEqual([
+      ['26 December', '283', '766', '2.71'],
+      ['Other days, 1992/93 to 2025/26', '12,883', '34,712', '2.69'],
+    ]);
+  });
+
+  it.each([
+    ['Leicester City', '18', '2', '3', '13', '17', '42', '−25'],
+    ['Norwich City', '8', '0', '1', '7', '1', '16', '−15'],
+    ['Manchester United', '30', '23', '4', '3', '75', '31', '+44'],
+  ])('gives %s its Boxing Day record', (...row) => {
+    expect(rowsOf('boxing-day-tree', 'Every club on Boxing Day')).toContainEqual(row);
+  });
+
+  it('gives each of the 48 clubs a row, the highest goal difference first and the lowest last', () => {
+    expect(rowsOf('boxing-day-tree', 'Every club on Boxing Day')).toHaveLength(48);
+    expect(rowsOf('boxing-day-tree', 'Every club on Boxing Day')[0]?.[0]).toBe('Manchester United');
+    expect(rowsOf('boxing-day-tree', 'Every club on Boxing Day')[47]?.[0]).toBe('Leicester City');
+  });
+
+  it.each([
+    ['2021', 'Manchester City', '6–3', 'Leicester City'],
+    ['2007', 'Chelsea', '4–4', 'Aston Villa'],
+    ['2025', 'Manchester United', '1–0', 'Newcastle United'],
+  ])('lists the %s match at %s', (...row) => {
+    expect(rowsOf('boxing-day-tree', 'Every Boxing Day match')).toContainEqual(row);
+  });
+
+  it('lists all 283 Boxing Day matches', () => {
+    expect(rowsOf('boxing-day-tree', 'Every Boxing Day match')).toHaveLength(283);
+  });
+
+  it('draws the five highest and the five lowest goal differences', () => {
+    expect(axisOf(chartNamed('boxing-day-presents-and-coal'), 'y')?.categories).toEqual([
+      'Manchester United', 'Liverpool', 'Tottenham Hotspur', 'Arsenal', 'Manchester City',
+      'Aston Villa', 'Middlesbrough', 'Norwich City', 'West Bromwich Albion', 'Leicester City',
+    ]);
+    expect(seriesNamed(chartNamed('boxing-day-presents-and-coal'), 'bar', 'Presents').data).toEqual([44, 37, 31, 27, 18, null, null, null, null, null]);
+    expect(seriesNamed(chartNamed('boxing-day-presents-and-coal'), 'bar', 'Coal').data).toEqual([null, null, null, null, null, -14, -14, -15, -16, -25]);
+  });
+
   it('refuses a gap in a series that a table prints', () => {
     expect(values.bind(null, gap, 'bar', 'Sales')).toThrow('has null at 1, not a number');
   });
@@ -506,6 +625,18 @@ describe('data story values', () => {
 });
 
 describe('other ways to see a story', () => {
+  // The nine matches of 1992, in the order of the match list.
+  it('gives the dot plot each match’s goals', () => {
+    expect(seriesNamed(chartNamed('boxing-day-undecorated'), 'distribution', 'Matches').data).toHaveLength(283);
+    expect(seriesNamed(chartNamed('boxing-day-undecorated'), 'distribution', 'Matches').data.slice(0, 9)).toEqual([0, 4, 2, 3, 2, 4, 2, 0, 6]);
+  });
+
+  it('gives each of 34 Boxing Days a bar, the last three with 5, 8 and 1 matches', () => {
+    expect(axisOf(chartNamed('boxing-day-matches-by-year'), 'x')?.categories).toHaveLength(34);
+    expect(axisOf(chartNamed('boxing-day-matches-by-year'), 'x')?.categories?.slice(-3)).toEqual(['2023', '2024', '2025']);
+    expect(seriesNamed(chartNamed('boxing-day-matches-by-year'), 'bar', 'Matches on 26 December').data.slice(-3)).toEqual([5, 8, 1]);
+  });
+
   it('redraws the penguin violins and boxes from bill lengths', () => {
     expect(seriesNamed(chartNamed('penguin-bill-violins'), 'distribution', 'Adélie').data).toHaveLength(151);
     expect(seriesNamed(chartNamed('penguin-bill-violins'), 'distribution', 'Adélie').data.slice(0, 3)).toEqual([39.1, 39.5, 40.3]);

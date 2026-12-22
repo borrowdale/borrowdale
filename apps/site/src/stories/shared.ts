@@ -10,6 +10,8 @@ export type StoryView = { label: string; options: readonly [StoryOption, ...Stor
 /** A table whose rows each start with their row header. */
 export type StoryTable = { caption: string; columns: readonly string[]; rows: readonly (readonly string[])[] };
 export type StoryLink = { label: string; url: string };
+/** A light-hearted section under the figure: short notes, each led by its label. */
+export type StoryAside = { title: string; items: readonly { label: string; text: string }[] };
 /** The @borrowdale packages a story's source folder installs, all at one pinned version. */
 export type StoryPackages = { version: string; names: readonly string[] };
 /**
@@ -29,6 +31,7 @@ export type Story = {
   date: string;
   /** `file` is the figure's file name without its extension, from the folder's story.mjs. */
   figure: { file: string; width: number; height: number; alt: string };
+  aside?: StoryAside;
   how: readonly [string, string];
   /** The figure's charts, drawn live. Empty when the figure is not a chart, as the bracket is not. */
   charts: readonly StoryChart[];
@@ -86,8 +89,8 @@ function pointIn<T>(point: T | null, series: string, at: number): T {
   if (point === null) throw new Error(`The series ${JSON.stringify(series)} has a gap at ${at}, not a point.`);
   return point;
 }
-/** [x, y] points, from an xyLine or scatter series. */
-export function points(chart: ChartSpec, type: 'xyLine' | 'scatter', name: string): [number, number][] {
+/** [x, y] points, from an xyLine or scatter series, or a bubble series without its sizes. */
+export function points(chart: ChartSpec, type: 'xyLine' | 'scatter' | 'bubble', name: string): [number, number][] {
   const data: readonly (readonly unknown[] | null)[] = seriesNamed(chart, type, name).data;
   return data.map((point, i) => {
     const [x, y] = pointIn(point, name, i);
