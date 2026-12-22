@@ -1,6 +1,7 @@
 import type { Seed, Sketch, SketchStyle } from '@borrowdale/core';
 import type { Font, TextLayout } from '@borrowdale/text';
 import type { DistributionSeries, HistogramSeries, MarketSeries, RelationshipSeries } from './statistics/types.js';
+import type { ContourSeries, RasterSeries } from './field-series.js';
 import type { UnitsSeries } from './units-series.js';
 import type { FunnelSeries } from './funnel-series.js';
 import type { LiquidSeries } from './liquid-series.js';
@@ -44,8 +45,9 @@ export interface ChartSpec {
   /** Up to 100 Cartesian annotations. Numeric coordinates contribute to automatic domains. */
   annotations?: readonly Annotation[] | undefined;
   /**
-   * How the values of heatmap, polar heatmap, calendar and horizon series become colours, and the
-   * legend that shows it. Only for a chart with such a series, which gets the default one without it.
+   * How the values of heatmap, polar heatmap, calendar, horizon, contour and raster series become
+   * colours, and the legend that shows it. Only for a chart with such a series, which gets the default
+   * one without it; contour lines with a `color` of their own are not one.
    */
   colorAxis?: ColorAxis | undefined;
   series: readonly Series[];
@@ -72,12 +74,13 @@ export const COLOR_SCHEMES = ['viridis', 'red-blue', 'blue-red'] as const;
 export type ColorScheme = (typeof COLOR_SCHEMES)[number];
 
 /**
- * A colour axis: a linear axis of values whose colours fill cells. Its ends round out to ticks
- * unless fixed, as a linear axis' do, and a value beyond a fixed end is an error. Its legend is a ramp
- * labelled at its ends, or one swatch per class labelled at the class boundaries, and a "no value"
- * swatch when a cell has none. A value on a class boundary is in the class above it. Series whose
- * values need different default scales, such as a correlation and a plain heatmap, cannot share it.
- * Each option is for the scales it names; on another it is an error.
+ * A colour axis: a linear axis of values whose colours fill cells and bands, or draw contour lines. Its
+ * ends round out to ticks unless fixed, as a linear axis' do, and a value beyond a fixed end is an error.
+ * Its `step`, `ticks` or class boundaries are also the levels of contours. Its legend is a ramp labelled at
+ * its ends, or one swatch per class labelled at the class boundaries, and a "no value" swatch when a cell
+ * has none; a gap in a contour or raster is left empty, with no swatch. A value on a class boundary is in
+ * the class above it. Series whose values need different default scales, such as a correlation and a plain
+ * heatmap, cannot share it. Each option is for the scales it names; on another it is an error.
  */
 export interface ColorAxis extends Omit<ContinuousAxisBase, 'grid' | 'hidden' | 'labelAngle'> {
   /**
@@ -935,6 +938,8 @@ export type Series =
   | ScatterSeries
   | BubbleSeries
   | VoronoiSeries
+  | ContourSeries
+  | RasterSeries
   | PieSeries
   | RadarSeries
   | RoseSeries

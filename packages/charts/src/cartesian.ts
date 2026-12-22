@@ -3,6 +3,8 @@ import { drawBars, drawHistogram, drawIntervals, drawXRange, MILESTONE } from '.
 import { drawArea, drawLine, drawXYLine, drawXYArea } from './cartesian-paths.js';
 import { extent, placeInBands, spansOf, type AxisOf, type BandPlace, type SeriesFacts } from './cartesian-placement.js';
 import { bubbleDiameter, drawPoints, largestBubble } from './cartesian-points.js';
+import { drawContour, drawRaster, TracedCells } from './field-marks.js';
+import { fieldPlaces } from './field-series.js';
 import { drawVoronoi } from './voronoi-marks.js';
 import { drawHeatmap, drawHorizon } from './cells.js';
 import type { ColorScale } from './color-scale.js';
@@ -30,6 +32,7 @@ import type { CheckedAxis, CheckedLinearAxis } from './check-axis.js';
 import { areaPath, linePath, straightPoints } from './curves.js';
 import type { Drawing } from './drawing.js';
 import { assertRoom, type Rect } from './frame.js';
+import { LabelRoom } from './label-room.js';
 import { POINT_SIZE } from './marks.js';
 import { LINE_WIDTH, type Paint } from './palette.js';
 import { fail, MAX_VALUE, show } from './read.js';
@@ -143,6 +146,11 @@ const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = 
     zero: false, slot: false, legend: (entry) => (entry.display === 'cells' ? BOX : marked(true)(entry)), points: ({ data }) => data,
     reach: () => POINT_SIZE / 2, draw: drawVoronoi,
   },
+  contour: {
+    zero: false, slot: false, legend: (entry) => (entry.display === 'lines' ? { line: true, symbol: undefined } : BOX),
+    points: ({ field }) => fieldPlaces(field), reach: none, draw: drawContour,
+  },
+  raster: { zero: false, slot: false, legend: boxed, points: ({ field }) => fieldPlaces(field), reach: none, draw: drawRaster },
   bubble: {
     zero: false, slot: false, legend: marked(false), points: ({ data }) => data,
     reach: (size) => bubbleDiameter(size) / 2, draw: drawPoints,
@@ -303,8 +311,15 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
   } else if (x.type === 'linear' && y.type === 'band') {
     drawOnBands(y, x, true);
   } else if (x.type === 'linear' && y.type === 'linear') {
-    const context: XYContext = { ...base, x, y, largestBubble: largestBubble(series) };
-    series.forEach((entry, i) => drawerOf<'continuous'>(entry)(context, { entry, spans: spans.get(entry) ?? [] }, paints[i]!));
+    const context: XYContext = { ...base, x, y, largestBubble: largestBubble(series), levelRoom: new LabelRoom(line), levelLabels: [], traced: new TracedCells() };
+    const writeLevels = (): void => context.levelLabels.splice(0).forEach((write) => write());
+    const lastContour = series.map((entry) => entry.type).lastIndexOf('contour');
+    series.forEach((entry, i) => {
+      // What fills the plot hides the lines before it, and their levels with them.
+      if (entry.type === 'raster' || (entry.type === 'contour' && entry.display === 'filled')) writeLevels();
+      drawerOf<'continuous'>(entry)(context, { entry, spans: spans.get(entry) ?? [] }, paints[i]!);
+      if (i === lastContour) writeLevels();
+    });
   } else {
     series.forEach((entry, i) => drawerOf<'any'>(entry)(base, { entry }, paints[i]!));
   }
@@ -390,6 +405,12 @@ export interface XYContext extends MarkContext {
   y: PlacedLinearAxis;
   /** The largest bubble size of the whole chart, so equal sizes draw equal in every series. */
   largestBubble: number;
+  /** Where contours' levels are written, in every series, so that none is written over another. */
+  levelRoom: LabelRoom;
+  /** Writes the levels of each contour series held back so far, over the lines of later ones up to the next fill. */
+  levelLabels: (() => void)[];
+  /** What tracing contours has cost so far, in every series. */
+  traced: TracedCells;
 }
 
 /**

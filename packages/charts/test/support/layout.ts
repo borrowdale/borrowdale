@@ -43,6 +43,16 @@ export function pointsOnCurves(layout: ChartLayout): [number, number][] {
   );
 }
 
+/** The left, top, right and bottom of the points drawn by every mark titled `title`. */
+export function boundsOf(layout: ChartLayout, title: string): number[] {
+  // Fails where no mark has the title, whose bounds would be infinite.
+  mark(layout, title);
+  const nodes = layout.nodes.filter((node) => node.kind === 'mark' && node.title === title);
+  const points = pointsOnCurves({ ...layout, nodes });
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
 /** How many of those points lie outside the chart, or within `margin` of its edges. */
 export function pointsOutside(layout: ChartLayout, margin = 0): number {
   const [right, bottom] = [layout.width - margin, layout.height - margin];

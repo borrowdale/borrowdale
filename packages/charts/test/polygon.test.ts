@@ -90,6 +90,10 @@ describe('insetPolygon', () => {
 });
 
 describe('spanAt and thickness', () => {
+  it('spans the whole of a level side', () => {
+    expect(spanAt([[2, 0], [6, 0], [4, 5]], 0)).toEqual([2, 6]);
+  });
+
   it('runs across the pentagon at a height', () => {
     expect(spanAt(PENTAGON, 6.5)).toEqual([2, 7]);
   });

@@ -4,7 +4,7 @@ import { Drawing } from '../src/drawing.js';
 import { legendEntries } from '../src/layout.js';
 import { checkChart } from '../src/validate.js';
 import { branches, many, TREE, written } from './support/hierarchy.js';
-import { laying, placedTexts, placesOf, pointsOnCurves, pointsOutside, shapesOf, titles, unmarkedSketches } from './support/layout.js';
+import { boundsOf, laying, placedTexts, placesOf, pointsOnCurves, pointsOutside, shapesOf, titles, unmarkedSketches } from './support/layout.js';
 
 // Every chart `hierarchy` makes is 400 by 300, its legend left out unless a test asks for it.
 function hierarchy(data: object, options: object = {}, chart: object = {}): ChartSpec {
@@ -105,12 +105,6 @@ function overreach(count: number, levels: number, size: number, name: string, co
 }
 /** The nearest any stroke comes to (x, y). */
 const nearestTo = (spec: ChartSpec, x: number, y: number) => Math.min(...pointsOnCurves(layoutChart(spec)).map(([px, py]) => Math.hypot(px - x, py - y)));
-/** The left, top, right and bottom of the strokes of the mark titled `title`. */
-function boundsOf(spec: ChartSpec, title: string): number[] {
-  const marks = layoutChart(spec).nodes.filter((node) => node.kind === 'mark' && node.title === title);
-  const points = pointsOnCurves({ ...layoutChart(spec), nodes: marks });
-  return [Math.min(...points.map(([x]) => x)), Math.min(...points.map(([, y]) => y)), Math.max(...points.map(([x]) => x)), Math.max(...points.map(([, y]) => y))];
-}
 /** What `layoutChart` draws for `spec`, to compare two specs. */
 const drawn = (spec: ChartSpec) => layoutChart(spec).nodes;
 /** Two edges between the leaves of `TREE`, for an edge bundling. */
@@ -129,7 +123,7 @@ const FAR_APART = hierarchy({ name: 'root', children: [{ name: 'B', children: [
 const SPECK = { name: 'root', children: [{ name: 'One', value: 1 }, { name: 'Speck', value: 1e-300 }] };
 /** How far any stroke of a mark below `parent` reaches outside the parent's circle. */
 function outsideParent(spec: ChartSpec, parent: string): number {
-  const [left, top, right] = boundsOf(spec, parent);
+  const [left, top, right] = boundsOf(layoutChart(spec), parent);
   const [cx, cy, r] = [(left! + right!) / 2, top! + (right! - left!) / 2, (right! - left!) / 2];
   const children = layoutChart(spec).nodes.filter((node) => node.kind === 'mark' && node.title.startsWith(`${parent.split(':')[0]} › `));
   return Math.max(0, ...pointsOnCurves({ ...layoutChart(spec), nodes: children }).map(([x, y]) => Math.hypot(x - cx, y - cy) - r));
@@ -374,14 +368,14 @@ describe('hierarchies', () => {
   // A sketched stroke lies within a few hundredths of a unit of its box, even with roughness 0.
   it('set a cascaded treemap\'s children 6 in from their parent\'s left, and flush with its right', () => {
     const cascaded = hierarchy(TREE, { parents: 'cascaded' });
-    expect(Math.abs(boundsOf(cascaded, 'B › B1: 7')[0]! - boundsOf(cascaded, 'B: 11')[0]! - 6)).toBeLessThan(0.1);
-    expect(Math.abs(boundsOf(cascaded, 'B: 11')[2]! - boundsOf(cascaded, 'B › B1: 7')[2]!)).toBeLessThan(0.1);
+    expect(Math.abs(boundsOf(layoutChart(cascaded), 'B › B1: 7')[0]! - boundsOf(layoutChart(cascaded), 'B: 11')[0]! - 6)).toBeLessThan(0.1);
+    expect(Math.abs(boundsOf(layoutChart(cascaded), 'B: 11')[2]! - boundsOf(layoutChart(cascaded), 'B › B1: 7')[2]!)).toBeLessThan(0.1);
   });
 
   it('keep a nested parent\'s name 2 in from its right edge', () => {
     const narrow = { name: 'r', children: [{ name: 'A very long parent name indeed', children: [{ name: 'x', value: 1 }] }, { name: 'B', value: 4 }] };
     const spec = hierarchy(narrow, { parents: 'nested', padding: 0 });
-    expect(rightOfText(spec, 'A very')).toBeLessThanOrEqual(boundsOf(spec, 'A very long parent name indeed: 1')[2]! - 2);
+    expect(rightOfText(spec, 'A very')).toBeLessThanOrEqual(boundsOf(layoutChart(spec), 'A very long parent name indeed: 1')[2]! - 2);
   });
 
   it('put the first level of a rightward icicle on the left', () => {

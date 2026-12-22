@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '../src/frame.js';
-import { LabelRoom } from '../src/label-room.js';
+import { LabelRoom, takeRoom } from '../src/label-room.js';
 
 // A label placed from (100, 100) to (140, 112), in a room with lines 12 tall.
 const PLACED: Rect = { left: 100, top: 100, right: 140, bottom: 112 };
@@ -30,5 +30,22 @@ describe('the room labels take', () => {
     room.add({ left: 10, top: 10, right: 10, bottom: 20 });
 
     expect(room.clear({ left: 0, top: 0, right: 20, bottom: 30 })).toBe(true);
+  });
+});
+
+const PLOT = { left: 0, top: 0, right: 100, bottom: 50 };
+describe('taking room inside a plot', () => {
+  it.each([
+    ['its left', { left: -1, top: 10, right: 20, bottom: 20 }],
+    ['its right', { left: 90, top: 10, right: 101, bottom: 20 }],
+    ['its top', { left: 10, top: -1, right: 20, bottom: 9 }],
+    ['its bottom', { left: 10, top: 45, right: 20, bottom: 51 }],
+  ])('takes none past %s', (_, box) => {
+    expect(takeRoom(box, PLOT, new LabelRoom(12))).toBe(false);
+  });
+
+  it('takes a place once', () => {
+    const room = new LabelRoom(12);
+    expect([takeRoom(PLOT, PLOT, room), takeRoom(PLOT, PLOT, room)]).toEqual([true, false]);
   });
 });

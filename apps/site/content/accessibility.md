@@ -14,7 +14,7 @@ SVG output gives each chart a title, and each bar and point a `<title>` with its
 
 ## Data contracts
 
-Missing values are supported only where documented for the series type. For example, a line can use `null` to create a gap, while radar values must be nonnegative numbers. A heatmap or calendar cell with a `null` value, or a calendar day without one, is drawn as an outline and the legend adds a "no value" swatch, so it never takes the colour of the lowest value. Do not replace missing observations with zero just to draw them.
+Missing values are supported only where documented for the series type. For example, a line can use `null` to create a gap, while radar values must be nonnegative numbers. A heatmap or calendar cell with a `null` value, or a calendar day without one, is drawn as an outline and the legend adds a "no value" swatch, so it never takes the colour of the lowest value. A `null` in a contour's or a raster's grid is left empty, with no swatch, so say in the text what a gap means. Do not replace missing observations with zero just to draw them.
 
 Cells coloured by value carry their values in colour alone. Turn on `dataLabels` where a heatmap's exact values matter, or give the data alongside the chart.
 
@@ -23,6 +23,8 @@ A word cloud shows a word's group by its colour alone: its words carry no hatchi
 Lines are told apart by colour alone, a bump chart's and parallel coordinates' included, and the palette has seven colours, so an eighth line repeats the first's colour. Give each line past the seventh its own `color`, or a `symbol` that tells it apart where the series takes one, or a dash through its `style.strokeLineDash`, which dashes its legend line too. A bump chart drawn with `display: 'area'` has hatched bands, as areas do, and from the eighth series on their hatching takes a new angle.
 
 The rows of parallel coordinates are opaque, so later rows can hide earlier ones. Parallel sets hatch their ribbons, but a ribbon too thin to show its hatching shows its colour alone, at least a stroke wide however small its count: its tooltip gives the count. The labels of a parallel chart's axes after the first sit on white plates, which hide the lines and ribbons beneath them. The data table beside a parallel chart lists its rows: a bar's count is the sum of the rows of its category, and a ribbon's the sum of the rows that share its categories.
+
+Contours and rasters show their values by colour alone, though a filled contour outlines each band. Contour lines coloured by value lie on the white page, where the palest colours of a scheme fall far below a 3:1 contrast: draw the field filled, or give the colour axis `stops` that are all dark enough. A raster's tooltips give its values without their places. Set `dataLabels` on a contour series to write its levels on their lines, or draw labelled contour lines over a raster. The data table beside one lists its values place by place, so a large grid makes a long table: summarise it in the text. The lines of a `density2d` display name their share of the peak density in their tooltips only, and take no `dataLabels`: say in the text which shares are drawn.
 
 Stacked areas, areas on a stream baseline, bump charts' bands and parallel sets' counts require nonnegative values. Chart families have specific axis requirements and cannot all be mixed together. Consult the [chart reference](../../../packages/charts/README.md) before composing series.
 

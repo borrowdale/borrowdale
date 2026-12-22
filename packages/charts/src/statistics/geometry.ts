@@ -1,4 +1,4 @@
-import { exp as portableExp, MAX_EXPONENT } from '@borrowdale/core/math';
+import { exp as portableExp, log, MAX_EXPONENT } from '@borrowdale/core/math';
 import type { Role } from '../palette.js';
 import { fail, MAX_VALUE } from '../read.js';
 import type { SymbolName } from '../types.js';
@@ -151,6 +151,15 @@ export function deviation(values: readonly number[], sample = false): number {
     return sum + offset * offset;
   }, 0);
   return scale * Math.sqrt(squared / divisor);
+}
+
+/**
+ * A Gaussian kernel's default bandwidth, Silverman's rule of thumb. A constant sample takes one unit or
+ * one percent of its value, whichever is larger.
+ */
+export function defaultBandwidth(values: readonly number[]): number {
+  const sd = values.length > 1 ? deviation(values, true) : 0;
+  return sd ? 1.06 * sd * exp(-0.2 * log(values.length)) : Math.max(1, Math.abs(values[0]!) * 0.01);
 }
 
 export function grid(low: number, high: number, count = 65): number[] {

@@ -103,6 +103,8 @@ export function spansOf(series: readonly CartesianSeries[], axisOf: AxisOf): Map
       case 'xyArea':
       case 'scatter':
       case 'voronoi':
+      case 'contour':
+      case 'raster':
       case 'bubble':
       case 'heatmap':
       case 'horizon':

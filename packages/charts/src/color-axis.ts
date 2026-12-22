@@ -2,7 +2,8 @@
 // axis read from the spec or defaulted from those series.
 import { anyValue, checkContinuousAxis } from './check-axis.js';
 import { colorScaleOf, MAX_CLASSES, type CheckedColorAxis, type ColorDefaults } from './color-scale.js';
-import { aSeries, fail, hexColor, integer, list, oneOf, show, type Fields } from './read.js';
+import type { CheckedField } from './field-series.js';
+import { aSeries, fail, hexColor, integer, list, oneOf, rising, show, type Fields } from './read.js';
 import { DAY } from './time.js';
 import { COLOR_SCALE_KINDS, COLOR_SCHEMES, type SeriesType } from './types.js';
 import type { CheckedChart, CheckedSeries } from './validate.js';
@@ -14,16 +15,20 @@ export interface Encoding {
   defaults: ColorDefaults;
   /** Whether a cell of it has no value, and so is drawn as one. */
   missing: boolean;
+  /** Whether the colours are those of lines, by their stroke, rather than of what is filled. */
+  lines?: boolean;
 }
 
-type Encoder<K extends SeriesType> = ((entry: Extract<CheckedSeries, { type: K }>) => Encoding) | undefined;
+type Encoder<K extends SeriesType> = ((entry: Extract<CheckedSeries, { type: K }>) => Encoding | undefined) | undefined;
 
 const given = (values: readonly (number | null)[]) => values.filter((value) => value !== null);
+const fieldValues = (field: CheckedField) => (field.kind === 'grid' ? given(field.values.flat()) : field.points.map(([, , value]) => value));
 const cellValues = (cells: readonly { value: number | null }[]) => cells.map((cell) => cell.value);
 
 /**
  * For each series type, how it is coloured by value, or `undefined` when its colour is its palette
- * paint. Every type is listed, so a new one fails to compile until it says which it is.
+ * paint: for the whole type, or for one series, as for contour lines of one colour. Every type is
+ * listed, so a new one fails to compile until it says which it is.
  */
 const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
   heatmap: (entry) => ({
@@ -50,6 +55,12 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
       missing: false,
     };
   },
+  // Lines with a color, and so levels, of their own are off the colour axis.
+  contour: (entry) => (entry.levels === undefined
+    ? { values: fieldValues(entry.field), defaults: { scale: 'sequential' }, missing: false, lines: entry.display === 'lines' }
+    : undefined),
+  // A gap in a raster is a gap, not a cell with no value.
+  raster: (entry) => ({ values: fieldValues(entry.field), defaults: { scale: 'sequential' }, missing: false }),
   bar: undefined,
   line: undefined,
   area: undefined,
@@ -86,13 +97,14 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
   parallelSets: undefined,
 };
 
-const BY_VALUE = (Object.keys(ENCODINGS) as SeriesType[]).filter((type) => ENCODINGS[type] !== undefined);
+const BY_VALUE = (Object.keys(ENCODINGS) as SeriesType[]).filter((type) => ENCODINGS[type] !== undefined)
+  .map((type) => (type === 'contour' ? 'contour without a color' : type));
 
 /** How a series is coloured by value, or `undefined` for one painted from the palette. */
 export function encodingOf(entry: CheckedSeries): Encoding | undefined {
   // One cast, as for the marks: the entry for `entry.type` takes exactly that series, which
   // TypeScript cannot follow through a lookup by a union key.
-  const encode = ENCODINGS[entry.type] as ((entry: CheckedSeries) => Encoding) | undefined;
+  const encode = ENCODINGS[entry.type] as ((entry: CheckedSeries) => Encoding | undefined) | undefined;
   return encode?.(entry);
 }
 
@@ -102,12 +114,7 @@ const checkColorAxis = checkContinuousAxis({ linear: COLOR_AXIS_KEYS }, false, (
   const scheme = r.optional('scheme', oneOf(COLOR_SCHEMES));
   const stops = r.optional('stops', list(2, 32, hexColor));
   if (scheme !== undefined && stops !== undefined) fail(path, 'cannot combine scheme and stops');
-  const breaks = r.optional('breaks', list(1, MAX_CLASSES - 1, anyValue));
-  breaks?.forEach((value, i) => {
-    if (i > 0 && !(value > breaks[i - 1]!)) {
-      fail(`${path}.breaks[${i}]`, `must be greater than the break before it (${breaks[i - 1]}), got ${value}`);
-    }
-  });
+  const breaks = r.optional('breaks', rising('break', 1, MAX_CLASSES - 1, anyValue));
   return {
     scale: r.optional('scale', oneOf(COLOR_SCALE_KINDS)),
     scheme,
@@ -120,9 +127,9 @@ const checkColorAxis = checkContinuousAxis({ linear: COLOR_AXIS_KEYS }, false, (
 
 /**
  * The chart with its colour axis, when a series is coloured by value: read from `colorAxis`, or the
- * default one. A fill in the style of such a series, or of the chart, would hide the colours, so it
- * is an error, as is a colour axis with nothing to colour, or series whose values need different
- * scales on one axis.
+ * default one. A fill in the style of such a series, or of the chart, would hide the colours, as a
+ * stroke would hide those of lines, so it is an error, as is a colour axis with nothing to colour, or
+ * series whose values need different scales on one axis.
  */
 export function withColorAxis(r: Fields, chart: CheckedChart): CheckedChart {
   const series: readonly CheckedSeries[] = chart.series;
@@ -138,9 +145,13 @@ export function withColorAxis(r: Fields, chart: CheckedChart): CheckedChart {
   if (chart.style.fill !== undefined) {
     fail('style.fill', `is not allowed: ${first.entry.path} is coloured by value, through the colour axis`);
   }
-  for (const { entry } of encoded) {
-    for (const [key, own] of [['style.fill', entry.style.fill], ['color', entry.color]] as const) {
-      if (own !== undefined) fail(`${entry.path}.${key}`, 'is not allowed: the colour axis colours each cell by its value');
+  const drawnAsLines = encoded.find((encoding) => encoding.lines);
+  if (drawnAsLines && chart.style.stroke !== undefined) {
+    fail('style.stroke', `is not allowed: the lines of ${drawnAsLines.entry.path} are coloured by value, through the colour axis`);
+  }
+  for (const { entry, lines } of encoded) {
+    for (const [key, own] of [['style.fill', entry.style.fill], ['style.stroke', lines ? entry.style.stroke : undefined], ['color', entry.color]] as const) {
+      if (own !== undefined) fail(`${entry.path}.${key}`, 'is not allowed: the colour axis colours it by value');
     }
   }
   const axis: CheckedColorAxis = r.optional('colorAxis', checkColorAxis) ?? checkColorAxis('colorAxis', { type: 'linear' });

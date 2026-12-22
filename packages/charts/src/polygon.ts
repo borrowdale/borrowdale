@@ -135,9 +135,10 @@ export function spanAt(polygon: readonly Point[], y: number): [number, number] |
   let p = polygon[polygon.length - 1]!;
   for (const q of polygon) {
     if ((p[1] <= y && y <= q[1]) || (q[1] <= y && y <= p[1])) {
-      const x = p[1] === q[1] ? [p[0], q[0]] : [p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1])];
-      left = Math.min(left, ...x);
-      right = Math.max(right, ...x);
+      // A level side counts by its start, as the next side starts where it ends.
+      const x = p[1] === q[1] ? p[0] : p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
     }
     p = q;
   }

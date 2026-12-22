@@ -317,6 +317,22 @@ function signedRoot(value: number): number {
   return value < 0 ? -Math.sqrt(-value) : Math.sqrt(value);
 }
 
+/** The value drawn as far from `place` as the middle between it and `next`, on the other side of it. */
+export function halfwayPast(kind: AxisKind, place: number, next: number): number {
+  switch (kind) {
+    case 'log':
+      return place * Math.sqrt(place / next);
+    case 'sqrt': {
+      const root = (3 * signedRoot(place) - signedRoot(next)) / 2;
+      return root * Math.abs(root);
+    }
+    case 'linear':
+    case 'time':
+    case 'rank':
+      return place + (place - next) / 2;
+  }
+}
+
 // The mantissas of a log axis' ticks in each decade, densest first.
 const DECADE_TICKS = [[1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 5], [1]] as const;
 
@@ -553,6 +569,16 @@ function decimalsApart(a: number, b: number): number {
     decimals++;
   }
   return decimals;
+}
+
+/**
+ * How many multiples of `step` lie from `lo` to `hi`, and the values they have, exact as an axis' ticks are: each
+ * once, where the step is finer than values of that size can be told apart.
+ */
+export function multiplesOf(step: number, lo: number, hi: number): { count: number; values: () => number[] } {
+  const { tick, floor, ceil } = givenStep(step);
+  const [first, last] = [ceil(lo), floor(hi)];
+  return { count: Math.max(0, last - first + 1), values: () => [...new Set(integersBetween(first, last).map(tick))] };
 }
 
 function integersBetween(first: number, last: number): number[] {

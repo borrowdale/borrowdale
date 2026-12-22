@@ -12,6 +12,7 @@ import proportionExamples from '../../../apps/examples/proportion-cases.json' wi
 import hierarchyExamples from '../../../apps/examples/hierarchy-cases.json' with { type: 'json' };
 import graphExamples from '../../../apps/examples/graph-cases.json' with { type: 'json' };
 import parallelExamples from '../../../apps/examples/parallel-cases.json' with { type: 'json' };
+import fieldExamples from '../../../apps/examples/field-cases.json' with { type: 'json' };
 
 // Recorded from this package with `npm run goldens charts`, and reviewed, after each deliberate
 // change to what a chart looks like.
@@ -25,7 +26,7 @@ describe('golden charts', () => {
   });
 
   // The example scripts render these, so they are recorded and reviewed here too.
-  it.each([...cartesianExamples, ...timeExamples, ...gridExamples, ...proportionExamples, ...hierarchyExamples, ...graphExamples, ...parallelExamples])('holds the example $name', (example) => {
+  it.each([...cartesianExamples, ...timeExamples, ...gridExamples, ...proportionExamples, ...hierarchyExamples, ...graphExamples, ...parallelExamples, ...fieldExamples])('holds the example $name', (example) => {
     expect(corpus).toContainEqual(example);
   });
 

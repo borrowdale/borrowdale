@@ -8,7 +8,7 @@ import { legendOf } from '../src/cartesian.js';
 import type { Rect } from '../src/frame.js';
 import type { Glyph } from '../src/statistics/geometry.js';
 import { placeSwarm, swarmOffset } from '../src/statistics/swarm.js';
-import { placedAs, placedTexts, placesOf } from './support/layout.js';
+import { laying, placedAs, placedTexts, placesOf } from './support/layout.js';
 
 function spec(...series: Series[]): ChartSpec {
   return { width: 480, height: 300, axes: { x: { type: 'linear' }, y: { type: 'linear' } }, series };
@@ -1126,5 +1126,69 @@ describe('text marks of statistical series', () => {
     expect(outcome({ ...onHiddenAxes(stemOf(10)), width: 145 })).toBe('drawn');
     expect(outcome({ ...onHiddenAxes(stemOf(10)), width: 144.47 })).toBe('drawn');
     expect(outcome({ ...onHiddenAxes(stemOf(10)), width: 144 })).toBe(ROW_TOO_WIDE);
+  });
+});
+
+const densityMarks = (options: object) => marks({ type: 'relationship', display: 'density2d', name: 'D', ...options } as Series);
+/** The least and greatest x, then y, of a line. */
+const reachOf = ({ points }: Glyph) => {
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+};
+const closeTo = (edges: readonly number[], digits: number) => edges.map((edge) => expect.closeTo(edge, digits));
+const lineNames = (options: object) => densityMarks(options).map((entry) => entry.label);
+const layingDensity = (options: object) => laying(spec({ type: 'relationship', display: 'density2d', name: 'D', data: [[0, 0], [100, 0]], ...options } as Series));
+
+describe('density contours', () => {
+  // One observation's density is half its peak √(2 ln 2) = 1.177 bandwidths away on either axis.
+  it('draws a share of the peak where a Gaussian of the bandwidths reaches it', () => {
+    const [half] = densityMarks({ data: [[10, 100]], bandwidth: [1, 5], shares: [0.5] });
+    expect(reachOf(half!)).toEqual(closeTo([8.823, 11.177, 94.11, 105.89], 1));
+  });
+
+  it('closes each line on its first point', () => {
+    const [half] = densityMarks({ data: [[10, 100]], shares: [0.5] });
+    expect(half!.points.at(-1)).toEqual(half!.points[0]);
+  });
+
+  it('draws a line round each peak that reaches the share', () => {
+    expect(densityMarks({ data: [[0, 0], [10, 0]], bandwidth: [1, 1], shares: [0.5] })).toHaveLength(2);
+  });
+
+  it('names each line by its share of the peak density, the tenths by default', () => {
+    expect(lineNames({ data: [[1, 1]] })).toEqual([
+      '10% of the peak density', '20% of the peak density', '30% of the peak density', '40% of the peak density', '50% of the peak density',
+      '60% of the peak density', '70% of the peak density', '80% of the peak density', '90% of the peak density',
+    ]);
+  });
+
+  // Each is 1.06 times the axis' sample standard deviation, 5 on x and 10 on y, times 4 to the power -0.2.
+  it('takes the default bandwidth of a density on each axis', () => {
+    const [across, up] = [Math.sqrt(75), Math.sqrt(300)];
+    const data = [[0, 0], [0, up], [across, 0], [across, up]];
+    const given = densityMarks({ data, shares: [0.5], bandwidth: [1.06 * 5 * 0.757858283, 1.06 * 10 * 0.757858283] });
+    expect(reachOf(densityMarks({ data, shares: [0.5] })[0]!)).toEqual(closeTo(reachOf(given[0]!), 6));
+  });
+
+  it.each([
+    ['a bandwidth of no size', { bandwidth: [1, 0] }, 'series[0].bandwidth[1] must be a number from 5e-324 to 1e15, got 0'],
+    ['a bandwidth too narrow for the range', { bandwidth: [0.1, 1] }, "series[0].bandwidth[0] is 0.1, too narrow for the observations' range: its density needs 3026 lines of its lattice, more than 240"],
+    ['a bandwidth too narrow to count for', { bandwidth: [5e-324, 1] }, "series[0].bandwidth[0] is 5e-324, too narrow for the observations' range: its density needs endlessly many lines of its lattice, more than 240"],
+    ['a bandwidth lost in rounding', { data: [[1e15, 1]], bandwidth: [0.001, 1] }, "series[0].bandwidth[0] is 0.001, too small to resolve at the observations' coordinates"],
+    ['shares out of order', { shares: [0.5, 0.5] }, 'series[0].shares[1] must be greater than the share before it (0.5), got 0.5'],
+    ['a share near nothing', { shares: [0.01] }, 'series[0].shares[0] must be a number from 0.02 to 0.98, got 0.01'],
+  ])('rejects %s', (_, options, message) => {
+    expect(layingDensity(options)).toThrow(`Invalid chart: ${message}`);
+  });
+
+  it('says when it is the default bandwidth that is too narrow', () => {
+    expect(layingDensity({ data: [...Array(999).fill([0, 0]), [1e6, 0]] })).toThrow(/^Invalid chart: series\[0\] has the default bandwidth on x, [\d.]+, which is too narrow for the observations' range/);
+  });
+
+  // The observations' range, 69 bandwidths, and 4 more past each end take 232 lines each way: 53,824 crossings.
+  it('counts the crossings of its lattice toward the point budget', () => {
+    const wide = { type: 'relationship', display: 'density2d', bandwidth: [1, 1], shares: [0.5], data: [[0, 0], [69, 69]] } as const;
+    expect(laying(spec({ ...wide, name: 'A' }))).not.toThrow();
+    expect(laying(spec({ ...wide, name: 'A' }, { ...wide, name: 'B' }))).toThrow(expect.objectContaining({ path: 'series' }));
   });
 });

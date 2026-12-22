@@ -45,7 +45,7 @@ default branch:
 | Series types | Axes |
 |---|---|
 | `bar`, `line`, `area`, `rangeArea`, `interval`, `xRange`, in any mix | `x` and `y`, one of them `band` |
-| `scatter`, `bubble`, `voronoi`, `xyLine`, `xyArea`, in any mix | `x` and `y`, both continuous: `linear`, `time`, `log` or `sqrt` |
+| `scatter`, `bubble`, `voronoi`, `contour`, `raster`, `xyLine`, `xyArea`, in any mix | `x` and `y`, both continuous: `linear`, `time`, `log` or `sqrt` |
 | `histogram`, `distribution`, `relationship`, `market`, in any mix, and with the series of the row above | `x` and `y`, both `linear` |
 | `bump`, any number, and `bar`, `line`, `area`, `rangeArea` and `interval` series on `y2` | `x` (`band`) and `y` (`rank`) |
 | `radar`, `rose`, `polarLine`, `polarArea`, in any mix | `angle` (`band`), and optionally `radius` (`linear`) |
@@ -83,6 +83,8 @@ default branch:
 | `scatter` | `[x, y]` points | |
 | `bubble` | `[x, y, size]` points: the size sets the area, and is not negative | |
 | `voronoi` | `[x, y]` points, at most 1,000, no two drawn at the same spot | `display`: `cells` (default), `mesh`, `delaunay` or `hull`; `symbol`; see [Voronoi diagrams](#voronoi-diagrams) |
+| `contour` | a grid `{ x, y, values }`, or at most 2,000 `[x, y, value]` samples | `display`: `filled` (default) or `lines`; `levels`, `interpolate`, `columns`, `dataLabels`; see [contours and rasters](#contours-and-rasters) |
+| `raster` | as a `contour`'s | `interpolate`, `columns`; see [contours and rasters](#contours-and-rasters) |
 | `pie` | `{ name, value, color?, offset?, radius? }` slices | `innerRadius` (0 to 0.95: 0.5 is a donut) and `outerRadius` (0.05 to 1), `startAngle` and `endAngle`, `padAngle` (0 to 10 degrees between slices), `cornerRadius` (0 to 1,000 units), `breakout` (a pie of pie). Values must not be negative, and one must be above 0 |
 | `radar` | a value per spoke, none negative; or a `[low, high]` pair per spoke, for a range radar | |
 | `rose` | a value or `null` per category of the angle axis, none negative | `stack`: wedges with the same stack name stack outwards (a wind rose); others share each category's wedge side by side |
@@ -399,6 +401,7 @@ A `relationship` series takes numeric pairs.
 | `display` | Input and interpretation |
 |---|---|
 | `histogram2d`, `hexbin` | Count observations in rectangles or flat-top hexagons. Cells with more observations have denser hachure, in the series colour. The density shows the count, so it is drawn over a `fillStyle` or `hachureGap` in the chart's or the series' `style`. `binWidth` (default 1) and `binHeight` (default `binWidth`) give each cell's extent in data units: a rectangle's width and height, or a hexagon's width from vertex to vertex and height from flat side to flat side. A regular hexagon is about 0.866 times as high as it is wide. |
+| `density2d` | Lines where the density of the observations reaches each of `shares` of its peak: 1 to 20 increasing shares from 0.02 to 0.98, by default 0.1 to 0.9 by tenths. The density is an exact Gaussian kernel estimate with a positive `bandwidth: [x, y]` in data units, each defaulting to the bandwidth a kernel density would take on that axis (see above). The peak is the highest value on the lattice the density is traced through, at most 2.7% under the true one. A line's tooltip names its share: `20% of the peak density`. The axes make room for the lines, which reach at most four bandwidths past the observations. A bandwidth under about a seventieth of the observations' range is an error. |
 | `stanford` | Nonnegative position error and protection level. Cells are hatched by count, as for `histogram2d`. The diagonal and the required positive `alertLimit` delimit integrity regions. The boundaries are dashed reference lines in the axis colour. |
 | `regression` | Select `method` from `linear` (the default), `polynomial` (`degree` 1–5, default 2), `exponential`, `logarithmic` and `loess` (`span` 0.05–1, default 0.5). Exponential fits regress log response and logarithmic fits regress on log input, so they need positive responses and positive inputs respectively. The curve runs from the lowest to the highest observed x. LOESS uses local linear fits with tricube weights. A curve that reaches the highest or lowest observation is kept at it, so axis limits at the data extent hold; one that passes beyond the observations, as a parabola can between them, is drawn as calculated and needs the axis to leave room for it. Add a scatter series to show the observations. |
 | `qq` | Sort both columns independently and pair their ranks to compare two equal-sized samples. |
@@ -418,7 +421,12 @@ closing prices directly.
 | `macd`, `rsi` | MACD uses 12- and 26-session EMAs with a dashed 9-session signal line and difference histogram. Wilder RSI uses `period` changes (default 14) and reports 50 when the smoothed gain and loss are both zero. |
 | `control` | An individuals control chart shows measurements, with their mean and limits as dashed lines in the axis colour. The limits lie three times the mean moving range divided by 1.128 above and below the mean. It needs at least two measurements. |
 
-Every point a statistical series draws counts toward the chart-wide point budget, as its observations do. A kernel density's grid also counts once before its densities are computed, and so do a histogram's samples and its edges, one more than its bins. Bin widths and box sizes must produce distinct coordinates at the input magnitude. Computed geometry must stay within ±1e15, the drawable range: a series whose bins, boxes or fits would reach past it is rejected.
+Every point a statistical series draws counts toward the chart-wide point budget, as its observations do.
+A kernel density's grid also counts once before its densities are computed, as do the crossings of the
+lattice that density contours are traced through, about three to a bandwidth each way and at most 240 by
+240, and so do a histogram's samples and its edges, one more than its bins. Bin widths and box sizes must
+produce distinct coordinates at the input magnitude. Computed geometry must stay within ±1e15, the
+drawable range: a series whose bins, boxes or fits would reach past it is rejected.
 
 A fixed `min` or `max` must leave room for everything a series draws, not only its observations: a
 density reaches three bandwidths past the samples, a fitted normal three standard deviations past
@@ -566,8 +574,9 @@ such as a tightly wound spiral, some labels can still overlap.
 
 ## Colour by value
 
-Heatmap, horizon, polar heatmap and calendar series colour their cells by value, through the chart's
-colour axis, `colorAxis`. The legend shows that axis in place of an entry for each of these series.
+Heatmap, horizon, polar heatmap, calendar, raster and contour series are coloured by value, through
+the chart's colour axis, `colorAxis`. The legend shows that axis in place of an entry for each of these
+series. Contour lines given a `color` of their own are the exception: they are off the colour axis.
 The values in the examples below are illustrative.
 
 ### Colour axes
@@ -602,12 +611,14 @@ outward, the lower one down and the upper one up, so that they hold every value:
 −0.04 written to one decimal is labelled −0.1. A threshold scale writes its breaks in the axis'
 format, which must write each exactly: with a fixed `format.decimals`, a break those decimals write
 without rounding, and otherwise one with at most 20 decimals. Its outer classes have no end label.
-The axis' `title` is written before the ramp or swatches. Where a cell has no value, the legend adds
-a "no value" swatch: such a cell is drawn as an outline only, never in the colour of the lowest
-value.
+The axis' `title` is written before the ramp or swatches. Where a cell of a heatmap, polar heatmap or
+calendar has no value, the legend adds a "no value" swatch: such a cell is drawn as an outline only,
+never in the colour of the lowest value. A gap in a contour or a raster is left empty, with no swatch.
 
 A style `fill`, on the chart or on a series coloured by value, would hide its colours, so it is an
-error, and so is a `color` on such a series. Other style options apply as usual.
+error, and so is a `color` on such a series, or a style `stroke` over contour lines coloured by value.
+Other style options apply as usual, except to a raster, whose cells are always drawn plain, and to a
+filled contour's bands, which are always solid.
 
 ### Heatmaps and cells
 
@@ -965,6 +976,106 @@ characters, every name was written up to 62 leaves in branches of two, 84 in bra
 one branch; with names of 3 characters, up to about 75, 100 and 110, by their letters. `dataLabels`
 writes a leaf's value after its name.
 
+## Contours and rasters
+
+A `contour` or `raster` series draws a field, a value at every place on two continuous axes, such as
+the height of the land or the temperature of the air. Both are coloured through the chart's
+[colour axis](#colour-axes). A chart has one, so lines coloured by value over a raster of the same field
+would take the colours of the cells beneath them: give lines over a raster a `color` and `levels` of
+their own.
+
+```js
+const spec = {
+  width: 480,
+  height: 360,
+  colorAxis: { type: 'linear', title: 'Metres', step: 100 },
+  axes: { x: { type: 'linear' }, y: { type: 'linear' } },
+  series: [{
+    type: 'contour',
+    name: 'Height',
+    data: { x: [0, 1, 2, 3], y: [0, 1, 2], values: [[80, 120, 160, 90], [140, 310, 420, 180], [110, 240, 280, 130]] },
+  }],
+};
+```
+
+`data` is one of two things:
+
+- **A grid**, `{ x, y, values }`: the places of its columns and of its rows, at least 2 of each, and one
+  row of values per place on `y`, with `null` for a gap. The places need not be evenly spaced, but must
+  keep increasing or keep decreasing.
+- **Samples**, 2 to 2,000 `[x, y, value]` at places of their own, no two drawn at the same spot, and not
+  all at one x or all at one y. The field is filled in over the box round them, in `columns` columns (2 to
+  300, default 60) and as many rows as make its cells nearly square, but at most 300.
+  `interpolate: 'linear'` (the default) runs straight across each triangle of the samples' Delaunay
+  triangulation, and leaves out what lies outside them all, to the nearest whole cell, so the outermost
+  samples can lie just outside what is drawn; more `columns` bring its edge closer to them. It needs 3
+  samples that are not on one line, and triangles that cover at least one cell, which those of readings
+  along a path can be too thin to do. `interpolate: 'nearest'` gives each cell the value of the nearest
+  sample: of two as near the first, and of more of them one. Both measure on the plot, as a Voronoi
+  series does, and a filled-in value is stated in tooltips to a thousandth of the samples' range, or
+  finer.
+
+### Contours
+
+| `display` | Draws |
+|---|---|
+| `filled` (the default) | a band between each two levels, in the colour of its middle value, always solid; its tooltip gives the range of values in it |
+| `lines` | a line at each level, in the level's colour, or in the series' `color` |
+
+The levels are the colour axis' own: the multiples of its `step`, its listed `ticks`, or the boundaries
+of a classed scale, and where it sets none of these about ten round values, from 5 to 23 as the step is
+rounded. A `step`'s multiple or a tick at either end of the axis is not a level, as nothing lies beyond
+it. Lines with a `color` are not on the colour axis, so they give their own `levels`: `{ step }` for its
+multiples, or a list of 1 to 100 increasing values. That draws one field over another, such as isobars
+over a temperature raster.
+
+Lines coloured by value lie on the page itself, where the palest colours can hardly be seen: the last of
+`viridis`, and the middle of `red-blue` and `blue-red`. Draw such a field `filled`, put a raster under
+lines of one colour, or give `stops` that are all dark enough. The legend stands on the page too, so
+lines in white or another pale colour over a dark raster can hardly be seen there.
+
+Between two neighbouring values, a level lies in proportion to them along the straight line that joins
+them on the plot, whatever the kind of axis. Bands and lines end at the outermost values. Beside a gap, a
+cell of the grid that has three of its four values is drawn as the triangle between them, and one with
+fewer is left out. Each band is drawn over the lower ones, and raster cells reach half a unit over their
+neighbours, so give both opaque `stops`: see-through ones add up where they overlap.
+
+`dataLabels: true` writes each level once, on its longest line, over a white plate and clear of the
+levels of every other contour series. A level whose line is under three times as long as its label, or
+that has no free place for one, is left unwritten. Levels are written over the lines of later contour
+series, up to the next raster or filled contour, which covers them as it covers their lines; a later
+series of points or lines can cross one. Labels and tooltips write a level as its axis does: a listed
+tick by its own `label`, and a class boundary as the legend writes it, with the ends of the outer bands
+written as finely. The levels of lines with a `color` are written plainly, with a comma between
+thousands and a point before decimals, whatever the `format` of the axes.
+
+### Rasters
+
+A raster fills the cell around each value with its colour. On a grid a cell reaches halfway to the places
+beside it on the plot, whatever the kind of axis, and as far past the outermost, and a cell that would
+reach past what its axis can show is an error. A free axis runs on to the next tick past the outer cells.
+To make a raster fill its plot, fix the axes at the edges of those cells, half a cell past the outer places;
+a fixed `min` or `max` at the outer places themselves is an error, as it would cut the cells:
+
+```js
+const spec = {
+  width: 480,
+  height: 360,
+  axes: {
+    x: { type: 'linear', min: -2.5, max: 17.5 },
+    y: { type: 'linear', min: -2.5, max: 12.5 },
+  },
+  series: [{
+    type: 'raster',
+    name: 'Height',
+    data: { x: [0, 5, 10, 15], y: [0, 5, 10], values: [[80, 120, 160, 90], [140, 310, 420, 180], [110, 240, 280, 130]] },
+  }],
+};
+```
+
+Neighbours of one colour along a row are one mark, whose tooltip gives the range of their values, so a
+classed scale draws far fewer. Cells are always solid, even and without an outline, whatever the `style`.
+
 ## Voronoi diagrams
 
 A `voronoi` series draws `[x, y]` points, as a scatter does, with what lies between them, on two
@@ -1293,9 +1404,10 @@ lists every label, for `fontFaceCss`; `layout.missing` lists any character the f
 
 In SVG and the DOM, each mark carries a `<title>`, which browsers show as a tooltip: a bar's series,
 category and value; a point's series and values; a slice's name, value and share; a histogram bin's
-series, edges and height; for other statistical marks, the series and what the mark shows, such as
-a quartile's value or a cell's count; and the series name of a line, an area or a radar. The drawing has `role="img"` and the chart title as its name. A
-canvas has neither.
+series, edges and height; for other statistical marks, the series and what the mark shows, such as a
+quartile's value or a cell's count; the range of values in a contour's band or in a raster's cell or run
+of cells, and the level of a contour line, without a place; and the series name of a line, an area or a
+radar. The drawing has `role="img"` and the chart title as its name. A canvas has neither.
 
 ## Errors and limits
 
@@ -1321,7 +1433,7 @@ its `path` is `''`, as is a legend too wide for its row where the spec leaves `l
 Invalid chart: a 20 × 20 chart leaves no room for the plot after its title, legend and labels
 ```
 
-The drawing budget below throws a plain `Error`.
+The budgets below, of drawing, of placing words and of tracing contours, throw a plain `Error`.
 
 A chart holds at most 100 series, 1,000 categories and 100,000 data points in all, and values
 within ±10¹⁵. Validation reserves each series' point count before copying its data and stops as
@@ -1489,6 +1601,29 @@ limit on tooltip text, as 8,333 rows of 12 whose series, rows and dimensions hav
 characters, stopped within 340 ms. The Titanic table of the gallery took at most 75 ms at 10,000 ×
 10,000.
 
+Contours and rasters take the chart's limits. Every crossing of a grid counts as a data point, a gap
+too, and the crossings are counted before the values are read, so a grid holds at most 100,000: 316 by
+316. A series' contours are drawn at no more than 100 levels. How much of a field draws is bounded by
+the drawing budget. Measured with the default options, on square grids at 800 × 600 and 1600 × 1200: ten
+levels of a smooth surface, MATLAB's `peaks`, fit up to the 316 by 316 grid as bands, and nine levels of
+random values, the worst case, up to 46 by 46. Bands are outlined round every gap too: on an 800 × 600
+chart, with gaps at random crossings, those of the smooth surface fit with about 0.5% of the 316 by 316
+grid missing, or 5% of a 100 by 100 one. As lines, both fit with more. A raster of the same smooth
+surface fits up to 285 by 285, or in five classes up to 316 by 316, and one of random values up to 190
+by 190. Laid out and written as SVG, the slowest of 3 runs in Node 24, Chromium, Firefox and WebKit, at
+800 × 600: ten bands of the 316 by 316 grid took at most 143 ms, and 91 contour lines 345 ms; the 285 by
+285 raster 367 ms, and 5.5 MB; the density of 1,000 observations 35 ms with the default bandwidth, and
+189 ms near the narrowest one allowed. Charts that reach the budget stopped within 1 second, the slowest
+of them 100 levels of random values. Samples are filled in, and levels traced, before that budget counts
+a stroke. Filling in takes a time set by how many samples there are and how many places they fill, with
+either `interpolate`, hardly by how they lie. On a 1000 × 1000 chart, filled in to 300 columns and as
+many rows, a raster of 2,000 samples drew within 234 ms; the most a chart can fill in, 100 contour
+series of 999 samples each, drew within 7.2 seconds. Tracing has a budget of its own: for each band and
+line it draws, and again for each level a filled contour writes, a series looks at every cell of its
+field, and a cell on the edge of the values, beside a gap too, counts as 20 looks. Past 100 million
+looks a chart throws `Drawing too complex (more than 100000000 cells traced for contours)`, reached
+within 2 seconds.
+
 ## Additional Cartesian marks
 
 `interval` draws one `[from, to]` pair per category. Endpoints may descend; `null`
@@ -1529,13 +1664,14 @@ them; bubble symbols keep the bubble's computed diameter.
 The area of equally shaped bubbles remains proportional to their size value.
 A tick is a vertical stroke. New symbol choices are also shown in point legends.
 
-`dataLabels: true` adds values to bars, intervals, lines, numeric lines, scatter,
-bubbles, polar scatter and heatmap cells, and labels to xRange items and timeline events; pies show slice names and values. Defaults stay off.
-Labels use the relevant value-axis format where available, retain raw values for
-percent bars, fit the plotting rectangle, and can overlap in dense charts. Pie
-labels use each actual slice's offset and radius. A label that cannot fit even
-with an ellipsis produces an error. This is explicit placement, not collision
-avoidance or an interactive tooltip system.
+`dataLabels: true` adds values to bars, intervals, lines, numeric lines, scatter, bubbles, polar scatter
+and heatmap cells, levels to contours, and labels to xRange items and timeline events; pies show slice
+names and values. Defaults stay off. Labels use the relevant value-axis format where available, retain raw
+values for percent bars, fit the plotting rectangle, and can overlap in dense charts. A contour's levels
+are the exception: they are moved along their lines or left out rather than overlap (see
+[contours](#contours)). Pie labels use each actual slice's offset and radius. A label that cannot fit even
+with an ellipsis produces an error. This is explicit placement, not collision avoidance or an interactive
+tooltip system.
 
 Image markers use `symbol: { image: 'name' }` (or an endpoint symbol). Layout
 contains only asset names and dimensions. Supply trusted assets to the renderer:
@@ -1576,7 +1712,8 @@ const annotations = [
 
 Line/band axes are `x`, `y` or `y2`. Region, arrow and label entries use `axis: 'y2'`
 for their second coordinate when needed. `color` sets the shape paint; annotation
-text keeps the chart's text ink. `layer` is `back` or `front`; bands and regions
+text keeps the chart's text ink, which is hard to read over the dark bands or
+cells of a contour, raster or heatmap: give those paler `stops`. `layer` is `back` or `front`; bands and regions
 start behind the grid, other annotations above the data. Labels stay inside the
 plot. Polar, pie, gauge and timeline charts take no annotations.
 
@@ -1661,6 +1798,9 @@ line; a network, one in two parts, one of arrows with its values written, and a 
 and a tangled tree flowing right and one flowing down.
 `apps/examples/parallel-cases.json` holds 2 charts, rendered by `node apps/examples/parallel.mjs`: the
 Palmer penguins as parallel coordinates, and the Titanic's passengers and crew as parallel sets.
+`apps/examples/field-cases.json` holds 5 charts, rendered by `node apps/examples/field.mjs`: a filled
+contour map of the fells around Borrowdale, isobars over a temperature raster, contour lines and a
+raster of the nearest value from the same 70 samples, and the density of the Palmer penguins by species.
 
 | Chart | Preparation and composition |
 |---|---|
@@ -1693,7 +1833,8 @@ robust-predicates, which is in the public domain, its edges and hull from ISC-li
 polygon areas, centroids and containment from ISC-licensed d3-polygon, the Voronoi treemap's rounds
 from BSD-3-Clause-licensed d3-voronoi-map, the sankey layout, which also lays out parallel sets,
 from BSD-3-Clause-licensed d3-sankey,
-the chord layout from ISC-licensed d3-chord, the network's force layout and its quadtree from
+the chord layout from ISC-licensed d3-chord, where a contour crosses a grid's cells from ISC-licensed
+d3-contour, the network's force layout and its quadtree from
 ISC-licensed d3-force and d3-quadtree, and the edge bundling's curve, the stream graphs' offsets
 and the bump curve from ISC-licensed d3-shape; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

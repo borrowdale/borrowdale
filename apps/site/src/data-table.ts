@@ -58,17 +58,19 @@ export function dataRows(spec: ChartSpec) {
   // A parallel chart's dimensions are its axes.
   const useGrouping = [...axesOf(spec), ...dimensionsOf(spec)].every((axis) => !('format' in axis) || axis.format?.thousandsSeparator !== '');
   const format = new Intl.NumberFormat('en', { maximumFractionDigits: 2, useGrouping }).format;
+  const inFull = new Intl.NumberFormat('en', { maximumFractionDigits: 20, useGrouping }).format;
   // Bump series are ranked against each other, as the chart ranks them.
   const bumps = spec.series.filter((series): series is BumpSeries => series.type === 'bump');
   const ranks = new Map(bumpRanks(bumps).map((rank, i) => [bumps[i]!, rank]));
   const dimensions = dimensionsOf(spec);
-  return spec.series.flatMap((series) => seriesRows(series, categories, format, ranks, dimensions));
+  return spec.series.flatMap((series) => seriesRows(series, categories, format, inFull, ranks, dimensions));
 }
 // The rows of one series; a new series type fails to compile until it has its rows here.
 function seriesRows(
   series: ChartSpec['series'][number],
   categories: readonly string[],
   format: (value: number) => string,
+  inFull: (value: number) => string,
   ranks: ReadonlyMap<BumpSeries, readonly (number | null)[]>,
   dimensions: readonly ParallelDimension[],
 ): string[][] {
@@ -109,6 +111,9 @@ function seriesRows(
       return series.data.map((item) => [series.name, item.row, span(item, format)]);
     case 'heatmap':
       return series.data.map(([x, y, value]) => [series.name, `${place(x, format)}, ${place(y, format)}`, written(value, format)]);
+    case 'contour':
+    case 'raster':
+      return fieldRows(series, format, inFull);
     case 'polarHeatmap':
       return series.data.map(([angle, radius, value]) => [series.name, `${angle}, ${radius}`, written(value, format)]);
     case 'bump':
@@ -147,6 +152,16 @@ function seriesRows(
     default:
       return unknownSeries(series);
   }
+}
+// One row per value of a contour's or a raster's field, at its place on x and y: those of a grid row by row
+// as it lists them, or each sample. Places are written in full, as two that are close would else read alike.
+function fieldRows(
+  { name, data }: Extract<ChartSpec['series'][number], { type: 'contour' | 'raster' }>, format: (value: number) => string, inFull: (value: number) => string,
+): string[][] {
+  const row = (x: ChartValue, y: ChartValue, value: number | null) => [name, `${written(x, inFull)}, ${written(y, inFull)}`, written(value, format)];
+  return 'x' in data
+    ? data.values.flatMap((values, i) => values.map((value, k) => row(data.x[k]!, data.y[i]!, value)))
+    : data.map(([x, y, value]) => row(x, y, value));
 }
 // One row per edge, named as its tooltip names it, then one per node that no edge names, which the
 // chart names in its tooltip only, with the value that tooltip shows: 0 where the edges give values.

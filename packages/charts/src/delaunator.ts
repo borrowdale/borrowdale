@@ -6,7 +6,7 @@
 import { orient2d } from './orient.js';
 
 /** 2^-52: points closer than this on both axes count as one. */
-const EPSILON = 2.220446049250313e-16;
+export const EPSILON = 2.220446049250313e-16;
 /** Edges still to check while flipping; delaunator caps the stack, as only degenerate input fills it. */
 const EDGE_STACK = new Uint32Array(512);
 
