@@ -2,11 +2,30 @@
 
 Each package's release notes are generated from its changesets into its own changelog:
 [`@borrowdale/core`](packages/core/CHANGELOG.md), [`@borrowdale/fills`](packages/fills/CHANGELOG.md),
-[`@borrowdale/text`](packages/text/CHANGELOG.md) and
-[`@borrowdale/charts`](packages/charts/CHANGELOG.md).
+[`@borrowdale/text`](packages/text/CHANGELOG.md),
+[`@borrowdale/charts`](packages/charts/CHANGELOG.md) and
+[`@borrowdale/geo`](packages/geo/CHANGELOG.md).
 The five packages share one version and are released together. Each release also has its notes on
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
+
+## 0.17.0
+
+Published on 22 December 2026:
+
+- **`@borrowdale/geo`:** a new package for hand-drawn maps. `layoutMap` reads GeoJSON or TopoJSON and lays
+  the globe flat in one of seven projections, a globe seen from far away among them, turned any way. The
+  renderers that draw a chart draw the map. A border two regions share is drawn once, `borders: 'coast'`
+  draws the coastlines alone, and a region's tooltip is its name. `@borrowdale/geo/countries-110m` holds a
+  map of 177 countries and territories, made with Natural Earth. Its borders follow who controls a place,
+  which is Natural Earth's rule, with one change: Crimea belongs to Ukraine.
+- **`@borrowdale/charts`:** a second entry point, `@borrowdale/charts/internal`, for the new package. It is
+  not public API.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+Everything 0.16.0 drew is drawn as before. The website has a reference page for maps, and its playground a
+group of twelve, among them the world's coastlines, a globe, Antarctica and the districts of an invented
+island. A drawing on a canvas in the playground now keeps its shape, where it was stretched to fill its box.
 
 ## 0.16.0
 
