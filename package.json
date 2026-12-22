@@ -13,6 +13,7 @@
     "example": "node apps/examples/core-and-fills.mjs",
     "example:text": "node apps/examples/text.mjs",
     "example:charts": "node apps/examples/charts.mjs",
+    "example:geo": "node apps/examples/geo.mjs",
     "goldens": "npm run build && node scripts/record-goldens.mjs",
     "fonts": "node scripts/generate-font.mjs",
     "site": "npm run dev --workspace @borrowdale/site",
