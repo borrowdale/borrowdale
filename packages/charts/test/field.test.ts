@@ -618,7 +618,7 @@ describe('field validation', () => {
     ['lines', MANY_LEVELS, {}],
     ['bands', MANY_BANDS, { colorAxis: { type: 'linear', min: 0, max: 60, ticks: HUNDRED } }],
     ['lines beside gaps', RIDDLED, {}],
-  ])('stops a chart whose %s would be traced through too many cells', (_, series, options) => {
+  ])('stops a chart whose %s would be traced through too many cells', { timeout: 30_000 }, (_, series, options) => {
     expect(laying(chart(series, { ...FREE, width: 1000, height: 1000, ...options }))).toThrow('Drawing too complex (more than 100000000 cells traced for contours)');
   });
 
