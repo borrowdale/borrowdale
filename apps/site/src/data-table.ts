@@ -52,11 +52,12 @@ function histogramRows(
 // One row per drawn value, so the numbers behind a chart can be read without seeing it. A histogram
 // gets one row per bin instead of one per sample, a sample one row per observation, and a fitted
 // curve one row naming its fit, as the observations it was fitted to have their own rows. A chart
-// whose axes drop the thousands separator, as a year axis does, has none in its table either.
+// whose axes or series drop the thousands separator, as a year axis does, has none in its table either.
 export function dataRows(spec: ChartSpec) {
   const categories = categoriesOf(spec);
   // A parallel chart's dimensions are its axes.
-  const useGrouping = [...axesOf(spec), ...dimensionsOf(spec)].every((axis) => !('format' in axis) || axis.format?.thousandsSeparator !== '');
+  const useGrouping = [...axesOf(spec), ...dimensionsOf(spec), ...spec.series].every((given) =>
+    !('format' in given && given.format && 'thousandsSeparator' in given.format) || given.format.thousandsSeparator !== '');
   const format = new Intl.NumberFormat('en', { maximumFractionDigits: 2, useGrouping }).format;
   const inFull = new Intl.NumberFormat('en', { maximumFractionDigits: 20, useGrouping }).format;
   // Bump series are ranked against each other, as the chart ranks them.
@@ -114,6 +115,10 @@ function seriesRows(
     case 'contour':
     case 'raster':
       return fieldRows(series, format, inFull);
+    case 'vector':
+      return series.data.map(([x, y, a, b]) => [series.name, `${written(x, inFull)}, ${written(y, inFull)}`, vectorValue(series, a, b, format)]);
+    case 'polygon':
+      return polygonRows(series, inFull);
     case 'polarHeatmap':
       return series.data.map(([angle, radius, value]) => [series.name, `${angle}, ${radius}`, written(value, format)]);
     case 'bump':
@@ -162,6 +167,34 @@ function fieldRows(
   return 'x' in data
     ? data.values.flatMap((values, i) => values.map((value, k) => row(data.x[k]!, data.y[i]!, value)))
     : data.map(([x, y, value]) => row(x, y, value));
+}
+// A vector as its series gives it: how far right and up it points, or its length and direction; the value alone
+// for a spike given as `[x, y, 0, value]`. Its lengths take the prefix and suffix of its format, a barb's unit by
+// default; the digits are written as in every table.
+function vectorValue(
+  series: Extract<ChartSpec['series'][number], { type: 'vector' }>, a: number, b: number, format: (value: number) => string,
+): string {
+  const suffix = series.format?.suffix ?? (series.display === 'barb' ? ` ${series.unit ?? 'm/s'}` : '');
+  const length = (value: number) => `${value < 0 ? '-' : ''}${series.format?.prefix ?? ''}${format(Math.abs(value))}${suffix}`;
+  if (series.given !== undefined) return `${length(a)} ${series.given === 'from' ? 'from' : 'towards'} ${format(b)}°`;
+  return series.display === 'spike' && a === 0 ? length(b) : `${length(a)} right, ${length(b)} up`;
+}
+type Ring = Extract<ChartSpec['series'][number], { type: 'polygon' }>['data'][number]['points'];
+// A ring's corners without a last one that repeats the first, as the chart leaves it out.
+const cornersOf = (ring: Ring): Ring => {
+  const [first, last] = [ring[0]!, ring.at(-1)!];
+  return first[0] === last[0] && first[1] === last[1] ? ring.slice(0, -1) : ring;
+};
+// One row per corner of each polygon, then of each of its holes.
+function polygonRows(
+  { name, data }: Extract<ChartSpec['series'][number], { type: 'polygon' }>, inFull: (value: number) => string,
+): string[][] {
+  return data.flatMap(({ name: own, points, holes = [] }, i) => [points, ...holes].flatMap((ring, k) =>
+    cornersOf(ring).map(([x, y], corner) => [
+      name,
+      `${own ?? `Polygon ${i + 1}`}, ${k === 0 ? '' : `hole ${k}, `}corner ${corner + 1}`,
+      `${written(x, inFull)}, ${written(y, inFull)}`,
+    ])));
 }
 // One row per edge, named as its tooltip names it, then one per node that no edge names, which the
 // chart names in its tooltip only, with the value that tooltip shows: 0 where the edges give values.

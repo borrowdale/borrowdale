@@ -45,7 +45,7 @@ default branch:
 | Series types | Axes |
 |---|---|
 | `bar`, `line`, `area`, `rangeArea`, `interval`, `xRange`, in any mix | `x` and `y`, one of them `band` |
-| `scatter`, `bubble`, `voronoi`, `contour`, `raster`, `xyLine`, `xyArea`, in any mix | `x` and `y`, both continuous: `linear`, `time`, `log` or `sqrt` |
+| `scatter`, `bubble`, `voronoi`, `contour`, `raster`, `vector`, `polygon`, `xyLine`, `xyArea`, in any mix | `x` and `y`, both continuous: `linear`, `time`, `log` or `sqrt` |
 | `histogram`, `distribution`, `relationship`, `market`, in any mix, and with the series of the row above | `x` and `y`, both `linear` |
 | `bump`, any number, and `bar`, `line`, `area`, `rangeArea` and `interval` series on `y2` | `x` (`band`) and `y` (`rank`) |
 | `radar`, `rose`, `polarLine`, `polarArea`, in any mix | `angle` (`band`), and optionally `radius` (`linear`) |
@@ -83,8 +83,10 @@ default branch:
 | `scatter` | `[x, y]` points | |
 | `bubble` | `[x, y, size]` points: the size sets the area, and is not negative | |
 | `voronoi` | `[x, y]` points, at most 1,000, no two drawn at the same spot | `display`: `cells` (default), `mesh`, `delaunay` or `hull`; `symbol`; see [Voronoi diagrams](#voronoi-diagrams) |
-| `contour` | a grid `{ x, y, values }`, or at most 2,000 `[x, y, value]` samples | `display`: `filled` (default) or `lines`; `levels`, `interpolate`, `columns`, `dataLabels`; see [contours and rasters](#contours-and-rasters) |
+| `contour` | a grid `{ x, y, values }`, or at most 2,000 `[x, y, value]` samples | `display`: `filled` (default) or `lines`; `levels`, `format`, `interpolate`, `columns`, `dataLabels`; see [contours and rasters](#contours-and-rasters) |
 | `raster` | as a `contour`'s | `interpolate`, `columns`; see [contours and rasters](#contours-and-rasters) |
+| `vector` | `[x, y, u, v]`, or `[x, y, length, degrees]` with `given` | `display`: `arrow` (default), `spike` or `barb`; `given`, `anchor`, `maxLength`, `unit`, `hemisphere`, `format`; see [vectors](#vectors) |
+| `polygon` | `{ name?, points, holes? }` shapes | see [polygons](#polygons) |
 | `pie` | `{ name, value, color?, offset?, radius? }` slices | `innerRadius` (0 to 0.95: 0.5 is a donut) and `outerRadius` (0.05 to 1), `startAngle` and `endAngle`, `padAngle` (0 to 10 degrees between slices), `cornerRadius` (0 to 1,000 units), `breakout` (a pie of pie). Values must not be negative, and one must be above 0 |
 | `radar` | a value per spoke, none negative; or a `[low, high]` pair per spoke, for a range radar | |
 | `rose` | a value or `null` per category of the angle axis, none negative | `stack`: wedges with the same stack name stack outwards (a wind rose); others share each category's wedge side by side |
@@ -467,9 +469,9 @@ and histograms always stand on zero, and areas do unless the axis has a `baselin
 Points and bubbles are centred on their values, as are the dots, markers and point-and-figure X
 and O of statistical series, so a chart with them widens each end of `x` and `y` by half the size of
 its largest mark, keeping the same ticks, and a mark at the end of the data stays on the plot at its
-value. Stem-and-leaf rows widen each end by half a line. An end fixed with `min` or `max` is not
-widened: the plot keeps that room outside it instead, so a mark on the fixed end may cross the axis
-line but stays on the chart.
+value. Stem-and-leaf rows widen each end by half a line, and vectors by only as far as they reach that
+way. An end fixed with `min` or `max` is not widened: the plot keeps that room outside it instead, so a
+mark on the fixed end may cross the axis line but stays on the chart.
 
 A band axis' labels are centred on their bands. Where the first or last one shown would reach past
 the edge of the chart, the plot is narrowed until it does not; a lone label wider than the chart
@@ -1026,8 +1028,8 @@ The levels are the colour axis' own: the multiples of its `step`, its listed `ti
 of a classed scale, and where it sets none of these about ten round values, from 5 to 23 as the step is
 rounded. A `step`'s multiple or a tick at either end of the axis is not a level, as nothing lies beyond
 it. Lines with a `color` are not on the colour axis, so they give their own `levels`: `{ step }` for its
-multiples, or a list of 1 to 100 increasing values. That draws one field over another, such as isobars
-over a temperature raster.
+multiples, or a list of 1 to 100 increasing values, each with at most 20 decimals. That draws one field over
+another, such as isobars over a temperature raster.
 
 Lines coloured by value lie on the page itself, where the palest colours can hardly be seen: the last of
 `viridis`, and the middle of `red-blue` and `blue-red`. Draw such a field `filled`, put a raster under
@@ -1040,14 +1042,16 @@ cell of the grid that has three of its four values is drawn as the triangle betw
 fewer is left out. Each band is drawn over the lower ones, and raster cells reach half a unit over their
 neighbours, so give both opaque `stops`: see-through ones add up where they overlap.
 
-`dataLabels: true` writes each level once, on its longest line, over a white plate and clear of the
-levels of every other contour series. A level whose line is under three times as long as its label, or
-that has no free place for one, is left unwritten. Levels are written over the lines of later contour
-series, up to the next raster or filled contour, which covers them as it covers their lines; a later
-series of points or lines can cross one. Labels and tooltips write a level as its axis does: a listed
+`dataLabels: true` writes each level once, on its longest line, over a white plate and clear of the levels
+of every other contour series. A level whose line is under three times as long as its label, or that has
+no free place for one, is left unwritten. Levels are written over the lines of later contour series, up to
+the next raster or filled contour, which covers them as it covers their lines; a later series of points,
+lines, vectors or polygons can cross one. Labels and tooltips write a level as its axis does: a listed
 tick by its own `label`, and a class boundary as the legend writes it, with the ends of the outer bands
-written as finely. The levels of lines with a `color` are written plainly, with a comma between
-thousands and a point before decimals, whatever the `format` of the axes.
+written as finely. The levels of lines with a `color` are written in the series' own `format`, which takes
+what an axis' does, and without one plainly, with a comma between thousands and a point before decimals,
+whatever the `format` of the axes. Fixed `decimals` must write each listed level, or the `step`, without
+rounding.
 
 ### Rasters
 
@@ -1075,6 +1079,86 @@ const spec = {
 
 Neighbours of one colour along a row are one mark, whose tooltip gives the range of their values, so a
 classed scale draws far fewer. Cells are always solid, even and without an outline, whatever the `style`.
+
+## Vectors
+
+A `vector` series draws a length and a direction at each point, on two continuous axes: the flow of a
+current, the pull of a force, or the wind.
+
+```js
+const spec = {
+  width: 480,
+  height: 360,
+  axes: { x: { type: 'time' }, y: { type: 'linear', title: 'hPa' } },
+  series: [{
+    type: 'vector',
+    name: 'Wind',
+    display: 'barb',
+    given: 'from',
+    data: [['2026-12-16T18:00Z', 992, 4, 170], ['2026-12-16T21:00Z', 994, 15, 250], ['2026-12-17T00:00Z', 1001, 16, 260]],
+  }],
+};
+```
+
+| `display` | Draws | Options |
+|---|---|---|
+| `arrow` (the default) | an arrow with an open head, its length in proportion to its vector's; a dot for a length of 0 | `anchor`: which part stands on the vector's place, the `middle` (the default), the `start` or the `end`, its tip; `maxLength` |
+| `spike` | a hatched triangle, its foot 7 units wide and centred on the vector's place, its tip the way the vector points; nothing for a length of 0 | `maxLength` |
+| `barb` | a wind barb, below | `unit`; `hemisphere`: `northern` (the default) or `southern` |
+
+An entry of `data` is `[x, y, u, v]`, with `u` to the right and `v` up. With `given: 'to'` or `'from'` it is
+`[x, y, length, degrees]`: a length of 0 or more, and where the vector points to or comes from, in degrees
+clockwise from straight up, 0 to 360, as winds are reported by where they come from. Directions are those on
+the page, whatever the scales of the axes: equal `u` and `v` above 0 point at 45°. For a spike that stands for a
+value, such as a count or a change at each place, give `[x, y, 0, value]`: it stands up, or down for a value below 0.
+
+`maxLength` is how long the longest arrow or spike is drawn, 1 to 1,000 units, and the others are drawn in
+proportion. By default the longest arrow is as long as the shorter side of the plot over the square root of the
+number of arrows, about the space between them, but 10 to 40 units; the tallest spike is a quarter of the shorter
+side, at most 80 units. Every arrow series of a chart shares one scale, so that equal lengths draw equal, and
+every spike series another: series of one scale that set `maxLength` must set the same. The axes make room for what
+reaches past a vector's place, on each side as far as it reaches there, or a little further where the length is the
+default; a `maxLength` that leaves no room for the plot is an error.
+
+A wind barb gives a speed by strokes along a line, as on a weather map. The line, its shaft, runs from the vector's
+place to where the wind comes from. At its far end, a short stroke, a half barb, stands for 5 knots, a long one, a full
+barb, for 10, and a solid triangle, a pennant, for 50. They add up to the speed to the nearest 5 knots: 65 knots is a
+pennant, a full barb and a half barb. A wind below 2.5 knots is a bare shaft, and a speed of 0 a circle. Facing
+downwind, the strokes are on the left of the shaft, as is usual north of the equator, or with
+`hemisphere: 'southern'` on its right. `unit` is the unit of the lengths: `m/s` (the default), `km/h`, `mph` or
+`knots`. More than 300 knots, about 154 m/s, is an error.
+
+A tooltip gives the place, the length and the direction: `Wind: 2026-12-16 21:00, 994: 15 m/s from 250°`. Barbs, and
+vectors given `'from'`, say where they come from; others say where they point, as `towards 37°`. A direction worked
+out from `u` and `v` is in whole degrees, and a length of 0 has none. A spike given as `[x, y, 0, value]` shows its
+value alone. A length worked out from `u` and `v` is written to a thousandth of the longest in its series, or finer,
+so one far shorter than that reads 0, with its direction. `format` writes the lengths as an axis' does its values. A
+barb's `suffix` is a space and its `unit` by default; one of your own needs its own space. The legend shows arrows and
+barbs as a line, and spikes as a box.
+
+## Polygons
+
+A `polygon` series draws shapes of your own on two continuous axes, such as the parts of a plan, the zones of a
+diagram or the area a sample covers, hatched and outlined in the series' colour:
+
+```js
+const spec = {
+  width: 480,
+  height: 360,
+  axes: { x: { type: 'linear', title: 'Metres' }, y: { type: 'linear' } },
+  series: [{
+    type: 'polygon',
+    name: 'Garden',
+    data: [{ name: 'Lawn', points: [[0, 0], [12, 0], [12, 8], [0, 8]], holes: [[[4, 3], [7, 3], [6, 5]]] }],
+  }],
+};
+```
+
+Each entry has `points`, the corners of its outline in order, either way round: at least 3, not counting a last one
+that repeats the first. `holes` are lists of corners like it, left open. Edges are straight on the page, whatever the
+axes. A place is filled where it lies inside an odd number of outlines, holes included (the even-odd rule). So a hole
+that reaches outside its polygon is filled there, and an outline that crosses itself can leave a part open. `name`, at
+most 100 characters, follows the series' name in the tooltip. The legend shows the series as a box.
 
 ## Voronoi diagrams
 
@@ -1406,7 +1490,8 @@ In SVG and the DOM, each mark carries a `<title>`, which browsers show as a tool
 category and value; a point's series and values; a slice's name, value and share; a histogram bin's
 series, edges and height; for other statistical marks, the series and what the mark shows, such as a
 quartile's value or a cell's count; the range of values in a contour's band or in a raster's cell or run
-of cells, and the level of a contour line, without a place; and the series name of a line, an area or a
+of cells, and the level of a contour line, without a place; a vector's series, place, length and
+direction; a polygon's series and its own name, if any; and the series name of a line, an area or a
 radar. The drawing has `role="img"` and the chart title as its name. A canvas has neither.
 
 ## Errors and limits
@@ -1432,6 +1517,9 @@ its `path` is `''`, as is a legend too wide for its row where the spec leaves `l
 ```
 Invalid chart: a 20 × 20 chart leaves no room for the plot after its title, legend and labels
 ```
+
+Where a vector series gives a `maxLength` and the plot would have room with it at 1 unit, the error names that option.
+The default length can take the room too, and is not named: give a smaller `maxLength`.
 
 The budgets below, of drawing, of placing words and of tracing contours, throw a plain `Error`.
 
@@ -1624,6 +1712,17 @@ field, and a cell on the edge of the values, beside a gap too, counts as 20 look
 looks a chart throws `Drawing too complex (more than 100000000 cells traced for contours)`, reached
 within 2 seconds.
 
+A vector counts as one data point, and a polygon as one for each corner, those of its holes included. How many
+draw is bounded by the drawing budget. Measured with the default options, on 800 × 600 and 1600 × 1200 charts:
+66,600 arrows fit; 28,500 barbs of 65 knots, or 7,680 of 295; and 4,300 spikes of random heights, or 2,400 all of
+the tallest. Of hexagons that fill the plot, each touching the next, 11,700 fit on the smaller chart and 5,100 on the
+larger; with a hexagonal hole half as wide in each, 1,900 and 1,250, as a shape with holes costs more to draw. One
+polygon can have 100,000 corners where they lie evenly round a circle. Where each lies up to a tenth nearer its centre,
+at random, 36,000 fit on the smaller chart and 18,000 on the larger, or with a square hole 10,000 and 8,000. Laid out
+and written as SVG at 800 × 600, the slowest of 3 runs in Node 24, Chromium, Firefox and WebKit, the most of each took
+at most 1.3 seconds, and 1,000 arrows or barbs at most 62 ms. A chart that reaches the budget stopped within 1.1
+seconds.
+
 ## Additional Cartesian marks
 
 `interval` draws one `[from, to]` pair per category. Endpoints may descend; `null`
@@ -1798,9 +1897,11 @@ line; a network, one in two parts, one of arrows with its values written, and a 
 and a tangled tree flowing right and one flowing down.
 `apps/examples/parallel-cases.json` holds 2 charts, rendered by `node apps/examples/parallel.mjs`: the
 Palmer penguins as parallel coordinates, and the Titanic's passengers and crew as parallel sets.
-`apps/examples/field-cases.json` holds 5 charts, rendered by `node apps/examples/field.mjs`: a filled
-contour map of the fells around Borrowdale, isobars over a temperature raster, contour lines and a
-raster of the nearest value from the same 70 samples, and the density of the Palmer penguins by species.
+`apps/examples/field-cases.json` holds 9 charts, rendered by `node apps/examples/field.mjs`: a filled
+contour map of the fells around Borrowdale, isobars over a temperature raster, contour lines and a raster
+of the nearest value from the same 70 samples, the density of the Palmer penguins by species, arrows
+showing how a pendulum's angle and speed change, the same fells as spikes, wind barbs along the pressure
+as a low passes Boston, and a garden plan with a hole for its pond.
 
 | Chart | Preparation and composition |
 |---|---|

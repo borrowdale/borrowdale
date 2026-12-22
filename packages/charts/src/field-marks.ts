@@ -3,7 +3,7 @@ import type { Point } from '@borrowdale/core';
 import type { PlacedOnXY, XYContext } from './cartesian.js';
 import { colorAxisOf, MAX_LEVELS } from './color-scale.js';
 import { contourLines, contoursOf, placeAlong, type ContourLine, type Contours, type Corner } from './contour-geometry.js';
-import { coordinate } from './curves.js';
+import { ringsPath } from './curves.js';
 import { CENTRED } from './drawing.js';
 import { placeField, type PlacedField } from './field.js';
 import { rectangle, type Rect } from './frame.js';
@@ -119,15 +119,16 @@ function rangeOf(values: Float64Array): [number, number] {
 /** Lines of one colour have levels of their own; any other contour series has the colour axis'. */
 function levelsOf({ color }: XYContext, entry: Contour, paint: Paint, [low, high]: readonly [number, number]): Levels {
   if (entry.levels !== undefined) {
-    const levels = ownLevels(entry.levels, `${entry.path}.levels`, low, high);
-    return { levels, labels: levels.map((level) => formatValue(level)), color: () => paint.color };
+    const { given, format } = entry.levels;
+    const levels = ownLevels(given, `${entry.path}.levels`, low, high);
+    return { levels, labels: levels.map((level) => formatValue(level, format)), color: () => paint.color };
   }
   const axis = colorAxisOf(color, entry.path);
   const { levels, labels } = axis.bands();
   return { levels, labels, color: axis.color };
 }
 
-function ownLevels(levels: NonNullable<Contour['levels']>, path: string, low: number, high: number): readonly number[] {
+function ownLevels(levels: NonNullable<Contour['levels']>['given'], path: string, low: number, high: number): readonly number[] {
   if (Array.isArray(levels)) return levels;
   const { count, values } = multiplesOf(levels.step, low, high);
   if (count > MAX_LEVELS) fail(`${path}.step`, `gives ${count} levels from ${formatValue(low)} to ${formatValue(high)}, more than ${MAX_LEVELS}`);
@@ -150,7 +151,7 @@ function drawBands(
     const rings = ringsAt(context, contours, level);
     // The values only just reach it, with no area.
     if (rings.length === 0) return;
-    const path = rings.map((ring) => `M${ring.map((corner) => place(corner, field).map(coordinate).join(' ')).join('L')}Z`).join('');
+    const path = ringsPath(rings.map((ring) => ring.map((corner) => place(corner, field))));
     // Rounding the least or greatest value must not take it past the band's other end.
     const [least, greatest] = [Math.min(field.stated(low), above), Math.max(field.stated(high), level)];
     const range = titleRange(level > low ? labels[k - 1]! : format(least), above < high ? labels[k]! : format(greatest));

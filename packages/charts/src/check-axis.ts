@@ -21,6 +21,7 @@ import {
   type Check,
   type Fields,
 } from './read.js';
+import { PLAIN_FORMAT } from './scale.js';
 import { ENGLISH_MONTHS, interval, MAX_TIME, MIN_TIME, time, writtenOn, type TimeInterval } from './time.js';
 import { STACK_BASELINES, TIME_UNITS, type StackBaseline } from './types.js';
 
@@ -237,6 +238,27 @@ function checkBandAxis<X extends object = object>(
   };
 }
 
+/** Reads `format`, how numbers are written; `suffix` follows them where it gives none. */
+export function readNumberFormat(r: Fields, suffix = PLAIN_FORMAT.suffix): CheckedFormat {
+  const format = r.optional('format', fields);
+  format?.allow(['decimals', 'thousandsSeparator', 'decimalSeparator', 'prefix', 'suffix']);
+  const part = (key: string, fallback: string): string => format?.optional(key, text(MAX_FORMAT_TEXT)) ?? fallback;
+  return {
+    decimals: format?.optional('decimals', integer(0, MAX_DECIMALS)),
+    thousandsSeparator: part('thousandsSeparator', PLAIN_FORMAT.thousandsSeparator),
+    decimalSeparator: part('decimalSeparator', PLAIN_FORMAT.decimalSeparator),
+    prefix: part('prefix', PLAIN_FORMAT.prefix),
+    suffix: part('suffix', suffix),
+  };
+}
+
+/** Reads a time axis' `format`: the names of its months. */
+const checkMonths: Check<string[] | undefined> = (path, raw) => {
+  const format = fields(path, raw);
+  format.allow(['months']);
+  return format.optional('months', list(12, 12, text(MAX_MONTH)));
+};
+
 export function checkLinearAxis<X extends object = object>(
   keys: readonly string[],
   grid: boolean,
@@ -276,10 +298,7 @@ export function checkLinearAxis<X extends object = object>(
     if (percent && baseline !== 'zero') {
       fail(`${path}.baseline`, `is ${show(baseline)}, but the axis has percent: true, which stands every stack on 0`);
     }
-    const format = r.optional('format', fields);
-    format?.allow(kind === 'time' ? ['months'] : ['decimals', 'thousandsSeparator', 'decimalSeparator', 'prefix', 'suffix']);
-    const formatText = (key: string, fallback: string): string =>
-      format?.optional(key, text(MAX_FORMAT_TEXT)) ?? fallback;
+    const months = kind === 'time' ? r.optional('format', checkMonths) : undefined;
     return {
       type: 'linear',
       kind,
@@ -295,14 +314,8 @@ export function checkLinearAxis<X extends object = object>(
       grid: r.optional('grid', boolean) ?? grid,
       hidden: r.optional('hidden', boolean) ?? false,
       labelAngle: r.optional('labelAngle', labelAngle) ?? 0,
-      format: {
-        decimals: kind === 'time' ? undefined : format?.optional('decimals', integer(0, MAX_DECIMALS)),
-        thousandsSeparator: kind === 'time' ? ',' : formatText('thousandsSeparator', ','),
-        decimalSeparator: kind === 'time' ? '.' : formatText('decimalSeparator', '.'),
-        prefix: kind === 'time' ? '' : formatText('prefix', ''),
-        suffix: kind === 'time' ? '' : formatText('suffix', percent ? '%' : ''),
-      },
-      months: (kind === 'time' ? format?.optional('months', list(12, 12, text(MAX_MONTH))) : undefined) ?? ENGLISH_MONTHS,
+      format: kind === 'time' ? PLAIN_FORMAT : readNumberFormat(r, percent ? '%' : ''),
+      months: months ?? ENGLISH_MONTHS,
       ...extra(r, path, kind),
     };
   };

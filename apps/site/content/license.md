@@ -21,9 +21,13 @@ The three dashboards use saved snapshots retrieved on 29 October 2026. They reta
 - **NASA GISS:** GISTEMP v4 global land–ocean temperature anomalies. The source states no data licence; it asks for credit to NASA's Goddard Institute for Space Studies (or NASA GISS/GISTEMP) and for citations of the GISTEMP page, with its access date, and of [Lenssen et al. (2024)](https://doi.org/10.1029/2023JD040179). [Dataset source](https://data.giss.nasa.gov/gistemp/).
 - **USGS:** M4.5+ 30-day earthquake feed, USGS-produced public-domain data. [Feed documentation](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php).
 
-The gallery's contour map draws the fells around Borrowdale.
+The gallery's contour map and spikes draw the fells around Borrowdale.
 
-- **NOAA ETOPO 2022:** the heights of the land and sea floor by NOAA's National Centers for Environmental Information, on a 15 arc-second grid, CC0 1.0. The example uses every second row and every fourth column of it between 54.35° and 54.70° north and 3.45° and 2.86° west, rounded to whole metres. [Dataset source](https://doi.org/10.25921/fd45-gt74).
+- **NOAA ETOPO 2022:** the heights of the land and sea floor by NOAA's National Centers for Environmental Information, on a 15 arc-second grid, CC0 1.0. The contour map uses every second row and every fourth column of it between 54.35° and 54.70° north and 3.45° and 2.86° west, rounded to whole metres, and the spikes every fourth of those rows and columns. [Dataset source](https://doi.org/10.25921/fd45-gt74).
+
+The gallery's wind barbs draw a low passing Boston in December 2026.
+
+- **NOAA National Data Buoy Center:** the wind and sea-level pressure measured by buoy 44013, off Boston, every third hour from 06:00 UTC on 16 December to 06:00 UTC on 18 December 2026, in the public domain. The values were retrieved on 22 December 2026, when they had passed the center's automated checks only. [Station page](https://www.ndbc.noaa.gov/station_page.php?station=44013).
 
 The gallery's parallel sets example counts the Titanic's passengers and crew.
 

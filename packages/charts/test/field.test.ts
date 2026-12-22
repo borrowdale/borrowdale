@@ -70,6 +70,10 @@ const LEVEL_GROUND = Array.from({ length: 40 }, (_, i) => [((i * 37) % 41) / 20.
 const filledLevels: ContourSeries = { ...FILLED, levels: [1] };
 // @ts-expect-error: lines coloured by value take their levels from the colour axis.
 const noColor: ContourSeries = { ...FILLED, display: 'lines', levels: [1] };
+// @ts-expect-error: the colour axis writes the levels of a filled contour.
+const filledFormat: ContourSeries = { ...FILLED, format: { decimals: 1 } };
+// @ts-expect-error: and those of lines coloured by value.
+const noColorFormat: ContourSeries = { ...FILLED, display: 'lines', format: { decimals: 1 } };
 // @ts-expect-error: a grid gives its own columns.
 const gridColumns: RasterSeries = { type: 'raster', name: 'S', data: SLOPE, columns: 20 };
 /** Data typed as either kind, as a caller that passes them on has them. */
@@ -572,11 +576,36 @@ describe('the legend of a field', () => {
   });
 });
 
+describe('the format of the levels of one colour', () => {
+  const PRESSURE = { ...INKED, dataLabels: true, data: { x: [0, 2], y: [0, 2], values: [[1000, 1010], [1000, 1010]] } };
+
+  it('writes labels and tooltips', () => {
+    const layout = layoutChart(chart({ ...PRESSURE, levels: [1005.5], format: { thousandsSeparator: '.', decimalSeparator: ',', suffix: ' hPa' } }));
+
+    expect([titles(layout), placesOf(layout, '1.005,5 hPa').length]).toEqual([['S: 1.005,5 hPa'], 1]);
+  });
+
+  it.each([
+    ['a listed level', { levels: [1002, 1005.5], format: { decimals: 0 } }, 'series[0].levels[1]', 'is 1005.5, which series[0].format.decimals 0 writes as 1,006'],
+    ['a step', { levels: { step: 2.5 }, format: { decimals: 0 } }, 'series[0].levels.step', 'is 2.5, which series[0].format.decimals 0 writes as 3'],
+    ['a level finer than any label', { levels: [1e-21, 1005] }, 'series[0].levels[0]', 'must have at most 20 decimals'],
+    ['an unknown key', { levels: [1005], format: { places: 1 } }, 'series[0].format', 'has an unknown key, "places"'],
+  ])('refuses a level it cannot write exactly, and what no format has: %s', (_, options, path, message) => {
+    expect(laying(chart({ ...PRESSURE, ...options }))).toThrow(expect.objectContaining({ path, message: expect.stringContaining(message) }));
+  });
+
+  it('takes decimals that write every level', () => {
+    expect(titles(layoutChart(chart({ ...PRESSURE, levels: { step: 2.5 }, format: { decimals: 1 } })))).toEqual(['S: 1,002.5', 'S: 1,005.0', 'S: 1,007.5']);
+  });
+});
+
 describe('field validation', () => {
   it.each([
     ['columns for a grid', gridColumns, {}, 'series[0].columns is for samples: a grid gives its own columns, and a value at each'],
     ['an interpolation for a grid', { ...RASTER, interpolate: 'nearest' }, {}, 'series[0].interpolate is for samples: a grid gives its own columns, and a value at each'],
     ['levels for a filled contour', filledLevels, {}, 'series[0].levels is for lines of one colour: set the levels on colorAxis, by its step, ticks or a classed scale'],
+    ['a format for a filled contour', filledFormat, {}, 'series[0].format is for lines of one colour: set how the levels are written on colorAxis.format'],
+    ['a format for lines without a color', noColorFormat, {}, 'series[0].format is for lines of one colour: set how the levels are written on colorAxis.format'],
     ['levels for lines without a color', noColor, {}, 'series[0].levels is for lines of one colour: give the series a color, or set the levels on colorAxis, by its step, ticks or a classed scale'],
     ['a color for a filled contour', recoloured, {}, 'series[0].color is not allowed'],
     ['lines of one colour without levels', INKED, {}, 'series[0].levels is missing: lines with a color of their own are off the colour axis, so they give their own levels'],

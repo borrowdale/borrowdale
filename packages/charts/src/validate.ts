@@ -59,6 +59,8 @@ import {
 import { checkCalendarChart, readCalendar } from './calendar-series.js';
 import { readHeatmap, readHorizon, readPolarHeatmap, resolveCells, resolveHorizon, resolvePolarCells } from './cell-series.js';
 import { readContour, readRaster, resolveField } from './field-series.js';
+import { readPolygons, resolvePolygons } from './polygon-series.js';
+import { readVector, resolveVectors, shareVectorScales, VECTOR_KEYS } from './vector-series.js';
 import { withColorAxis } from './color-axis.js';
 import { checkPieChart, checkPieSeries, type CheckedPieChart } from './pie-series.js';
 import { checkMarker } from './symbols.js';
@@ -339,10 +341,12 @@ const SERIES_RULES = {
   contour: {
     system: 'cartesian',
     axes: 'continuous',
-    keys: ['data', 'interpolate', 'columns', 'display', 'levels', 'dataLabels'],
+    keys: ['data', 'interpolate', 'columns', 'display', 'levels', 'format', 'dataLabels'],
     read: readContour,
   },
   raster: { system: 'cartesian', axes: 'continuous', keys: ['data', 'interpolate', 'columns'], read: readRaster },
+  vector: { system: 'cartesian', axes: 'continuous', keys: VECTOR_KEYS, read: readVector },
+  polygon: { system: 'cartesian', axes: 'continuous', keys: ['data'], read: readPolygons },
   timeline: {
     system: 'timeline',
     keys: ['dataLabels', 'data'],
@@ -800,6 +804,7 @@ function checkCartesianChart(
     fail(`${y.path}.type`, `is "rank", but no bump series is drawn on ${y.path}`);
   }
   resolveValues(series, roles, { x, y });
+  shareVectorScales(series.filter((entry) => entry.type === 'vector'));
   // Weights given as "stacks" are the bars' stack totals, known once the series are checked.
   const byStacks = [x, y].find((axis) => axis.type === 'band' && axis.weightsByStacks);
   if (byStacks) {
@@ -851,6 +856,12 @@ function resolveValues(
       case 'contour':
       case 'raster':
         resolveField(entry.field, `${path}.data`, xyRoles(roles, path));
+        break;
+      case 'vector':
+        resolveVectors(entry.data, `${path}.data`, xyRoles(roles, path));
+        break;
+      case 'polygon':
+        resolvePolygons(entry.data, `${path}.data`, xyRoles(roles, path));
         break;
       case 'xyLine':
       case 'scatter':

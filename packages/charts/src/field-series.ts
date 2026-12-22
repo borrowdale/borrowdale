@@ -1,7 +1,7 @@
 // Reading the series drawn from a field, a value at every place: contours and rasters. Each takes a grid
 // of values or samples of the field, and is read in two steps, as cells are: its own fields first, then
 // its places, once the axes they are read against are known.
-import { anyValue, checkStep, readerOn, shownOn, type CheckedLinearAxis } from './check-axis.js';
+import { anyValue, checkStep, readerOn, readNumberFormat, shownOn, type CheckedLinearAxis } from './check-axis.js';
 import { MAX_LEVELS } from './color-scale.js';
 import { roundingTo } from './decimals.js';
 import {
@@ -23,9 +23,9 @@ import {
   type Check,
   type Fields,
 } from './read.js';
-import { halfwayPast } from './scale.js';
+import { checkWritten, halfwayPast } from './scale.js';
 import { writtenOn } from './time.js';
-import type { ChartValue, SeriesBase } from './types.js';
+import type { ChartValue, NumberFormat, SeriesBase } from './types.js';
 
 /** The most samples a field is filled in from. */
 const MAX_SAMPLES = 2_000;
@@ -92,8 +92,9 @@ type FieldSeries = SeriesBase & (
 export type ContourSeries = FieldSeries & {
   type: 'contour';
   /**
-   * Writes each level on its longest line, over a white plate, as the axis or legend writes it. A level
-   * whose line is short, or has no spot clear of the levels written before it, is left unwritten.
+   * Writes each level on its longest line, over a white plate, as the axis or legend writes it, or in the
+   * `format` of lines of one colour. A level whose line is short, or has no spot clear of the levels written
+   * before it, is left unwritten.
    */
   dataLabels?: boolean | undefined;
 } & (
@@ -105,12 +106,16 @@ export type ContourSeries = FieldSeries & {
        * takes one, so that a colour can be set on a series of any type.
        */
       levels?: undefined;
+      /** Left out: the colour axis' `format` writes its levels. */
+      format?: undefined;
     }
   | {
       display: 'lines';
       color: string;
       /** Every multiple of a `step`, or a list of 1 to 100 increasing levels. */
       levels: { step: number } | readonly number[];
+      /** How labels and tooltips write the levels. Fixed `decimals` must write every level exactly. */
+      format?: NumberFormat | undefined;
     }
 );
 
@@ -200,17 +205,25 @@ const checkLevels: Check<CheckedLevels> = (path, raw) => {
 
 export function readContour(r: Fields, path: string, reserve: (count: number) => void) {
   const display = r.optional('display', oneOf(CONTOUR_DISPLAYS)) ?? 'filled';
-  const levels = r.optional('levels', checkLevels);
   // Lines of one colour are off the colour axis, so their levels are their own; any other contour's
   // levels are that axis'.
   const ownColor = display === 'lines' && r.optional('color', color) !== undefined;
-  if (levels !== undefined && !ownColor) {
+  if (!ownColor && r.has('levels')) {
     fail(`${path}.levels`, `is for lines of one colour: ${display === 'lines' ? 'give the series a color, or ' : ''}set the levels on colorAxis, by its step, ticks or a classed scale`);
   }
-  if (levels === undefined && ownColor) {
-    fail(`${path}.levels`, 'is missing: lines with a color of their own are off the colour axis, so they give their own levels');
-  }
-  return { display, levels, field: readField(r, path, reserve, 'at-places') };
+  if (!ownColor && r.has('format')) fail(`${path}.format`, 'is for lines of one colour: set how the levels are written on colorAxis.format');
+  return { display, levels: ownColor ? readOwnLevels(r, path) : undefined, field: readField(r, path, reserve, 'at-places') };
+}
+
+/** The levels of lines of one colour, and the format that writes each of them exactly. */
+function readOwnLevels(r: Fields, path: string) {
+  const given = r.optional('levels', checkLevels)
+    ?? fail(`${path}.levels`, 'is missing: lines with a color of their own are off the colour axis, so they give their own levels');
+  const format = readNumberFormat(r);
+  if (Array.isArray(given)) given.forEach((level, i) => checkWritten(level, `${path}.levels[${i}]`, { path, format }));
+  // Where a step is written exactly, so is each of its multiples.
+  else checkWritten(given.step, `${path}.levels.step`, { path, format });
+  return { given, format };
 }
 
 export function readRaster(r: Fields, path: string, reserve: (count: number) => void) {

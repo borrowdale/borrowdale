@@ -1,4 +1,5 @@
-// Render the contour, raster and density examples as standalone SVG documents with their font embedded.
+// Render the contour, raster, density, vector and polygon examples as standalone SVG documents with their font
+// embedded.
 // Usage: npm run build && node apps/examples/field.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { layoutChart, toSvgChart } from '@borrowdale/charts';

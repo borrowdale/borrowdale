@@ -1,4 +1,5 @@
 import type { Point } from '@borrowdale/core';
+import { openHead } from './arrow.js';
 import type { AxisKey } from './cartesian-axes.js';
 import { valueReader, type CheckedAxis } from './check-axis.js';
 import type { Drawing } from './drawing.js';
@@ -70,14 +71,8 @@ export function drawAnnotations(
       if (entry.label) drawing.push(drawing.label(entry.label, to[0], to[1], rect, entry.path));
     } else if (entry.type === 'arrow') {
       const from = point(entry.from), to = point(entry.to);
-      const dx = to[0] - from[0], dy = to[1] - from[1];
-      const length = Math.sqrt(dx * dx + dy * dy);
-      const head = Math.min(8, length / 2);
-      const ux = length ? dx / length : 0, uy = length ? dy / length : 0;
-      const left: Point = [to[0] - head * ux - head * uy / 2, to[1] - head * uy + head * ux / 2];
-      const right: Point = [to[0] - head * ux + head * uy / 2, to[1] - head * uy - head * ux / 2];
       drawing.push(drawing.outline({ kind: 'linearPath', points: [from, to] }, style, key),
-        drawing.outline({ kind: 'linearPath', points: [left, to, right] }, style, [...key, 'head']));
+        drawing.outline({ kind: 'linearPath', points: openHead(from, to) }, style, [...key, 'head']));
     } else {
       let from: Point, to: Point;
       if (entry.type === 'region') {

@@ -78,6 +78,11 @@ export function pathCounts(layout: ChartLayout, title: string): number[] {
   return shapesOf(layout, title).map((node) => (node.kind === 'sketch' ? node.sketch.paths.length : 0));
 }
 
+/** The stroke and fill of each path of the mark titled `title`. */
+export function paintsOf(layout: ChartLayout, title: string): string[][] {
+  return shapesOf(layout, title).flatMap((node) => (node.kind === 'sketch' ? node.sketch.paths.map(({ stroke, fill }) => [stroke, fill]) : []));
+}
+
 /** The path data of the first path of the first shape of the mark titled `title`. */
 export function firstPath(layout: ChartLayout, title: string): string {
   const [first] = shapesOf(layout, title);

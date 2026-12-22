@@ -155,6 +155,7 @@ describe('a log axis', () => {
     ['labels each power of ten across six of them', xy(linearX, { type: 'log' }, [[0, 1], [1, 1e6]], 'scatter'), ['1', '10', '100', '1,000', '10,000', '100,000', '1,000,000']],
     ['labels 1, 2 and 5 times the power of ten that one value lies in', xy(linearX, { type: 'log' }, [[0, 50], [1, 50]], 'scatter'), ['10', '20', '50', '100']],
     ['labels small values as decimals', xy(linearX, { type: 'log' }, [[0, 0.002], [1, 0.3]], 'scatter'), ['0.001', '0.01', '0.1', '1']],
+    ['writes its labels in its format', xy(linearX, { type: 'log', format: { suffix: ' lx' } }, [[0, 3], [1, 700]], 'scatter'), ['1 lx', '10 lx', '100 lx', '1,000 lx']],
     ['keeps fixed ends within one power of ten', xy(linearX, { type: 'log', min: 20, max: 80 }, [[0, 30], [1, 70]], 'scatter'), ['20', '50']],
   ])('%s', (_case, spec, expected) => {
     expect(labels(spec).slice(6)).toEqual(expected);
@@ -279,6 +280,7 @@ describe('a square-root axis', () => {
   it.each<[string, ChartSpec, string[]]>([
     ['labels the ticks of a linear axis', xy(linearX, { type: 'sqrt' }, [[0, 0], [1, 100]], 'scatter'), ['0', '20', '40', '60', '80', '100']],
     ['takes negative values', xy(linearX, { type: 'sqrt' }, [[0, -100], [1, 100]], 'scatter'), ['-100', '-50', '0', '50', '100']],
+    ['writes its labels in its format', xy(linearX, { type: 'sqrt', format: { suffix: ' ha' } }, [[0, 0], [1, 100]], 'scatter'), ['0 ha', '20 ha', '40 ha', '60 ha', '80 ha', '100 ha']],
   ])('%s', (_case, spec, expected) => {
     expect(labels(spec).slice(6)).toEqual(expected);
   });
