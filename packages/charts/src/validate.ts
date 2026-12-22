@@ -461,6 +461,9 @@ export type SeriesOf<S extends System> = Extract<
   { type: { [K in SeriesType]: Rules[K]['system'] extends S ? K : never }[SeriesType] }
 >;
 
+/** The axes the Cartesian series types `T` are drawn on. */
+export type AxesOf<T extends SeriesOf<'cartesian'>['type']> = Rules[T]['axes'];
+
 export interface CheckedChartBase {
   width: number;
   height: number;
@@ -888,9 +891,11 @@ function fitsAxes(axes: CartesianAxes, roles: AxisRoles): boolean {
   }
 }
 
-// The axis a series on a band chart is drawn against: y2 when it says so, else the value axis. A
-// series with no axis key (xRange) is on the value axis.
-function valueAxisOf(entry: SeriesOf<'cartesian'>, roles: Extract<AxisRoles, { kind: 'band' }>): CheckedLinearAxis {
+/**
+ * The axis a series on a band chart is drawn against: y2 when it says so, else the value axis. A
+ * series with no axis key (xRange) is on the value axis.
+ */
+export function valueAxisOf(entry: SeriesOf<'cartesian'>, roles: Extract<AxisRoles, { kind: 'band' }>): CheckedLinearAxis {
   if (!('axis' in entry) || entry.axis !== 'y2') {
     return roles.value;
   }

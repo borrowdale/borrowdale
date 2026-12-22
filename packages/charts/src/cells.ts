@@ -1,10 +1,12 @@
 // Cells coloured by value on a chart with x and y axes: heatmaps, and the folded layers of horizon rows.
 import type { Point, Shape } from '@borrowdale/core';
-import type { MarkContext, Placed } from './cartesian.js';
-import type { CheckedPlace } from './cell-series.js';
+import type { PlacedAxis } from './cartesian-axes.js';
+import type { BandContext, MarkContext, Placed, PlacedOnBands } from './cartesian.js';
+import { categoryIndex, stretchOf, type CheckedPlace } from './cell-series.js';
 import { colorAxisOf, inkOn } from './color-scale.js';
 import { rectangle, type Rect } from './frame.js';
 import { runsOf, solid, valueCell, valueTitle } from './marks.js';
+import { formatAxisValue } from './scale.js';
 import type { ChartNode } from './types.js';
 import type { SeriesOf } from './validate.js';
 
@@ -29,13 +31,13 @@ const CELL_SHAPES: Record<Heatmap['display'], (box: Rect, share: number) => Shap
 };
 
 /** Each cell in the colour of its value; a cell with no value as an outline only. */
-export function drawHeatmap(context: MarkContext, entry: Heatmap): void {
-  const { drawing, frame, span } = context;
+export function drawHeatmap(context: MarkContext, { entry }: Placed<Heatmap>): void {
+  const { drawing, plot, x, y } = context;
   const color = colorAxisOf(context.color, entry.path);
   const largest = entry.data.reduce((most, cell) => Math.max(most, Math.abs(cell.value ?? 0)), 0);
   entry.data.forEach((cell, i) => {
-    const [left, right] = ordered(span('x', cell.x));
-    const [top, bottom] = ordered(span('y', cell.y));
+    const [left, right] = ordered(spanOn(x, cell.x));
+    const [top, bottom] = ordered(spanOn(y, cell.y));
     const box = { left, top, right, bottom };
     const key = [entry.name, 'cell', i];
     const nodes: ChartNode[] = [];
@@ -43,16 +45,36 @@ export function drawHeatmap(context: MarkContext, entry: Heatmap): void {
     const shape = CELL_SHAPES[entry.display](box, cell.value === null ? 1 : largest === 0 ? 0 : Math.abs(cell.value) / largest);
     if (shape) nodes.push(valueCell(drawing, shape, cell.value, color, key, entry.style));
     if (cell.value !== null && entry.dataLabels) {
-      const label = drawing.label(color.format(cell.value), (left + right) / 2, (top + bottom) / 2, frame.plot, `${entry.path}.dataLabels`);
+      const label = drawing.label(color.format(cell.value), (left + right) / 2, (top + bottom) / 2, plot, `${entry.path}.dataLabels`);
       // Written on the cell, so in an ink that stands out from it; a circle can leave it on the page.
       const ink = shape && entry.display !== 'circle' ? inkOn(color.color(cell.value)) : undefined;
       nodes.push(ink ? { ...label, fill: ink } : label);
     }
     const place = entry.display === 'hex'
       ? `${cell.given[0]}, ${cell.given[1]}`
-      : `${context.placeName('x', cell.x)}, ${context.placeName('y', cell.y)}`;
+      : `${placeNameOn(x, cell.x)}, ${placeNameOn(y, cell.y)}`;
     drawing.mark(valueTitle(entry.name, place, cell.value, color), nodes);
   });
+}
+
+/** Where a cell's place starts and ends across the plot, on the axis it was read against. */
+function spanOn(placed: PlacedAxis, place: CheckedPlace): [number, number] {
+  if (placed.type === 'band') {
+    const band = categoryIndex(place);
+    const start = placed.bands.start(band);
+    return [start, start + placed.bands.width(band)];
+  }
+  const { from, to } = stretchOf(place);
+  return [placed.scale.at(from), placed.scale.at(to)];
+}
+
+/** A cell's place on its axis, as a tooltip names it. */
+function placeNameOn(placed: PlacedAxis, place: CheckedPlace): string {
+  if (placed.type === 'band') {
+    return placed.axis.categories[categoryIndex(place)]!;
+  }
+  const { from, to } = stretchOf(place);
+  return `${formatAxisValue(from, placed.axis)} to ${formatAxisValue(to, placed.axis)}`;
 }
 
 /**
@@ -61,7 +83,7 @@ export function drawHeatmap(context: MarkContext, entry: Heatmap): void {
  * values are folded the same way, in the classes below 0, mirrored up from the baseline or hanging
  * down from the top of the row.
  */
-export function drawHorizon(context: MarkContext, { entry, scale }: Placed<Horizon>): void {
+export function drawHorizon(context: BandContext, { entry, scale }: PlacedOnBands<Horizon>): void {
   const { drawing, frame } = context;
   const color = colorAxisOf(context.color, entry.path);
   const legend = color.legend;
@@ -109,6 +131,3 @@ function folded(run: readonly (readonly [number, number])[], low: number, high: 
 function ordered([a, b]: [number, number]): [number, number] {
   return a <= b ? [a, b] : [b, a];
 }
-
-/** A cell's place on one axis, as a tooltip names it. */
-export type PlaceName = (axis: 'x' | 'y', place: CheckedPlace) => string;

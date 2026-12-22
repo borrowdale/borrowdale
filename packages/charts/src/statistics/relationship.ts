@@ -11,6 +11,7 @@ import {
   rect,
   valued,
   type Glyph,
+  type PolygonGlyph,
   type XY,
 } from './geometry.js';
 import { keyOf, readDisplay, REGRESSIONS, RELATIONSHIPS, unhandled, type RegressionMethod } from './types.js';
@@ -164,7 +165,7 @@ function regression(r: Fields, path: string, data: readonly (readonly [number, n
 interface CellLayout {
   /** The column and row of the cell holding the point. */
   cell(x: number, y: number): [number, number];
-  shape(column: number, row: number, label: string): Glyph;
+  shape(column: number, row: number, label: string): PolygonGlyph;
 }
 
 function binSize(r: Fields): [number, number] {
@@ -239,7 +240,7 @@ function countCells(path: string, layout: CellLayout, data: readonly (readonly [
     cells.set(key, cell);
   }
   const peak = Math.max(...Array.from(cells.values(), (c) => c.count));
-  return Array.from(cells.values(), ({ column, row, count }): Glyph => ({
+  return Array.from(cells.values(), ({ column, row, count }): PolygonGlyph => ({
     ...layout.shape(column, row, String(count)),
     role: 'count',
     weight: count / peak,

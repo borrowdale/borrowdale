@@ -3,32 +3,27 @@
 // Each cell is the plot clipped by the bisector with every other point, so cells tile the plot,
 // to rounding, however close the points or however nearly on one line.
 import type { Point } from '@borrowdale/core';
-import type { CheckedLinearAxis } from './check-axis.js';
+import type { PlacedOnXY, XYContext } from './cartesian.js';
 import { Delaunay } from './delaunay.js';
-import type { Drawing } from './drawing.js';
-import type { Rect } from './frame.js';
 import { POINT_SIZE, solid } from './marks.js';
 import { hatchable, hatched, LINE_WIDTH, type Paint } from './palette.js';
 import type { Segment } from './polygon.js';
 import { edgesBetween, powerDiagram } from './power-diagram.js';
 import { fail } from './read.js';
-import { pointTitle, type PlacedScale } from './scale.js';
+import { pointTitle } from './scale.js';
 import { unhandled } from './statistics/types.js';
 import { markerNode } from './symbols.js';
 import type { ChartNode } from './types.js';
 import type { SeriesOf } from './validate.js';
 
 type VoronoiSeries = Extract<SeriesOf<'cartesian'>, { type: 'voronoi' }>;
-interface Context { drawing: Drawing; x: PlacedScale | undefined; xAxis: CheckedLinearAxis | undefined; frame: { plot: Rect } }
-interface Placed<T> { entry: T; scale: PlacedScale; axis: CheckedLinearAxis }
 
 /** Delaunator counts points within this of each other on both axes as one: 2^-52. */
 const SAME_SPOT = 2.220446049250313e-16;
 
-export function drawVoronoi({ drawing, x, xAxis, frame }: Context, { entry, scale, axis }: Placed<VoronoiSeries>, paint: Paint): void {
-  const points = entry.data.map(([px, py]): Point => [x!.at(px), scale.at(py)]);
+export function drawVoronoi({ drawing, plot, x, y }: XYContext, { entry }: PlacedOnXY<VoronoiSeries>, paint: Paint): void {
+  const points = entry.data.map(([px, py]): Point => [x.scale.at(px), y.scale.at(py)]);
   apart(points, entry.path);
-  const { plot } = frame;
   // The cells and the edges between them, worked out only for the displays that draw them.
   const box: Point[] = [[plot.left, plot.top], [plot.right, plot.top], [plot.right, plot.bottom], [plot.left, plot.bottom]];
   const voronoiCells = () => powerDiagram(points.map(([px, py]) => ({ x: px, y: py, weight: 0 })), box);
@@ -51,7 +46,7 @@ export function drawVoronoi({ drawing, x, xAxis, frame }: Context, { entry, scal
     const shape = cell && drawing.shape({ kind: 'polygon', points: cell }, hatchable(cell) ? hatched(paint) : { stroke: paint.color, fill: 'none' },
       [entry.name, 'cell', i], entry.style);
     const [px, py] = entry.data[i]!;
-    drawing.mark(pointTitle(entry.name, px, py, xAxis!, axis), [
+    drawing.mark(pointTitle(entry.name, px, py, x.axis, y.axis), [
       ...(shape ? [shape] : []),
       markerNode(drawing, entry.symbol, point, POINT_SIZE, solid(paint.color), [entry.name, i], entry.style),
     ]);

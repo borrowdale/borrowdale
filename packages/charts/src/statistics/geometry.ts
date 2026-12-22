@@ -5,15 +5,7 @@ import type { SymbolName } from '../types.js';
 
 export type XY = [number, number];
 
-export type Glyph = {
-  /**
-   * `valueText`, such as a point-and-figure X, is centred on its point and never moved: the axes keep
-   * room for half its size, as for a dot. `dataLabel` is placed as a data label is, moved inside the
-   * plot. `row` is a line of a table of text: it starts at the plot's left edge, on the line below the
-   * plot's top that its point's y counts down to (0 the first, -1 the next), and must fit across and
-   * down the plot; its point still counts on both axes.
-   */
-  kind: 'line' | 'polygon' | 'dot' | 'valueText' | 'dataLabel' | 'row';
+interface GlyphBase {
   points: XY[];
   /**
    * The mark's tooltip, and for the three text kinds also the text drawn. In the tooltip only, `{0}`,
@@ -24,20 +16,47 @@ export type Glyph = {
   values?: number[];
   /** The axis of `values`; y when left out. */
   along?: 'x' | 'y';
-  /** How the mark is painted from its series' paint. */
-  role?: Role;
-  /** A count cell's share of the largest count, 0 to 1. */
-  weight?: number;
-  size?: number;
-  symbol?: SymbolName;
-  hollow?: boolean;
-};
+}
 
-export function line(label: string, points: XY[], role?: Role): Glyph {
+/**
+ * `valueText`, such as a point-and-figure X, is centred on its point and never moved: the axes keep
+ * room for half its size, as for a dot. `dataLabel` is placed as a data label is, moved inside the
+ * plot. `row` is a line of a table of text: it starts at the plot's left edge, on the line below the
+ * plot's top that its point's y counts down to (0 the first, -1 the next), and must fit across and
+ * down the plot; its point still counts on both axes.
+ */
+export interface TextGlyph<K extends 'valueText' | 'dataLabel' | 'row'> extends GlyphBase {
+  kind: K;
+}
+
+export interface DotGlyph extends GlyphBase {
+  kind: 'dot';
+  size: number;
+  symbol: SymbolName;
+}
+
+export interface LineGlyph extends GlyphBase {
+  kind: 'line';
+  /** How it is painted from its series' paint. */
+  role?: Role;
+}
+
+export type PolygonGlyph = GlyphBase & {
+  kind: 'polygon';
+  hollow?: boolean;
+} & (
+    | { role?: Role }
+    /** A count cell, with its share of the largest count, 0 to 1. */
+    | { role: 'count'; weight: number }
+  );
+
+export type Glyph = TextGlyph<'valueText'> | TextGlyph<'dataLabel'> | TextGlyph<'row'> | DotGlyph | LineGlyph | PolygonGlyph;
+
+export function line(label: string, points: XY[], role?: Role): LineGlyph {
   return { kind: 'line', label, points, ...(role && { role }) };
 }
 
-export function rect(label: string, x1: number, y1: number, x2: number, y2: number): Glyph {
+export function rect(label: string, x1: number, y1: number, x2: number, y2: number): PolygonGlyph {
   return {
     kind: 'polygon',
     label,
@@ -50,8 +69,8 @@ export function rect(label: string, x1: number, y1: number, x2: number, y2: numb
   };
 }
 
-export function dot(label: string, x: number, y: number, size = 6): Glyph {
-  return { kind: 'dot', label, points: [[x, y]], size };
+export function dot(label: string, x: number, y: number, size = 6, symbol: SymbolName = 'circle'): DotGlyph {
+  return { kind: 'dot', label, points: [[x, y]], size, symbol };
 }
 
 /** `glyph` with its label naming `values` on the value axis. */

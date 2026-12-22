@@ -1,11 +1,11 @@
 import type { Point } from '@borrowdale/core';
+import type { AxisKey } from './cartesian-axes.js';
 import { valueReader, type CheckedAxis } from './check-axis.js';
 import type { Drawing } from './drawing.js';
 import type { Rect } from './frame.js';
 import { fail, fields, list, oneOf, text, type Check, type Fields } from './read.js';
 import type { Annotation, ChartValue, ChartPosition } from './types.js';
 
-type AxisKey = 'x' | 'y' | 'y2';
 export type CheckedAnnotation = Annotation & { path: string; color: string; layer: 'back' | 'front' };
 
 export function checkAnnotations(r: Fields, axes: Record<AxisKey, CheckedAxis | undefined>, color: Check<string>): CheckedAnnotation[] {

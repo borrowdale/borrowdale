@@ -108,9 +108,10 @@ export function hatchedLightly(paint: Paint): SketchStyle {
 /**
  * What a computed statistical mark stands for. Every role is painted from its series' own paint,
  * or the axis ink, so a role never depends on a colour of its own: rising and falling candles
- * differ by fill, secondary and reference lines by dash, and counts by hachure density.
+ * differ by fill, and secondary and reference lines by dash. A count cell is drawn by its count
+ * instead (`countDensity`).
  */
-export type Role = 'rise' | 'fall' | 'secondary' | 'reference' | 'count';
+export type Role = 'rise' | 'fall' | 'secondary' | 'reference';
 
 const ROLE_DASH = [6, 4];
 // A count cell's hachure gap is DENSE_GAP over its share of the largest count, so the ink in a cell
@@ -125,16 +126,16 @@ export function roleStroke(role: Role | undefined, paint: Paint): SketchStyle {
   return { stroke: paint.color, strokeWidth: LINE_WIDTH };
 }
 
-/** The fill of a shape with `role`; `weight` is a count cell's share of the largest count, 0 to 1. */
-export function roleFill(role: Role | undefined, paint: Paint, weight = 1): SketchStyle {
+/** The fill of a shape with `role`. */
+export function roleFill(role: Role | undefined, paint: Paint): SketchStyle {
   if (role === 'fall') return { stroke: paint.color, fill: paint.color, fillStyle: 'solid' };
-  if (role === 'count') return { ...hatched(paint), ...countDensity(weight) };
   return hatched(paint);
 }
 
 /**
- * The hachure that shows a count cell's count. It says what the cell holds, so it is drawn over the
- * chart's and the series' styles: a `fillStyle` or `hachureGap` there does not replace it.
+ * The hachure that shows a count cell's count, by its share of the largest count, 0 to 1. It says what
+ * the cell holds, so it is drawn over the chart's and the series' styles: a `fillStyle` or `hachureGap`
+ * there does not replace it.
  */
 export function countDensity(weight: number): SketchStyle {
   return { fillStyle: 'hachure', hachureGap: Math.min(SPARSE_GAP, DENSE_GAP / weight) };

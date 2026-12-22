@@ -229,7 +229,7 @@ function dotGroups(
       if (!(group.edge(1) > anchor)) fail(path, 'needs a bin width resolvable at the sample coordinates');
     }
     const offset = mirrored ? Math.ceil(rank / 2) * (rank % 2 ? 1 : -1) : rank;
-    marks.push({ ...valued(dot('{0}', at + offset, anchor, 7), [value]), symbol });
+    marks.push(valued(dot('{0}', at + offset, anchor, 7, symbol), [value]));
     rank++;
   }
   return marks;
@@ -336,10 +336,7 @@ export function readDistribution(r: Fields, path: string, reserve: (count: numbe
       marks = [ridge(kernelDensity(path, data, sorted, bandwidth, reserve), at)];
       break;
     case 'swarm':
-      marks = order.map(({ value, index }) => ({
-        ...valued(dot('{0}', at, value, sizes?.[index] ?? 7), [value]),
-        symbol: symbol ?? 'circle',
-      }));
+      marks = order.map(({ value, index }) => valued(dot('{0}', at, value, sizes?.[index] ?? 7, symbol), [value]));
       break;
     case 'dotPlot':
     case 'isotype':
