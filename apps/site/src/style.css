@@ -2401,6 +2401,14 @@ a.example-card:focus-visible {
   top: 0;
   background: #f1f3e9;
 }
+.story-aside {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.story-aside li + li {
+  margin-top: 10px;
+}
 .story-links,
 .story-downloads {
   padding-left: 20px;

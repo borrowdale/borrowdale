@@ -28,6 +28,10 @@ function panel(item: StoryChart) {
 function table({ caption, columns, rows }: StoryTable) {
   return `<div class="table-scroll story-table" tabindex="0" role="region" aria-label="${escape(caption)}">${tableHtml(caption, columns, rows)}</div>`;
 }
+function aside({ aside }: Story) {
+  if (!aside) return '';
+  return `<section class="story-section" id="aside" aria-labelledby="aside-title"><h2 id="aside-title">${escape(aside.title)}</h2><ul class="story-aside" role="list">${aside.items.map(({ label, text }) => `<li><strong>${escape(label)}:</strong> ${prose(text)}</li>`).join('')}</ul></section>`;
+}
 function anotherWay(story: Story) {
   const view = story.view;
   if (!view) return '';
@@ -54,6 +58,7 @@ export function storyPage(story: Story) {
   return `<article class="story">
 <section class="page-heading story-heading"><p class="eyebrow">DATA STORY ${escape(story.edition)} / ${escape(story.kicker.toUpperCase())}</p><h1>${escape(story.title)}</h1><p>${prose(story.finding)}</p></section>
 <figure class="story-figure"><img src="${escape(siteUrl(`${pagePath}${file}.svg`))}" width="${width}" height="${height}" alt="${escape(alt)}"><figcaption>${escape(story.date)}. ${escape(story.credit)}</figcaption></figure>
+${aside(story)}
 ${anotherWay(story)}
 <section class="story-section" id="how-it-works" aria-labelledby="how-it-works-title"><h2 id="how-it-works-title">How it works</h2>${story.how.map((p) => `<p>${prose(p)}</p>`).join('')}</section>
 ${figureCharts(story)}
