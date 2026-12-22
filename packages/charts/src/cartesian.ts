@@ -34,6 +34,7 @@ import { POINT_SIZE } from './marks.js';
 import { LINE_WIDTH, type Paint } from './palette.js';
 import { fail, MAX_VALUE, show } from './read.js';
 import type { Span } from './stack.js';
+import { unhandled } from './statistics/types.js';
 import { emptyExtent, scaleOf, type BandScale, type PlacedScale } from './scale.js';
 import type { ChartValue, Curve, Marker } from './types.js';
 import { valueAxisOf, type AxesOf, type CheckedCartesianChart, type SeriesOf } from './validate.js';
@@ -166,11 +167,10 @@ function markOf<S extends CartesianSeries>(entry: S): Mark<S> {
   return MARKS[entry.type] as unknown as Mark<S>;
 }
 
-/** The drawer of a series, for the context and placing its chart's axes give. */
-function drawerOf(entry: CartesianSeries): Drawers<CartesianSeries>['any'] {
-  // One cast: checkCartesianChart lets a series only on axes its type is drawn on (`fitsAxes`), so
-  // the context and placing made for the chart's axes are the ones its drawer takes.
-  return markOf(entry).draw as Drawers<CartesianSeries>['any'];
+/** The drawer of a series on a chart with axes `A`, which takes the context and placing they give. */
+function drawerOf<A extends keyof Drawers<CartesianSeries>>(entry: CartesianSeries): Drawers<CartesianSeries>[A] {
+  // One cast: checkCartesianChart lets a series only on axes its type is drawn on (`fitsAxes`).
+  return markOf(entry).draw as Drawers<CartesianSeries>[A];
 }
 
 /** How the legend shows a series of a cartesian chart. */
@@ -189,6 +189,8 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
         return roles.y;
       case 'cells':
         return undefined;
+      default:
+        return unhandled(roles);
     }
   };
   const spans = spansOf(series, axisOf);
@@ -287,14 +289,13 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     drawGrid(drawing, plot, guide, axis);
   }
   const base: MarkContext = { drawing, plot, x, y, color: chart.color };
-  const drawSeries = (context: MarkContext, placedOf: (entry: CartesianSeries) => Placed): void =>
-    series.forEach((entry, i) => drawerOf(entry)(context, placedOf(entry), paints[i]!));
   const drawOnBands = ({ axis: { categories }, bands }: PlacedBandAxis, values: PlacedLinearAxis, horizontal: boolean): void => {
     const { slotCount, placeOf } = placeInBands(series, axisOf, markOf);
     const context: BandContext = { ...base, frame: makeFrame(bands, horizontal), categories, slotCount };
-    drawSeries(context, (entry): PlacedOnBands => {
+    series.forEach((entry, i) => {
       const { axis, scale } = y2 && axisOf(entry) === y2.axis ? y2 : values;
-      return { entry, axis, scale, spans: spans.get(entry) ?? [], ...placeOf(entry) };
+      const placed = { entry, axis, scale, spans: spans.get(entry) ?? [], ...placeOf(entry) };
+      drawerOf<'band'>(entry)(context, placed, paints[i]!);
     });
   };
   if (x.type === 'band' && y.type === 'linear') {
@@ -303,9 +304,9 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     drawOnBands(y, x, true);
   } else if (x.type === 'linear' && y.type === 'linear') {
     const context: XYContext = { ...base, x, y, largestBubble: largestBubble(series) };
-    drawSeries(context, (entry): PlacedOnXY => ({ entry, spans: spans.get(entry) ?? [] }));
+    series.forEach((entry, i) => drawerOf<'continuous'>(entry)(context, { entry, spans: spans.get(entry) ?? [] }, paints[i]!));
   } else {
-    drawSeries(base, (entry) => ({ entry }));
+    series.forEach((entry, i) => drawerOf<'any'>(entry)(base, { entry }, paints[i]!));
   }
   drawAnnotations(drawing, chart.annotations, 'front', plot, annotationAt);
   for (const [guide, axis] of axes) {
@@ -358,7 +359,10 @@ export interface PlacedOnBands<S extends CartesianSeries = CartesianSeries> exte
   /** The axis of its values, and its placed scale. */
   axis: CheckedLinearAxis;
   scale: PlacedScale;
-  /** Where each bar or area of each category starts and ends; empty for cells, rows and ranges. */
+  /**
+   * Where each value or range of each category starts and ends, a line's value at both; empty for
+   * heatmap, horizon and xRange series.
+   */
   spans: Span[];
 }
 

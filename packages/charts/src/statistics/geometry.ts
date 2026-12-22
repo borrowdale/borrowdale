@@ -45,7 +45,7 @@ export type PolygonGlyph = GlyphBase & {
   kind: 'polygon';
   hollow?: boolean;
 } & (
-    | { role?: Exclude<Role, 'count'> }
+    | { role?: Role }
     /** A count cell, with its share of the largest count, 0 to 1. */
     | { role: 'count'; weight: number }
   );

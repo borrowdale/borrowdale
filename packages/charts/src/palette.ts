@@ -108,9 +108,10 @@ export function hatchedLightly(paint: Paint): SketchStyle {
 /**
  * What a computed statistical mark stands for. Every role is painted from its series' own paint,
  * or the axis ink, so a role never depends on a colour of its own: rising and falling candles
- * differ by fill, secondary and reference lines by dash, and counts by hachure density.
+ * differ by fill, and secondary and reference lines by dash. A count cell is drawn by its count
+ * instead (`countDensity`).
  */
-export type Role = 'rise' | 'fall' | 'secondary' | 'reference' | 'count';
+export type Role = 'rise' | 'fall' | 'secondary' | 'reference';
 
 const ROLE_DASH = [6, 4];
 // A count cell's hachure gap is DENSE_GAP over its share of the largest count, so the ink in a cell
@@ -125,8 +126,8 @@ export function roleStroke(role: Role | undefined, paint: Paint): SketchStyle {
   return { stroke: paint.color, strokeWidth: LINE_WIDTH };
 }
 
-/** The fill of a shape with `role`; a count cell's is by its count (`countDensity`). */
-export function roleFill(role: Exclude<Role, 'count'> | undefined, paint: Paint): SketchStyle {
+/** The fill of a shape with `role`. */
+export function roleFill(role: Role | undefined, paint: Paint): SketchStyle {
   if (role === 'fall') return { stroke: paint.color, fill: paint.color, fillStyle: 'solid' };
   return hatched(paint);
 }

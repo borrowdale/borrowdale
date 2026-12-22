@@ -3,13 +3,13 @@ import type { Point } from '@borrowdale/core';
 import type { PlacedOnXY, XYContext } from '../cartesian.js';
 import { CENTRED, START, type Drawing, type SeedKey } from '../drawing.js';
 import { POINT_SIZE, solid } from '../marks.js';
-import { countDensity, hatched, roleFill, roleStroke, type Paint } from '../palette.js';
+import { countDensity, hatched, roleFill, roleStroke, type Paint, type Role } from '../palette.js';
 import { fail } from '../read.js';
 import { formatAxisValue } from '../scale.js';
 import { markerNode } from '../symbols.js';
 import type { ChartNode } from '../types.js';
 import type { SeriesOf } from '../validate.js';
-import { labelOf, type Glyph, type LineGlyph, type PolygonGlyph } from './geometry.js';
+import { labelOf, type Glyph } from './geometry.js';
 import { placeSwarm } from './swarm.js';
 
 /** The series drawn as glyphs, worked out from their data once it is read. */
@@ -26,7 +26,8 @@ interface GlyphContext extends XYContext {
 interface GlyphMark<G extends Glyph> {
   /**
    * How far it reaches past its point: value text half its extent, a row half its height and a dot half
-   * its size. A line or polygon ends at its points, and a data label is moved inside the plot instead.
+   * its size. A line or polygon ends at its points, though a line of one point is drawn as a dot, for
+   * which no room is kept. A data label is moved inside the plot instead.
    */
   reach: (glyph: G, drawing: Drawing) => number;
   /** `first` is the first of its points on screen, the only one of a text or a dot. */
@@ -70,31 +71,28 @@ const GLYPHS: { [K in Glyph['kind']]: GlyphMark<Extract<Glyph, { kind: K }>> } =
   },
   line: {
     reach: none,
-    draw: (context, glyph, first, points) => lonePoint(context, first, points) ?? outlined(context, glyph, points),
+    // One point shows no line, so it is drawn as a dot.
+    draw: (context, glyph, first, points) => {
+      if (points.length !== 1) return outlined(context, glyph.role, points);
+      const { drawing, entry, paint, key } = context;
+      return markerNode(drawing, 'circle', first, POINT_SIZE, solid(paint.color), key, entry.style);
+    },
   },
   // Filled, or outlined when hollow. A count cell's density says what it holds, so it is drawn over the
   // series' own style too.
   polygon: {
     reach: none,
     draw: (context, glyph, first, points) => {
-      const lone = lonePoint(context, first, points);
-      if (lone) return lone;
-      if (glyph.hollow) return outlined(context, glyph, [...points, first]);
       const { drawing, entry, paint, key } = context;
       const shape = { kind: 'polygon' as const, points };
-      if (glyph.role !== 'count') return drawing.shape(shape, roleFill(glyph.role, paint), key, entry.style);
-      const density = countDensity(glyph.weight);
-      return drawing.shape(shape, { ...hatched(paint), ...density }, key, { ...entry.style, ...density });
+      if (glyph.role === 'count') return drawing.shape(shape, hatched(paint), key, { ...entry.style, ...countDensity(glyph.weight) });
+      if (glyph.hollow) return outlined(context, glyph.role, [...points, first]);
+      return drawing.shape(shape, roleFill(glyph.role, paint), key, entry.style);
     },
   },
 };
 
-// A line or polygon of one point is drawn as a dot, which neither could show.
-function lonePoint({ drawing, entry, paint, key }: GlyphContext, first: Point, points: Point[]): ChartNode | undefined {
-  return points.length === 1 ? markerNode(drawing, 'circle', first, POINT_SIZE, solid(paint.color), key, entry.style) : undefined;
-}
-
-function outlined({ drawing, entry, paint, key }: GlyphContext, { role }: LineGlyph | PolygonGlyph, points: Point[]): ChartNode {
+function outlined({ drawing, entry, paint, key }: GlyphContext, role: Role | undefined, points: Point[]): ChartNode {
   return drawing.outline({ kind: 'linearPath', points }, roleStroke(role, paint), key, entry.style);
 }
 
