@@ -8,6 +8,28 @@ The four packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.15.0
+
+Published on 22 December 2026:
+
+- **`@borrowdale/charts`:** contours, rasters and density contours. A new `contour` series draws a field,
+  a value at every place on two continuous axes, as bands between levels or, with `display: 'lines'`, as
+  a line at each level, and `dataLabels` writes each level on its longest line. A new `raster` series
+  fills a cell around each value with its colour. Both take a grid of values, with `null` for a gap, or 2
+  to 2,000 samples at places of their own, from which a grid is filled in: straight across the triangles
+  that join the samples, or with the value of the nearest one. The chart's colour axis colours both, and
+  its `step`, `ticks` or class boundaries are the contours' levels. Lines with a `color` and `levels` of
+  their own can be drawn over another field. A `relationship` series with `display: 'density2d'` draws
+  lines where the density of its observations reaches each of `shares` of its peak.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+Everything 0.14.0 drew is drawn as before; two error messages, about a colour on a series coloured by value
+and about a colour axis with nothing to colour, are reworded. The website's playground has five new
+examples: a contour map of the fells around Borrowdale, isobars over a temperature raster, contour lines
+and a raster of the nearest value from the same samples, and the density of the Palmer penguins by species.
+The website also has a new data story, a Christmas tree grown from Boxing Day football scores, and three of
+its stories are drawn with a sunburst, a stream graph and parallel sets.
+
 ## 0.14.0
 
 Published on 9 December 2026:
