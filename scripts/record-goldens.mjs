@@ -42,12 +42,13 @@ const recorders = {
     });
   },
   async charts() {
-    const { layoutChart, toSvgChart } = await import('@borrowdale/charts');
+    const { layoutChart, layoutPanels, toSvgChart } = await import('@borrowdale/charts');
     const { default: examples } = await import('../apps/examples/statistical-cases.json', { with: { type: 'json' } });
+    const { default: figures } = await import('../packages/charts/test/golden/panels.json', { with: { type: 'json' } });
     record('../packages/charts/test/golden', ({ spec }) => {
-      const layout = layoutChart(spec);
+      const layout = 'panels' in spec ? layoutPanels(spec) : layoutChart(spec);
       return { svg: toSvgChart(layout), missing: layout.missing };
-    }, examples);
+    }, [...examples, ...figures]);
   },
   async geo() {
     const { layoutMap, toSvgChart } = await import('@borrowdale/geo');
