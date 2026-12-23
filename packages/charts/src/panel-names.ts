@@ -1,8 +1,9 @@
 // The names a figure of several charts shows, each in one colour in every panel.
-import { inPanel, type CheckedPanel } from './check-panels.js';
-import { BY_VALUE_PAINT, listedEntries, type ListedEntry } from './layout.js';
+import type { CheckedPanel } from './check-panels.js';
+import { inPanel } from './panel-errors.js';
+import { BY_VALUE_PAINT, LEGEND_PALETTES, listedEntries, type ListedEntry } from './layout.js';
 import type { LegendEntry } from './legend.js';
-import { paints, wordPaint, type Paint } from './palette.js';
+import { ownPaint, pairAt, type Paint } from './palette.js';
 import { fail, show } from './read.js';
 
 /** An entry of one panel, with its places as the figure's spec has them. */
@@ -25,15 +26,14 @@ export function paintNames(panels: readonly CheckedPanel[]): PaintedEntry[][] {
     if (others) others.push(entry);
     else named.set(entry.name, [entry]);
   }
-  const colors = new Map([...named].map(([name, entries]) => [name, colorOf(entries)]));
-  const painted = paints([...named].map(([name, entries]) => ({ color: colors.get(name), path: entries[0]!.colorPath })));
-  const paintOf = new Map([...named.keys()].map((name, i) => [name, painted[i]!]));
-  return listed.map((entries) => entries.map((entry) => ({ ...entry, paint: entry.byValue ? BY_VALUE_PAINT : paintFor(entry, paintOf.get(entry.name)!, colors.get(entry.name)) })));
+  let next = 0;
+  const given = new Map([...named].map(([name, entries]) => [name, colorOf(entries) ?? next++]));
+  return listed.map((entries) => entries.map((entry) => ({ ...entry, paint: entry.byValue ? BY_VALUE_PAINT : paintOf(entry, given.get(entry.name)!) })));
 }
 
-/** The words of a word cloud are text: they take the palette's colour for it, unless the name has its own. */
-function paintFor({ panel, colorPath }: PanelEntry, paint: Paint, own: string | undefined): Paint {
-  return panel.chart.system === 'wordCloud' && own === undefined ? wordPaint(paint, colorPath) : paint;
+/** A name's own colour, or the pair at its place in the palette that the panel draws in: a word cloud's has the same hues, as text. */
+function paintOf({ panel, colorPath }: PanelEntry, given: string | number): Paint {
+  return typeof given === 'string' ? ownPaint(given) : pairAt(given, colorPath, LEGEND_PALETTES[panel.chart.system]);
 }
 
 /** The colour one or more of the panels give a name, or an error where two give or draw it differently. */

@@ -130,7 +130,7 @@ const refused: [what: string, first: PanelSpec, second: PanelSpec, options: obje
     'is missing: the legend shows 2 colour scales, which only titles tell apart. Or share one, with share.color'],
   ['shared options that differ', heat('N', [0, 1], { max: 5 }), heat('S', [0, 2], { max: 6 }), shareColor, 'panels[1].colorAxis.max', 'is 6, but panels[0].colorAxis.max is 5: they share one scale'],
   ['shared schemes that differ', heat('N', [0, 1], { scheme: 'viridis' }), heat('S', [0, 2], { stops: ['#fff', '#000'] }), shareColor, 'panels[0].colorAxis',
-    'cannot combine scheme and stops, with panels[1].colorAxis'],
+    'cannot combine scheme and stops, with panels[1].colorAxis.stops'],
   ['values past a shared end', heat('N', [0, 1], { max: 5 }), heat('S', [0, 9]), shareColor, 'panels[0].colorAxis.max', 'is 5, but the data reach 9'],
   ['values that need other scales', heat('N', [0, 1]), horizon('H'), shareColor,
     'panels[1].series[0]', 'cannot share the colour axis of panels[0].series[0]: their values need different scales'],

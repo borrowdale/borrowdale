@@ -544,8 +544,13 @@ export type CheckedChart =
  * all fonts, it is trusted.
  */
 export function checkChart(spec: ChartSpec, font: Font = excalifont): CheckedChart {
-  return checkCounted(spec, font, pointCounter());
+  const r = fields('', spec);
+  r.allow([...BASE_KEYS, ...CONTENT_KEYS]);
+  return checkContents(r, readChartBase(r, font), pointCounter());
 }
+
+/** The fields of a chart beyond the common ones: what it shows. */
+export const CONTENT_KEYS = ['axes', 'annotations', 'colorAxis', 'series'] as const;
 
 /** Counts data points, and fails past the most a drawing may hold. */
 export function pointCounter(): ReservePoints {
@@ -558,11 +563,8 @@ export function pointCounter(): ReservePoints {
   };
 }
 
-/** `checkChart` for a chart whose data points count with those of others: the panels of a figure share one counter. */
-export function checkCounted(spec: ChartSpec, font: Font, reserve: ReservePoints): CheckedChart {
-  const r = fields('', spec);
-  r.allow([...BASE_KEYS, 'axes', 'series', 'annotations', 'colorAxis']);
-  const base = readChartBase(r, font);
+/** What a chart shows, its common fields already checked: the panels of a figure have the figure's, and count their data points together. */
+export function checkContents(r: Fields, base: CheckedChartBase, reserve: ReservePoints): CheckedChart {
   const series = r.required('series', list(1, MAX_SERIES, (path, raw, index) => checkSeries(path, raw, index, reserve)));
   unique(series.map((entry) => entry.name), (i) => `series[${i}].name`);
   // The first series decides the coordinate system; every other series must draw in it.

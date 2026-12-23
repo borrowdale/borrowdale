@@ -133,7 +133,7 @@ type NamedSystem = { [S in System]: (typeof LEGENDS)[S] extends 'names' ? S : ne
  * The palette a system's legend entries take where it is not the marks': a word cloud's words are
  * text.
  */
-const LEGEND_PALETTES: Partial<Record<System, Palette>> = { wordCloud: TEXT_PALETTE };
+export const LEGEND_PALETTES: Partial<Record<System, Palette>> = { wordCloud: TEXT_PALETTE };
 
 /** A chart whose legend lists names. */
 type NamedChart = Extract<CheckedChart, { system: NamedSystem }>;

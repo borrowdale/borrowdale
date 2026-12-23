@@ -234,6 +234,7 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
 
 /** The plot of a chart with x and y axes, step by step: a figure measures those of all its panels before it draws one. */
 export interface CartesianPlot {
+  axis: (key: 'x' | 'y') => CheckedAxis;
   /** The least and the largest value that axis `key`, a continuous one, has to show: none where nothing is on it. */
   extent: (key: 'x' | 'y') => [number, number] | undefined;
   /** How far its marks reach past their values in a box of this size. */
@@ -248,6 +249,7 @@ export interface CartesianPlot {
 export function cartesianPlot(drawing: Drawing, chart: CheckedCartesianChart): CartesianPlot {
   const placing = placingOf(chart);
   return {
+    axis: (key) => chart[key],
     extent: (key) => {
       const axis = chart[key];
       return axis.type === 'band' ? undefined : valuesOn(key, axis, chart, placing);

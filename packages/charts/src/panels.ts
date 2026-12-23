@@ -5,7 +5,8 @@ import { excalifont } from '@borrowdale/text';
 import { cartesianPlot, type Asked, type CartesianPlot } from './cartesian.js';
 import { encodingOf } from './color-axis.js';
 import type { ColorScale } from './color-scale.js';
-import { checkPanels, inPanel, labelCounter, type CheckedPanel, type CheckedPanels, type SharedAxis } from './check-panels.js';
+import { checkPanels, labelCounter, sameSpan, TRACK_NAMES, type CheckedPanel, type CheckedPanels, type Place, type SharedAxis } from './check-panels.js';
+import { inPanel } from './panel-errors.js';
 import { Drawing } from './drawing.js';
 import { aChart, evenly, furthest, GAP, PAD, type Rect } from './frame.js';
 import { LAYOUT_OPTIONS, layoutSystem } from './layout.js';
@@ -45,10 +46,10 @@ export function layoutPanels(spec: PanelsSpec, options: LayoutChartOptions = {})
       plot: panel.chart.system === 'cartesian' ? cartesianPlot(own, panel.chart) : undefined,
     };
   });
-  const { boxes, askedOf } = fitGrid(figure, panels, legend.rest);
+  const cells = fitGrid(figure, panels, legend.rest);
   panels.forEach((panel, i) => {
     const { checked: { path, title, chart }, drawing: own, plot } = panel;
-    const box = boxes[i]!;
+    const { box, asked } = cells[i]!;
     // A panel is laid out as a chart of its own is, padding included, and then moved to its place: by hundredths of a
     // unit, as places are written, with the rest kept inside, so that panels moved differently still line up.
     const [x, y] = [hundredths(box.left - PAD), hundredths(box.top - PAD)];
@@ -59,7 +60,7 @@ export function layoutPanels(spec: PanelsSpec, options: LayoutChartOptions = {})
         layoutSystem(own, chart, inside, entries);
         return inside;
       }
-      const fitted = plot.fit(inside, askedOf(panel));
+      const fitted = plot.fit(inside, asked);
       plot.draw(fitted, entries.map(({ paint }) => paint));
       return fitted.plot;
     });
@@ -119,69 +120,84 @@ interface Track {
   end: number;
 }
 
-/** Which column or row of a panel each side of its plot stands in. */
-const TRACK_OF = { left: 'column', right: 'lastColumn', top: 'row', bottom: 'lastRow' } as const;
+type Tracks = Record<'x' | 'y', Track[]>;
+
+/** The room beside the plots of each column, on their left and right, and of each row, above and below them. */
+type Room = Record<keyof Rect, number[]>;
+
+/** Which of its columns or rows a panel's plot has each side in. */
+const TRACK_AT: Record<keyof Rect, (at: Place) => number> = { left: ({ x }) => x.first, right: ({ x }) => x.last, top: ({ y }) => y.first, bottom: ({ y }) => y.last };
 const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 
+/** Where a panel goes: its box, and what the others ask of its plot. */
+interface Cell {
+  box: Rect;
+  asked: Asked;
+}
+
 /**
- * Finds the box of each panel, and what the others ask of its plot. Each round lays the grid with the room found
- * so far, and measures how much room every plot takes in its box: labels depend on the size of the plot, so more
- * room for one can change what another needs. The room beside a column's or a row's plots is the most that any of
- * them needs, and never shrinks again, so the rounds end.
+ * Finds the cell of each panel. Each round lays the grid with the room found so far, and measures how much room
+ * every plot takes in its box: labels depend on the size of the plot, so more room for one can change what another
+ * needs. The room beside a column's or a row's plots is the most that any of them needs, and never shrinks again, so
+ * the rounds end.
  */
-function fitGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect): { boxes: Rect[]; askedOf: (panel: Panel) => Asked } {
-  const none = (tracks: readonly number[]) => tracks.map(() => 0);
-  const room = { left: none(figure.columns), right: none(figure.columns), top: none(figure.rows), bottom: none(figure.rows) };
-  for (const { checked, head } of panels) room.top[checked.row] = Math.max(room.top[checked.row]!, head);
+function fitGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect): Cell[] {
+  const none = (key: 'x' | 'y') => figure.shares[key].map(() => 0);
+  const room: Room = { left: none('x'), right: none('x'), top: none('y'), bottom: none('y') };
+  for (const { checked: { at }, head } of panels) room.top[at.y.first] = Math.max(room.top[at.y.first]!, head);
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const columns = layTracks(figure, 'columns', rect.left, rect.right, room.left, room.right);
-    const rows = layTracks(figure, 'rows', rect.top, rect.bottom, room.top, room.bottom);
-    const boxOf = ({ checked: { column, lastColumn, row, lastRow }, head }: Panel): Rect =>
-      ({ left: columns[column]!.start, right: columns[lastColumn]!.end, top: rows[row]!.start + head, bottom: rows[lastRow]!.end });
-    const shared = figure.shared.map((axis) => measureShared(axis, panels, columns, rows, boxOf));
-    const askedOf = (panel: Panel): Asked => {
-      const { checked, head } = panel;
-      const [x, y] = (['x', 'y'] as const).map((key) => shared.find((one) => one.key === key && one.members.has(checked)));
-      return {
-        least: {
-          left: room.left[checked.column]!, right: room.right[checked.lastColumn]!,
-          top: room.top[checked.row]! - head, bottom: room.bottom[checked.lastRow]!,
-        },
-        scales: { x: x?.scale, y: y?.scale },
-        reach: { left: x?.reach.left ?? 0, right: x?.reach.right ?? 0, top: y?.reach.top ?? 0, bottom: y?.reach.bottom ?? 0 },
-        bare: { x: x !== undefined && !x.members.get(checked), y: y !== undefined && !y.members.get(checked) },
-      };
-    };
+    const cells = layGrid(figure, panels, rect, room);
     const count = labelCounter();
     let grew = false;
-    for (const panel of panels) {
-      const { checked, head, plot } = panel;
-      if (!plot) continue;
-      const box = localBox(boxOf(panel));
-      const { plot: measured, guides } = inPanel(checked, () => plot.measure(box, askedOf(panel)));
+    panels.forEach(({ checked, head, plot }, i) => {
+      if (!plot) return;
+      const box = localBox(cells[i]!.box);
+      const { plot: measured, guides } = inPanel(checked, () => plot.measure(box, cells[i]!.asked));
       count(checked.path, guides.reduce((sum, { labels }) => sum + labels.length, 0));
-      const needs = { left: measured.left - box.left, right: box.right - measured.right, top: measured.top - box.top + head, bottom: box.bottom - measured.bottom };
+      const needs: Rect = { left: measured.left - box.left, right: box.right - measured.right, top: measured.top - box.top + head, bottom: box.bottom - measured.bottom };
       for (const side of SIDES) {
-        const track = checked[TRACK_OF[side]];
+        const track = TRACK_AT[side](checked.at);
         if (needs[side] > room[side][track]! + SETTLED) {
           room[side][track] = needs[side];
           grew = true;
         }
       }
-    }
-    if (!grew) return { boxes: panels.map(boxOf), askedOf };
+    });
+    if (!grew) return cells;
   }
   return fail('', `${aChart(figure.width, figure.height)} finds no room for the labels of its panels that suits all of them`);
 }
 
-/** Lays the columns or rows from `from` to `to`, the room beside their plots given: what is left goes to the plots, by their shares. */
-function layTracks(figure: CheckedPanels, key: 'columns' | 'rows', from: number, to: number, before: readonly number[], after: readonly number[]): Track[] {
-  const shares = figure[key];
+/** Lays the grid once, with this room beside its plots. */
+function layGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect, room: Room): Cell[] {
+  const tracks: Tracks = { x: layTracks(figure, 'x', rect.left, rect.right, room.left, room.right), y: layTracks(figure, 'y', rect.top, rect.bottom, room.top, room.bottom) };
+  const boxes = panels.map(({ checked: { at: { x, y } }, head }): Rect =>
+    ({ left: tracks.x[x.first]!.start, right: tracks.x[x.last]!.end, top: tracks.y[y.first]!.start + head, bottom: tracks.y[y.last]!.end }));
+  const shared = figure.shared.map((axis) => measureShared(axis, panels, boxes, tracks));
+  return panels.map(({ checked: { at }, head }, i) => {
+    const [x, y] = (['x', 'y'] as const).map((key) => shared.find((one) => one.key === key && one.labelled.has(i)));
+    const roomOn = (side: keyof Rect): number => room[side][TRACK_AT[side](at)]!;
+    return {
+      box: boxes[i]!,
+      asked: {
+        least: { left: roomOn('left'), right: roomOn('right'), top: roomOn('top') - head, bottom: roomOn('bottom') },
+        scales: { x: x?.scale, y: y?.scale },
+        reach: { left: x?.reach.left ?? 0, right: x?.reach.right ?? 0, top: y?.reach.top ?? 0, bottom: y?.reach.bottom ?? 0 },
+        bare: { x: x?.labelled.get(i) === false, y: y?.labelled.get(i) === false },
+      },
+    };
+  });
+}
+
+/** Lays the columns, along x, or the rows, along y, from `from` to `to`, the room beside their plots given: what is left goes to the plots, by their shares. */
+function layTracks(figure: CheckedPanels, key: 'x' | 'y', from: number, to: number, before: readonly number[], after: readonly number[]): Track[] {
+  const shares = figure.shares[key];
   const sum = (values: readonly number[]): number => values.reduce((total, value) => total + value, 0);
   const plots = to - from - sum(before) - sum(after) - figure.gap * (shares.length - 1);
   const unit = plots / sum(shares);
   if (!(unit * Math.min(...shares) >= 1)) {
-    fail('', `${aChart(figure.width, figure.height)} leaves no room for the plots of ${shares.length === 1 ? `its ${key === 'columns' ? 'column' : 'row'}` : `its ${shares.length} ${key}`}`);
+    const { one, many } = TRACK_NAMES[key];
+    fail('', `${aChart(figure.width, figure.height)} leaves no room for the plots of ${shares.length === 1 ? `its ${one}` : `its ${shares.length} ${many}`}`);
   }
   let start = from;
   return shares.map((share, i) => {
@@ -200,31 +216,30 @@ interface MeasuredAxis {
   scale: Scale | undefined;
   /** The furthest that the marks of any of them reach: every plot keeps that room at the ends of the axis, so that equal values line up. */
   reach: Rect;
-  /** The panels that share it, and whether each shows its labels: those with no other of them in the same columns below, for x, or in the same rows on the left, for y. */
-  members: Map<CheckedPanel, boolean>;
+  /** Whether each panel that shares it shows its labels: those with no other of them in the same columns below, for x, or in the same rows on the left, for y. */
+  labelled: Map<number, boolean>;
 }
 
-function measureShared({ key, panels: sharing }: SharedAxis, panels: readonly Panel[], columns: readonly Track[], rows: readonly Track[], boxOf: (panel: Panel) => Rect): MeasuredAxis {
-  const members = panels.filter(({ checked }) => sharing.some((one) => one === checked));
-  const length = ({ checked: { column, lastColumn, row, lastRow } }: Panel): number =>
-    key === 'x' ? columns[lastColumn]!.plotEnd - columns[column]!.plotStart : rows[lastRow]!.plotEnd - rows[row]!.plotStart;
+function measureShared({ key, members }: SharedAxis, panels: readonly Panel[], boxes: readonly Rect[], tracks: Tracks): MeasuredAxis {
+  // Only a chart with x and y axes, and so a plot, passes its checks with an axis called x or y.
+  const sharing = members.map((i) => ({ i, checked: panels[i]!.checked, plot: panels[i]!.plot! }));
   // Labels are read straight up or across, so only a panel whose axis is as long, in the same place, can show another's.
-  const labelled = ({ checked }: Panel): boolean => !sharing.some((other) => (key === 'x'
-    ? other.row > checked.row && other.column === checked.column && other.lastColumn === checked.lastColumn
-    : other.column < checked.column && other.row === checked.row && other.lastRow === checked.lastRow));
-  const first = sharing[0]!;
-  const axis = first.chart[key];
-  const extents = members.flatMap(({ checked, plot }) => inPanel(checked, () => {
-    const extent = plot!.extent(key);
+  const labelled = ({ at }: CheckedPanel): boolean => !sharing.some(({ checked: { at: other } }) =>
+    sameSpan(other[key], at[key]) && (key === 'x' ? other.y.first > at.y.first : other.x.first < at.x.first));
+  const axis = sharing[0]!.plot.axis(key);
+  const extents = sharing.flatMap(({ checked, plot }) => inPanel(checked, () => {
+    const extent = plot.extent(key);
     // An end that one panel fixes holds for the data of every other, so the panel whose data pass it is named.
     if (extent && axis.type !== 'band') assertWithin(axis, extent);
     return extent ?? [];
   }));
+  // Ticks are chosen for the shortest of the axes, so that their labels fit on all of them.
+  const shortest = Math.min(...sharing.map(({ checked: { at } }) => tracks[key][at[key].last]!.plotEnd - tracks[key][at[key].first]!.plotStart));
   return {
     key,
-    // Ticks are chosen for the shortest of the axes, so that their labels fit on all of them.
-    scale: axis.type === 'band' ? undefined : inPanel(first, () => scaleOf(axis, extents.length > 0 ? [Math.min(...extents), Math.max(...extents)] : emptyExtent(axis), Math.min(...members.map(length)))),
-    reach: furthest([evenly(0), ...members.map((member) => member.plot!.reach(localBox(boxOf(member))))]),
-    members: new Map(members.map((member) => [member.checked, labelled(member)])),
+    scale: axis.type === 'band' ? undefined
+      : inPanel(sharing[0]!.checked, () => scaleOf(axis, extents.length > 0 ? [Math.min(...extents), Math.max(...extents)] : emptyExtent(axis), shortest)),
+    reach: furthest([evenly(0), ...sharing.map(({ i, plot }) => plot.reach(localBox(boxes[i]!)))]),
+    labelled: new Map(sharing.map(({ i, checked }) => [i, labelled(checked)])),
   };
 }
