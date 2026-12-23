@@ -59,6 +59,14 @@ const neverFits: ChartSpec = {
   series: [{ type: 'bar', name: 'S', data: [1, 1, 1, 1] }],
 };
 const rightLegend: ChartSpec = { ...longLegend, width: 300, legend: 'right' };
+const rightColorAxis: ChartSpec = {
+  width: 400,
+  height: 200,
+  legend: 'right',
+  colorAxis: { type: 'linear', title: longText },
+  axes: { x: { type: 'band', categories: ['a'] }, y: { type: 'band', categories: ['b'] } },
+  series: [{ type: 'heatmap', name: 'S', data: [['a', 'b', 1]] }],
+};
 const narrowLegend = (width: number): ChartSpec => ({ ...longLegend, width });
 // Points at both ends of x, fixed at one end only.
 const minFixed: ChartSpec = {
@@ -149,6 +157,10 @@ describe('room on the chart', () => {
 
   it('cuts a name in a legend on the right to half the width of the chart', () => {
     expect(texts(layoutChart(rightLegend))[0]).toBe('Revenue from every…');
+  });
+
+  it('cuts the title of a colour axis in a legend on the right to what its scale leaves of half the width', () => {
+    expect(texts(layoutChart(rightColorAxis))[0]).toBe('Revenue f…');
   });
 
   it.each([20, 32])('rejects a legend name a %s-wide chart has no room for, at its place in the spec', (width) => {

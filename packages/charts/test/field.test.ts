@@ -235,6 +235,11 @@ describe('contour series', () => {
     expect(strokes(layoutChart(chart(LINES, { colorAxis })), 'S: 1')).toEqual(['#404040']);
   });
 
+  it('leaves the outline of a filled contour beside lines coloured by value', () => {
+    const outlined = { ...FILLED, name: 'Filled', style: { stroke: '#ff0000' } };
+    expect(strokes(layoutChart(chart([outlined, LINES], step(2))), 'Filled: 0 to 2')).toContain('#ff0000');
+  });
+
   it('fills no part of a line under a chart style with a fill', () => {
     expect(fills(layoutChart(chart(INKED_AT_1, { style: { fill: '#ff0000' } })))).toEqual([]);
   });
@@ -638,6 +643,7 @@ describe('field validation', () => {
     ['a cell below the least a log axis shows', { ...RASTER, data: { ...SLOPE, x: [1e-20, 1, 2] } }, { axes: { ...FREE.axes, x: { type: 'log' } } }, 'series[0].data.x has a cell round an outer place that reaches past what axes.x can show'],
     ['a stroke over lines coloured by value', { ...LINES, style: { stroke: '#ff0000' } }, {}, 'series[0].style.stroke is not allowed: the colour axis colours it by value'],
     ['a chart stroke over lines coloured by value', LINES, { style: { stroke: '#ff0000' } }, 'style.stroke is not allowed: the lines of series[0] are coloured by value, through the colour axis'],
+    ['a chart stroke over lines coloured by value beside a filled contour', [FILLED, { ...LINES, name: 'Lines' }], { style: { stroke: '#ff0000' } }, 'style.stroke is not allowed: the lines of series[1] are coloured by value, through the colour axis'],
     ['a colour axis with only lines of one colour', INKED_AT_1, step(1), 'colorAxis needs a series coloured by value: heatmap, polarHeatmap, calendar, horizon, contour without a color, raster'],
   ])('rejects %s', (_, series, options, message) => {
     expect(laying(chart(series, options))).toThrow(`Invalid chart: ${message}`);
