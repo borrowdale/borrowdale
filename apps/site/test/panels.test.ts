@@ -40,9 +40,9 @@ describe('figures of several charts in the playground', () => {
     galleryState.renderer = 'canvas';
     const html = pageHtml('/playground/');
 
-    expect(html).toContain('>Several panels <small>5</small>');
+    expect(html).toContain(`>Several panels <small>${names.length}</small>`);
     expect(html).toContain('id="gallery-renderer"');
-    expect(html).toMatch(/<canvas id="chart-\d+" width="1280" height="1120" role="img" aria-label="Price, volume and strength \(made up\)">/);
+    expect(html).toMatch(/<canvas id="chart-\d+" width="1280" height="1120" role="img" aria-label="Price, volume and strength \(illustrative\)">/);
   });
 });
 

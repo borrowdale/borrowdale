@@ -30,7 +30,7 @@ describe('group nodes in SVG', () => {
 });
 
 describe('group nodes in the DOM', () => {
-  it('appends what the SVG string holds', () => {
+  it('appends groups in groups, with the mark and the cut between them', () => {
     const parent = document.createElement('div');
     appendChart(parent, nested);
 

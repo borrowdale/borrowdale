@@ -7,6 +7,9 @@ import { barPanel, figure, groupsOf, layingPanels, linear, linePanel, panelsOf }
 /** The colour each swatch of the legend is drawn in, in order. */
 const swatches = (layout: ChartLayout): string[] => unmarkedSketches(layout).map(({ sketch }) => sketch.paths[0]!.stroke);
 
+/** With how many paths the first swatch is drawn: a line with one, a hatched box with its outline and its hatching. */
+const swatchPaths = (layout: ChartLayout): number => unmarkedSketches(layout)[0]!.sketch.paths.length;
+
 /** A heatmap of two cells holding these values, `null` for a missing one. */
 const heat = (name: string, values: [number, number | null], colorAxis?: Partial<ColorAxis>): PanelSpec => ({
   axes: { x: { type: 'band', categories: ['a', 'b'] }, y: { type: 'band', categories: ['c'] } },
@@ -56,7 +59,7 @@ describe('the legend of a figure', () => {
     expect([line, box]).toEqual([1, 2]);
   });
 
-  it('takes its room from the plots, on the right too', () => {
+  it('takes its room from the plots when it stands on the right', () => {
     const panels = [linePanel('A'), { column: 1, ...linePanel('B') }];
     const [, plain] = groupsOf(figure(panels, { legend: 'none' }));
     const [, beside] = groupsOf(figure(panels, { legend: 'right' }));
@@ -64,9 +67,6 @@ describe('the legend of a figure', () => {
     expect(beside!.x).toBeLessThan(plain!.x - 10);
   });
 });
-
-/** With how many paths the first swatch is drawn: a line with one, a hatched box with its outline and its hatching. */
-const swatchPaths = (layout: ChartLayout): number => unmarkedSketches(layout)[0]!.sketch.paths.length;
 
 describe('colour scales of a figure', () => {
   it('are each their panel\'s own, told apart by their titles', () => {

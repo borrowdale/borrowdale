@@ -24,5 +24,7 @@ describe('every recorded chart as the one panel of a figure', () => {
     const head = layout.nodes.slice(0, -1);
 
     expect(withNodes(layout, head)).toBe(withNodes(alone, alone.nodes.slice(0, head.length)));
+    // Together they are all that the chart draws, so nothing of its title or legend is missing.
+    expect(head.length + groupsOf(layout)[0]!.nodes.length).toBe(alone.nodes.length);
   });
 });

@@ -60,10 +60,12 @@ describe('the plots of a figure', () => {
   });
 
   it('take equal shares for as many columns and rows as the panels use', () => {
-    const [first, , last] = across(figure([linePanel('A'), { column: 2, ...linePanel('C') }, { row: 1, columnSpan: 3, ...linePanel('B') }])) as [number[], number[], number[]];
+    const layout = figure([linePanel('A'), { column: 2, ...linePanel('C') }, { row: 1, columnSpan: 3, ...linePanel('B') }]);
+    const [first, last] = across(layout) as [number[], number[]];
+    const [upper, , lower] = down(layout) as [number[], number[], number[]];
 
-    expect(first[0]).toBe(last[0]);
-    expect((last[1]! - last[0]!) / (first[1]! - first[0]!)).toBeGreaterThan(3);
+    expect(last[1]! - last[0]!).toBeCloseTo(first[1]! - first[0]!, 1);
+    expect(lower[1]! - lower[0]!).toBeCloseTo(upper[1]! - upper[0]!, 1);
   });
 
   it('reach from the first of the columns a panel spans to the last', () => {
