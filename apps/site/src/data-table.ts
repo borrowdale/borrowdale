@@ -1,4 +1,4 @@
-import { bumpRanks, hierarchyPath, type BumpSeries, type CellPlace, type ChartSpec, type ChartValue, type HistogramSeries, type ParallelDimension, type RelationshipSeries, type StackBaseline, type TreeNode } from '@borrowdale/charts';
+import { bumpRanks, hierarchyPath, type BumpSeries, type CellPlace, type ChartSpec, type ChartValue, type HistogramSeries, type PanelsSpec, type ParallelDimension, type RelationshipSeries, type StackBaseline, type TreeNode } from '@borrowdale/charts';
 import { escape } from './drawing';
 
 type FitMethod = NonNullable<Extract<RelationshipSeries, { display: 'regression' }>['method']>;
@@ -264,8 +264,15 @@ export function tableHtml(
   const captionTag = captionClass ? `<caption class="${escape(captionClass)}">` : '<caption>';
   return `<table>${captionTag}${escape(caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
-// A chart's numbers as a collapsed table beside it.
-export function dataTable(title: string, spec: ChartSpec) {
-  const table = tableHtml(`${title} data`, ['Series', 'Point', 'Value'], dataRows(spec), 'visually-hidden');
-  return `<details class="dashboard-code dashboard-data"><summary>View data</summary><div class="table-scroll">${table}</div></details>`;
+// A chart's numbers as a collapsed table beside it, or those of each chart of a figure, under its title.
+export function dataTable(title: string, spec: ChartSpec | PanelsSpec) {
+  const columns = ['Series', 'Point', 'Value'];
+  const { width, height } = spec;
+  const tables = 'panels' in spec
+    ? spec.panels.map(({ title: own, series, axes }, i) => {
+        const name = own ?? `Chart ${i + 1}`;
+        return `<h3>${escape(name)}</h3>${tableHtml(`${title}, ${name} data`, columns, dataRows({ width, height, series, axes }), 'visually-hidden')}`;
+      })
+    : [tableHtml(`${title} data`, columns, dataRows(spec), 'visually-hidden')];
+  return `<details class="dashboard-code dashboard-data"><summary>View data</summary><div class="table-scroll">${tables.join('')}</div></details>`;
 }

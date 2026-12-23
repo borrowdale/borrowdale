@@ -27,7 +27,7 @@ const descriptions: Record<string, string> = {
     'BorrowdaleJS text API: measure and lay out Excalifont lettering, identify missing glyphs, and render text in SVG or Canvas.',
   '/docs/fills/':
     'BorrowdaleJS fill API: generate repeatable hand-drawn line, cross-hatch and circle patterns for SVG backgrounds.',
-  '/playground/': `Explore ${examples.length} editable BorrowdaleJS examples covering charts, maps, shapes, text, patterns and native HTML component recipes.`,
+  '/playground/': `Explore ${examples.length} editable BorrowdaleJS examples covering charts, figures of several charts, maps, shapes, text, patterns and native HTML component recipes.`,
   '/examples/':
     'Explore complete BorrowdaleJS dashboards and data stories built on open datasets, from World Bank and USGS data to NASA and EIA records. Every chart includes its code.',
   '/examples/world/':
@@ -61,6 +61,7 @@ export function checkOrigin(origin: string) {
 }
 const kinds: Record<Category, string> = {
   charts: 'Chart',
+  panels: 'Multi-panel',
   maps: 'Map',
   shapes: 'Shape',
   text: 'Text',
@@ -87,7 +88,7 @@ export function metadata(
   const description = missing
     ? 'This BorrowdaleJS page could not be found. Browse the documentation, playground or complete examples.'
     : example
-      ? `Edit the ${example.name.replaceAll('-', ' ')} ${example.category} example with BorrowdaleJS. Change JavaScript and see the live SVG or HTML preview.`
+      ? `Edit the ${example.name.replaceAll('-', ' ')} ${example.category === 'panels' ? 'multi-panel' : example.category} example with BorrowdaleJS. Change JavaScript and see the live SVG or HTML preview.`
       : (descriptions[clean] ?? findStory(clean)?.description ?? 'Explore BorrowdaleJS documentation and examples.');
   let canonical: string | undefined;
   if (origin) {
