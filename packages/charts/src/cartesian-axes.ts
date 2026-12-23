@@ -56,6 +56,7 @@ export function placeAxis(scaled: ScaledAxis, plot: [number, number], data: [num
 }
 
 type Side = 'bottom' | 'left' | 'right';
+const SIDE_OF: Record<AxisKey, Side> = { x: 'bottom', y: 'left', y2: 'right' };
 
 /** An axis as drawn at one side of the plot: its labels, measured once. */
 export interface Guide {
@@ -91,11 +92,10 @@ export interface Reserve {
 }
 
 export function reserveFor([below, ...sides]: Guides): Reserve {
-  const shown = sides.filter((side) => !side.axis.hidden);
   return {
-    bottom: below.axis.hidden ? 0 : below.depth,
-    up: Math.max(0, ...shown.map((side) => side.ends.up)),
-    down: Math.max(0, ...shown.map((side) => side.ends.down)),
+    bottom: below.depth,
+    up: Math.max(0, ...sides.map((side) => side.ends.up)),
+    down: Math.max(0, ...sides.map((side) => side.ends.down)),
   };
 }
 
@@ -110,7 +110,6 @@ const NO_ENDS: Extent = { left: 0, right: 0, up: 0, down: 0 };
  * need, which leaves room to spare for all but the end ones. A `bare` axis has no labels and takes no room.
  */
 export function guide(
-  side: Side,
   key: AxisKey,
   scaled: ScaledAxis,
   drawing: Drawing,
@@ -118,11 +117,11 @@ export function guide(
   bare: boolean,
 ): Guide {
   const axis: CheckedAxis = scaled.axis;
-  if (bare) return { side, key, axis, bare, labels: [], reach: 0, room: 0, ends: NO_ENDS, halves: [], style: {}, depth: 0 };
+  const side = SIDE_OF[key];
+  if (axis.hidden || bare) return { side, key, axis, bare, labels: [], reach: 0, room: 0, ends: NO_ENDS, halves: [], style: {}, depth: 0 };
   const labels = scaled.type === 'band' ? scaled.axis.categories : scaled.scale.labels;
   const angle = axis.labelAngle;
   const [first, last] = [labels[0] ?? '', labels.at(-1) ?? ''];
-  const shown = (ends: Extent): Extent => (axis.hidden ? NO_ENDS : ends);
   if (angle === 0) {
     const widest = Math.max(0, ...labels.map((label) => drawing.width(label)));
     const reach = side === 'bottom' ? line : widest;
@@ -135,7 +134,7 @@ export function guide(
     const room = SIDES[side].room(widest, line);
     const halves = labels.map((label) => (side === 'bottom' ? drawing.width(label) / 2 : line / 2));
     const depth = depthOf(reach, axis, line);
-    return { side, key, axis, bare, labels, reach, room, ends: shown(ends), halves, style: {}, depth };
+    return { side, key, axis, bare, labels, reach, room, ends, halves, style: {}, depth };
   }
   const style = labelStyle(side, angle);
   const extents = labels.map((label) => drawing.extent(label, style));
@@ -162,7 +161,7 @@ export function guide(
   const halves = extents.map((extent) =>
     side === 'bottom' ? Math.max(extent.left, extent.right) : Math.max(extent.up, extent.down),
   );
-  return { side, key, axis, bare, labels, reach, room, ends: shown(ends), halves, style, depth: depthOf(reach, axis, line) };
+  return { side, key, axis, bare, labels, reach, room, ends, halves, style, depth: depthOf(reach, axis, line) };
 }
 
 /** How a rotated label is anchored at its tick: ending there on the left of it, starting there on the right. */
@@ -324,7 +323,7 @@ const LABEL_ROUNDING = 0.005;
 export function fitBandEnds(plot: Rect, guide: Guide, rect: Rect): { plot: Rect; lacks: NoRoom | undefined } {
   const { axis, labels, halves, room, side } = guide;
   // Rotated labels already reserve their whole reach past the ends, as `ends`.
-  if (axis.type !== 'band' || axis.hidden || guide.bare || axis.labelAngle !== 0) {
+  if (axis.type !== 'band' || labels.length === 0 || axis.labelAngle !== 0) {
     return { plot, lacks: undefined };
   }
   const [start, end] = side === 'bottom' ? (['left', 'right'] as const) : (['top', 'bottom'] as const);

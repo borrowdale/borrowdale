@@ -2,13 +2,14 @@
 // line up, then draws every panel in its place.
 import { ownOptions } from '@borrowdale/core/internal';
 import { excalifont } from '@borrowdale/text';
-import { cartesianPlot, type Asked, type CartesianPlot } from './cartesian.js';
+import { drawPlot, placeChart, type PlacedChart } from './cartesian.js';
+import { fitPlot, measurePlot, type Asked } from './cartesian-fit.js';
 import { encodingOf } from './color-axis.js';
 import type { ColorScale } from './color-scale.js';
 import { checkPanels, labelCounter, sameSpan, TRACK_NAMES, type CheckedPanel, type CheckedPanels, type Place, type SharedAxis } from './check-panels.js';
 import { inPanel } from './panel-errors.js';
 import { Drawing } from './drawing.js';
-import { aChart, evenly, furthest, GAP, PAD, type Rect } from './frame.js';
+import { aChart, furthest, GAP, PAD, type Rect } from './frame.js';
 import { LAYOUT_OPTIONS, layoutSystem } from './layout.js';
 import { colorItem, entryItem, noValueItem, placeLegend, type PlacedLegend } from './legend.js';
 import { drawTitle, finished } from './page.js';
@@ -38,12 +39,13 @@ export function layoutPanels(spec: PanelsSpec, options: LayoutChartOptions = {})
   legend.draw();
 
   const panels = figure.panels.map((panel): Panel => {
-    const own = drawing.beside(panel.chart);
+    const { chart } = panel;
+    const own = drawing.beside(chart);
     return {
       checked: panel,
       drawing: own,
       head: panel.title === undefined ? 0 : drawing.lineHeight() + GAP,
-      plot: panel.chart.system === 'cartesian' ? cartesianPlot(own, panel.chart) : undefined,
+      plot: chart.system === 'cartesian' ? inPanel(panel, () => placeChart(own, chart)) : undefined,
     };
   });
   const cells = fitGrid(figure, panels, legend.rest);
@@ -60,8 +62,8 @@ export function layoutPanels(spec: PanelsSpec, options: LayoutChartOptions = {})
         layoutSystem(own, chart, inside, entries);
         return inside;
       }
-      const fitted = plot.fit(inside, asked);
-      plot.draw(fitted, entries.map(({ paint }) => paint));
+      const fitted = fitPlot(plot, inside, asked);
+      drawPlot(plot, fitted, entries.map(({ paint }) => paint));
       return fitted.plot;
     });
     if (title !== undefined) {
@@ -104,7 +106,7 @@ interface Panel {
   /** The height of its title, with the gap under it. */
   head: number;
   /** Its plot, when it has x and y axes. */
-  plot: CartesianPlot | undefined;
+  plot: PlacedChart | undefined;
 }
 
 const hundredths = (value: number): number => Math.round(value * 100) / 100;
@@ -152,7 +154,7 @@ function fitGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect): C
     panels.forEach(({ checked, head, plot }, i) => {
       if (!plot) return;
       const box = localBox(cells[i]!.box);
-      const { plot: measured, guides } = inPanel(checked, () => plot.measure(box, cells[i]!.asked));
+      const { plot: measured, guides } = inPanel(checked, () => measurePlot(plot, box, cells[i]!.asked));
       count(checked.path, guides.reduce((sum, { labels }) => sum + labels.length, 0));
       const needs: Rect = { left: measured.left - box.left, right: box.right - measured.right, top: measured.top - box.top + head, bottom: box.bottom - measured.bottom };
       for (const side of SIDES) {
@@ -181,9 +183,8 @@ function layGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect, ro
       box: boxes[i]!,
       asked: {
         least: { left: roomOn('left'), right: roomOn('right'), top: roomOn('top') - head, bottom: roomOn('bottom') },
-        scales: { x: x?.scale, y: y?.scale },
         reach: { left: x?.reach.left ?? 0, right: x?.reach.right ?? 0, top: y?.reach.top ?? 0, bottom: y?.reach.bottom ?? 0 },
-        bare: { x: x?.labelled.get(i) === false, y: y?.labelled.get(i) === false },
+        shared: { x: x && { scale: x.scale, bare: !x.labelled.get(i) }, y: y && { scale: y.scale, bare: !y.labelled.get(i) } },
       },
     };
   });
@@ -226,9 +227,9 @@ function measureShared({ key, members }: SharedAxis, panels: readonly Panel[], b
   // Labels are read straight up or across, so only a panel whose axis is as long, in the same place, can show another's.
   const labelled = ({ at }: CheckedPanel): boolean => !sharing.some(({ checked: { at: other } }) =>
     sameSpan(other[key], at[key]) && (key === 'x' ? other.y.first > at.y.first : other.x.first < at.x.first));
-  const axis = sharing[0]!.plot.axis(key);
+  const axis = sharing[0]!.plot.chart[key];
   const extents = sharing.flatMap(({ checked, plot }) => inPanel(checked, () => {
-    const extent = plot.extent(key);
+    const extent = plot.extents[key];
     // An end that one panel fixes holds for the data of every other, so the panel whose data pass it is named.
     if (extent && axis.type !== 'band') assertWithin(axis, extent);
     return extent ?? [];
@@ -239,7 +240,7 @@ function measureShared({ key, members }: SharedAxis, panels: readonly Panel[], b
     key,
     scale: axis.type === 'band' ? undefined
       : inPanel(sharing[0]!.checked, () => scaleOf(axis, extents.length > 0 ? [Math.min(...extents), Math.max(...extents)] : emptyExtent(axis), shortest)),
-    reach: furthest([evenly(0), ...sharing.map(({ i, plot }) => plot.reach(localBox(boxes[i]!)))]),
+    reach: furthest(sharing.flatMap(({ i, plot }) => plot.reaches(localBox(boxes[i]!)))),
     labelled: new Map(sharing.map(({ i, checked }) => [i, labelled(checked)])),
   };
 }
