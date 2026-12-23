@@ -1,8 +1,7 @@
 // The names a figure of several charts shows, each in one colour in every panel.
 import type { CheckedPanel } from './check-panels.js';
 import { inPanel } from './panel-errors.js';
-import { BY_VALUE_PAINT, LEGEND_PALETTES, listedEntries, type ListedEntry } from './layout.js';
-import type { LegendEntry } from './legend.js';
+import { BY_VALUE_PAINT, LEGEND_PALETTES, listedEntries, type ListedEntry, type PaintedEntry } from './layout.js';
 import { ownPaint, pairAt, type Paint } from './palette.js';
 import { fail, show } from './read.js';
 
@@ -10,9 +9,6 @@ import { fail, show } from './read.js';
 interface PanelEntry extends ListedEntry {
   panel: CheckedPanel;
 }
-
-/** An entry with its colour and hatching: one of a series coloured by value is never shown. */
-export type PaintedEntry = ListedEntry & LegendEntry;
 
 /** The entries of each panel, painted: a name takes the next colour where it first appears, and keeps it in every panel. */
 export function paintNames(panels: readonly CheckedPanel[]): PaintedEntry[][] {

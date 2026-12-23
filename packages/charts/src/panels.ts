@@ -4,20 +4,18 @@ import { ownOptions } from '@borrowdale/core/internal';
 import { excalifont } from '@borrowdale/text';
 import { drawPlot, placeChart, type PlacedChart } from './cartesian.js';
 import { fitPlot, measurePlot, type Asked } from './cartesian-fit.js';
-import { encodingOf } from './color-axis.js';
 import type { ColorScale } from './color-scale.js';
 import { checkPanels, labelCounter, sameSpan, TRACK_NAMES, type CheckedPanel, type CheckedPanels, type Place, type SharedAxis } from './check-panels.js';
 import { inPanel } from './panel-errors.js';
 import { Drawing } from './drawing.js';
 import { aChart, furthest, GAP, PAD, type Rect } from './frame.js';
-import { LAYOUT_OPTIONS, layoutSystem } from './layout.js';
-import { colorItem, entryItem, noValueItem, placeLegend, type PlacedLegend } from './legend.js';
+import { lacksValues, LAYOUT_OPTIONS, layoutSystem, type PaintedEntry } from './layout.js';
+import { colorItem, placeEntries, type PlacedLegend } from './legend.js';
 import { drawTitle, finished } from './page.js';
-import { paintNames, type PaintedEntry } from './panel-names.js';
+import { paintNames } from './panel-names.js';
 import { fail } from './read.js';
 import { assertWithin, emptyExtent, scaleOf, type Scale } from './scale.js';
 import type { ChartLayout, LayoutChartOptions, PanelsSpec } from './types.js';
-import type { CheckedSeries } from './validate.js';
 
 // How often the room of the rows and columns is measured. It only ever grows, and in random figures it settled
 // within 5 rounds.
@@ -84,19 +82,13 @@ function placeFigureLegend(drawing: Drawing, figure: CheckedPanels, names: reado
   const entries = new Map<string, PaintedEntry>();
   // Panels that share their colours have the same scale: the first of them stands for it.
   const scales = new Map<ColorScale, CheckedPanel>();
-  let missing = false;
   figure.panels.forEach((panel, i) => {
     for (const entry of panel.namesInLegend ? names[i]! : []) if (!entry.byValue && !entries.has(entry.name)) entries.set(entry.name, entry);
-    const { color, series } = panel.chart;
+    const { color } = panel.chart;
     if (color && !scales.has(color)) scales.set(color, panel);
-    missing ||= (series as readonly CheckedSeries[]).some((entry) => encodingOf(entry)?.missing);
   });
-  const count = entries.size + scales.size + (missing ? 1 : 0);
-  return placeLegend(drawing, rect, figure.legend, count >= 2 || scales.size > 0 ? 'top' : 'none', (row) => [
-    ...[...entries.values()].map((entry) => entryItem(drawing, entry, row)),
-    ...[...scales].map(([scale, panel]) => inPanel(panel, () => colorItem(drawing, scale, row))),
-    ...(missing ? [noValueItem(drawing)] : []),
-  ]);
+  const colorItems = [...scales].map(([scale, panel]) => (row: number) => inPanel(panel, () => colorItem(drawing, scale, row)));
+  return placeEntries(drawing, rect, figure.legend, [...entries.values()], colorItems, figure.panels.some(({ chart }) => lacksValues(chart)));
 }
 
 /** A panel being laid out. */
