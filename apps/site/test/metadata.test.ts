@@ -24,6 +24,7 @@ it('provides specific metadata and valid structured data on every static page', 
 it.each([
   ['/docs/charts/', 'cartesian, polar, statistical, financial'],
   ['/docs/charts/', 'contour, vector, graph and parallel charts, heatmaps and word clouds'],
+  ['/docs/geo/', 'coloured by value or in groups'],
   ['/docs/getting-started/', 'Install BorrowdaleJS from npm'],
   ['/docs/getting-started/', 'in Node.js 22 or later'],
   ['/examples/world/', 'with a fitted income and longevity curve'],

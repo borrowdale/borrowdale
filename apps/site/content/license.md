@@ -40,6 +40,10 @@ The country map of `@borrowdale/geo`, which the gallery's world maps draw, is ma
 
 - **Natural Earth:** 1:110m countries, version 5.1.2, in the public domain. The map follows Natural Earth in drawing countries by who controls them, with one change: Crimea belongs to Ukraine. [Terms of use](https://www.naturalearthdata.com/about/terms-of-use/).
 
+The gallery's map of life expectancy colours the countries of the bundled map.
+
+- **World Bank:** life expectancy at birth in 2024 (SP.DYN.LE00.IN), World Development Indicators, retrieved on 23 December 2026, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The map uses the 170 countries and territories it has a shape and a value for, rounded to one decimal. [Dataset source](https://datacatalog.worldbank.org/infrastructure-data/search/dataset/0037712/world-development-indicators).
+
 ## Data stories
 
 Each data story's page names its source and method, and its source archive includes them.

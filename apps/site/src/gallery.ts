@@ -190,6 +190,7 @@ const maps: Example[] = mapExamples.map((e) => ({
   name: e.name,
   category: 'maps',
   tag: e.spec.projection?.type ?? 'equalEarth',
+  families: [e.spec.projection?.type ?? 'equalEarth', ...new Set((e.spec.series ?? []).map((s) => s.type))],
   render: (renderer) => map(mapSpec(e), renderer),
 }));
 const texts: Example[] = textCases.map((e) => ({
