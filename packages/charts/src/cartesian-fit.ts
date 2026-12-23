@@ -1,5 +1,5 @@
 // Finds the plot of a chart with x and y axes: what is left of its box once the labels of its axes and its marks
-// have their room. It measures and draws nothing, so a figure can fit all its panels before it draws one.
+// have their room. It only measures, and draws nothing, so a figure can fit all its panels before it draws one.
 import {
   fitBandEnds,
   guide,
@@ -122,7 +122,7 @@ function findPlot({ drawing, chart, extents }: FittableChart, rect: Rect, { leas
     return { rect, plot, data, x, y, y2, guides: [below, left, ...(right ? [right] : [])], lacks };
   };
   // A linear axis' labels are its ticks', and those depend on the plot's size. So room is reserved
-  // for ticks over the whole chart first, then again, once, for the plot's own ticks should they
+  // for ticks over the whole box first, then again, once, for the plot's own ticks should they
   // reach further, which only rotated labels can.
   const [width, height] = [rect.right - rect.left, rect.bottom - rect.top];
   const first = reserveFor([

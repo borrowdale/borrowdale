@@ -1,6 +1,5 @@
 // The names a figure of several charts shows, each in one colour in every panel.
 import type { CheckedPanel } from './check-panels.js';
-import { inPanel } from './panel-errors.js';
 import { BY_VALUE_PAINT, LEGEND_PALETTES, listedEntries, type ListedEntry, type PaintedEntry } from './layout.js';
 import { ownPaint, pairAt, type Paint } from './palette.js';
 import { fail, show } from './read.js';
@@ -12,7 +11,7 @@ interface PanelEntry extends ListedEntry {
 
 /** The entries of each panel, painted: a name takes the next colour where it first appears, and keeps it in every panel. */
 export function paintNames(panels: readonly CheckedPanel[]): PaintedEntry[][] {
-  const listed = panels.map((panel) => inPanel(panel, () => listedEntries(panel.chart)).map((entry): PanelEntry => ({
+  const listed = panels.map((panel) => listedEntries(panel.chart).map((entry): PanelEntry => ({
     ...entry, panel, path: `${panel.path}.${entry.path}`, colorPath: `${panel.path}.${entry.colorPath}`, style: { ...panel.chart.style, ...entry.style },
   })));
   const named = new Map<string, PanelEntry[]>();

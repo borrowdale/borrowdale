@@ -1,7 +1,7 @@
 // What the panels of a figure share: the scale of an axis, or of their colours. An option that one of them gives holds
 // for all of them, and what they give has to agree.
 import { checkXYAxis, type CheckedBandAxis, type CheckedLinearAxis } from './check-axis.js';
-import type { CheckedPanel, GivenPanel, SharedAxis } from './check-panels.js';
+import type { CheckedPanel, GivenPanel, GridAxis, SharedAxis } from './check-panels.js';
 import { checkColorAxis, COLOR_AXIS_KEYS, colorsOfAll } from './color-axis.js';
 import { inPanel } from './panel-errors.js';
 import { fail, fields, oneOf, show, type Check } from './read.js';
@@ -110,12 +110,14 @@ function handOn(axes: readonly GivenAxis[], option: string): void {
 }
 
 /** Gives every panel of a group the options of the shared axis that one of them has. */
-export function shareOptions(key: 'x' | 'y', panels: readonly GivenPanel[]): void {
+export function shareOptions(key: GridAxis, panels: readonly GivenPanel[]): void {
   const axes = panels.map((panel) => givenAxis(panel, `axes.${key}`, (panel.chart.axes as Record<string, unknown>)[key], checkXYAxis));
   for (const [field, { option, rule }] of Object.entries(SHARING)) {
     if (rule !== 'own') assertAgree(rule === 'same' ? axes : axes.filter(gives(option)), option, field);
   }
-  for (const { option, rule } of Object.values(SHARING)) if (rule === 'once') handOn(axes, option);
+  for (const { option, rule } of Object.values(SHARING)) {
+    if (rule === 'once') handOn(axes, option);
+  }
   for (const { panel, raw } of axes) panel.chart.axes = { ...(panel.chart.axes as object), [key]: raw };
 }
 
@@ -161,12 +163,12 @@ export function assertTitledScales(panels: readonly CheckedPanel[]): void {
   const scales = new Set(colored.map(({ chart }) => chart.color)).size;
   const untitled = colored.find(({ chart }) => chart.color!.title === undefined);
   if (scales > 1 && untitled) {
-    fail(`${untitled.path}.colorAxis.title`, `is missing: the legend shows ${scales} colour scales, which only titles tell apart. Or share one, with share.color`);
+    fail(`${untitled.path}.colorAxis.title`, `is missing: the legend shows ${scales} colour scales, so give each a title, or share one scale with share.color`);
   }
 }
 
 /** Fails unless panels that share a band axis make each category as wide. */
-export function assertSameWeights(key: 'x' | 'y', panels: readonly CheckedPanel[]): void {
+export function assertSameWeights(key: GridAxis, panels: readonly CheckedPanel[]): void {
   const weightsOf = ({ chart }: CheckedPanel) => {
     const axis = chart.system === 'cartesian' ? chart[key] : undefined;
     return axis?.type === 'band' ? axis.weights : undefined;

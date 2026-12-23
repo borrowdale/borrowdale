@@ -19,7 +19,7 @@ const DEFAULT_GAP = 12;
 // and one of parallel axes 12,000, more than a figure takes.
 const MAX_LABELS = 10_000;
 
-const PLACE_KEYS = ['column', 'row', 'columnSpan', 'rowSpan', 'title', 'legend', 'style'] as const;
+const PANEL_KEYS = ['column', 'row', 'columnSpan', 'rowSpan', 'title', 'legend', 'style'] as const;
 /** What a chart sets and a panel may not. */
 const FIGURE_KEYS = ['width', 'height', 'seed', 'fontSize'] as const;
 
@@ -29,8 +29,11 @@ interface Span {
   last: number;
 }
 
-/** A panel's place in the grid: its columns, along x, and its rows, along y. */
-export type Place = Record<'x' | 'y', Span>;
+/** The two ways across a grid: its columns lie along x, and its rows along y. */
+export type GridAxis = 'x' | 'y';
+
+/** A panel's place in the grid: its columns and its rows. */
+export type Place = Record<GridAxis, Span>;
 
 /** What the spec calls the tracks along each axis. */
 export const TRACK_NAMES = { x: { one: 'column', many: 'columns' }, y: { one: 'row', many: 'rows' } } as const;
@@ -54,13 +57,13 @@ export interface CheckedPanel extends Omit<GivenPanel, 'chart'> {
 
 /** An axis with one scale in several panels, by their places in `panels`. */
 export interface SharedAxis {
-  key: 'x' | 'y';
+  key: GridAxis;
   members: number[];
 }
 
 export interface CheckedPanels extends CheckedChartBase {
   /** The share of the plots' room that each column, along x, and each row, along y, takes. */
-  shares: Record<'x' | 'y', number[]>;
+  shares: Record<GridAxis, number[]>;
   gap: number;
   panels: CheckedPanel[];
   /** The axes that several panels share. */
@@ -74,7 +77,7 @@ export function checkPanels(spec: PanelsSpec, font: Font): CheckedPanels {
   const base = readChartBase(r, font);
   const share = r.optional('share', checkShare) ?? { x: undefined, y: undefined, color: undefined };
   const gap = r.optional('gap', number(0, MAX_GAP)) ?? DEFAULT_GAP;
-  const given = r.required('panels', list(1, MAX_PANELS, (path, raw) => checkPlace(path, raw, base)));
+  const given = r.required('panels', list(1, MAX_PANELS, (path, raw) => readPanel(path, raw, base)));
   const shares = { x: readShares(r, 'x', given), y: readShares(r, 'y', given) };
   assertApart(given);
   const shared = groupsOf(given, share);
@@ -90,27 +93,30 @@ export function checkPanels(spec: PanelsSpec, font: Font): CheckedPanels {
   return { ...base, shares, gap, panels, shared };
 }
 
-function checkPlace(path: string, raw: unknown, base: CheckedChartBase): GivenPanel {
+/** Reads a panel: its place, title and style. What its chart shows is only copied. */
+function readPanel(path: string, raw: unknown, base: CheckedChartBase): GivenPanel {
   const r = fields(path, raw);
   const set = FIGURE_KEYS.find((key) => r.has(key));
-  if (set) fail(`${path}.${set}`, `is not allowed: the figure's own ${set} holds for every panel`);
-  r.allow([...PLACE_KEYS, ...CONTENT_KEYS]);
+  if (set) fail(`${path}.${set}`, `is not allowed: ${set} is an option of the figure, not of a panel`);
+  r.allow([...PANEL_KEYS, ...CONTENT_KEYS]);
   const span = (one: 'column' | 'row'): Span => {
     const first = r.optional(one, integer(0, MAX_PANELS - 1)) ?? 0;
     return { first, last: first + (r.optional(`${one}Span`, integer(1, MAX_PANELS)) ?? 1) - 1 };
   };
   const at = { x: span('column'), y: span('row') };
-  const legend = r.optional('legend', (legendPath, value) => (value === 'none' ? value : fail(legendPath, `can only be "none", got ${show(value)}: the figure has one legend`)));
+  const legend = r.optional('legend', (legendPath, value) => (value === 'none' ? value : fail(legendPath, `must be "none" or left out, got ${show(value)}: the figure has one legend`)));
   const chart: GivenContents = Object.fromEntries(CONTENT_KEYS.map((key) => [key, r.optional(key, (_path, value) => value)]));
   const origins = new Map<string, string>();
   // The figure's style lies under the panel's.
   const own = r.optional('style', checkStyle) ?? {};
-  for (const key of Object.keys(base.style)) if (!(key in own)) origins.set(`style.${key}`, `style.${key}`);
-  return { path, at, style: { ...base.style, ...own }, title: r.optional('title', text()), namesInLegend: legend === undefined, chart, origins };
+  for (const key of Object.keys(base.style)) {
+    if (!(key in own)) origins.set(`style.${key}`, `style.${key}`);
+  }
+  return { path, at, style: { ...base.style, ...own }, title: r.optional('title', text()), namesInLegend: legend === undefined, chart, origins, figure: base };
 }
 
 /** The shares of the columns or rows: those given, which must be enough for every panel, or equal ones for as many as the panels take. */
-function readShares(r: Fields, key: 'x' | 'y', panels: readonly GivenPanel[]): number[] {
+function readShares(r: Fields, key: GridAxis, panels: readonly GivenPanel[]): number[] {
   const { one, many } = TRACK_NAMES[key];
   const given = r.optional(many, list(1, MAX_PANELS, number(MIN_WEIGHT, MAX_WEIGHT)));
   const most = given?.length ?? MAX_PANELS;
@@ -153,7 +159,7 @@ export function labelCounter(): (path: string, count: number) => void {
   let labels = 0;
   return (path, count) => {
     labels += count;
-    if (labels > MAX_LABELS) fail(`${path}.axes`, `have at least ${labels} categories and ticks with those of the panels before it, more than ${MAX_LABELS}`);
+    if (labels > MAX_LABELS) fail(`${path}.axes`, `bring the figure to at least ${labels} categories and ticks, more than the ${MAX_LABELS} it may have`);
   };
 }
 

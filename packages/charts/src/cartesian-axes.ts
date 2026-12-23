@@ -318,7 +318,7 @@ const LABEL_ROUNDING = 0.005;
  * centred on their bands, so the first and last shown can reach past the ends of the axis. Each time
  * the plot is narrowed by what they still reach out, which narrows the bands and moves the labels out
  * again, but by less, until they fit. `lacks` says what there is no room for: the labels, where they never
- * fit, or the plot, which a lone label wider than the chart leaves none first.
+ * fit, or the plot, where a lone label wider than the chart uses up its room before that.
  */
 export function fitBandEnds(plot: Rect, guide: Guide, rect: Rect): { plot: Rect; lacks: NoRoom | undefined } {
   const { axis, labels, halves, room, side } = guide;

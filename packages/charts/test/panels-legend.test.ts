@@ -119,9 +119,9 @@ describe('colour scales of a figure', () => {
 /** Panels, the second under the first, and the error a figure of them throws. */
 const refused: [what: string, first: PanelSpec, second: PanelSpec, options: object, path: string, problem: string][] = [
   ['two scales, one without a title', heat('N', [0, 1], { title: 'North' }), heat('S', [0, 2]), {}, 'panels[1].colorAxis.title',
-    'is missing: the legend shows 2 colour scales, which only titles tell apart. Or share one, with share.color'],
+    'is missing: the legend shows 2 colour scales, so give each a title, or share one scale with share.color'],
   ['two scales without titles, one of a panel that keeps its names out', heat('N', [10, 20]), { legend: 'none', ...heat('S', [1000, 2000]) }, {}, 'panels[0].colorAxis.title',
-    'is missing: the legend shows 2 colour scales, which only titles tell apart. Or share one, with share.color'],
+    'is missing: the legend shows 2 colour scales, so give each a title, or share one scale with share.color'],
   ['shared options that differ', heat('N', [0, 1], { max: 5 }), heat('S', [0, 2], { max: 6 }), shareColor, 'panels[1].colorAxis.max', 'is 6, but panels[0].colorAxis.max is 5: they share one scale'],
   ['shared schemes that differ', heat('N', [0, 1], { scheme: 'viridis' }), heat('S', [0, 2], { stops: ['#fff', '#000'] }), shareColor, 'panels[0].colorAxis',
     'cannot combine scheme and stops, with panels[1].colorAxis.stops'],

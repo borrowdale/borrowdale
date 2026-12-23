@@ -323,8 +323,8 @@ const refused: [what: string, panels: unknown[], options: object, path: string, 
   ['two panels in one cell', [{ columnSpan: 2, ...linePanel('A') }, { column: 1, ...linePanel('B') }], {}, 'panels[1]', 'takes column 1, row 0, which panels[0] takes too'],
   ['a panel past the last row', [{ row: 1, ...linePanel('A') }], { rows: [1] }, 'panels[0].row', 'takes it to row 1, past row 0, the last in rows'],
   ['a panel past the most columns', [{ column: 60, columnSpan: 60, ...linePanel('A') }], {}, 'panels[0].columnSpan', 'takes it to column 119, past column 99, the last a figure can have'],
-  ['a size in a panel', [{ width: 9, ...linePanel('A') }], {}, 'panels[0].width', "is not allowed: the figure's own width holds for every panel"],
-  ['a legend in a panel', [{ legend: 'top', ...linePanel('A') }], {}, 'panels[0].legend', 'can only be "none", got "top": the figure has one legend'],
+  ['a size in a panel', [{ width: 9, ...linePanel('A') }], {}, 'panels[0].width', 'is not allowed: width is an option of the figure, not of a panel'],
+  ['a legend in a panel', [{ legend: 'top', ...linePanel('A') }], {}, 'panels[0].legend', 'must be "none" or left out, got "top": the figure has one legend'],
   ['an unknown key in a panel', [{ colum: 1, ...linePanel('A') }], {}, 'panels[0]', 'has an unknown key, "colum"'],
   ['series beside the panels', [linePanel('A')], { series: [] }, '', 'unknown key "series"'],
   ['no panels', [], {}, 'panels', 'must have 1 to 100 entries, got 0'],
@@ -333,17 +333,17 @@ const refused: [what: string, panels: unknown[], options: object, path: string, 
   ['a mistake in the chart of a panel', [linePanel('A'), { row: 1, ...linePanel('B', { min: 'low' as unknown as number }) }], {}, 'panels[1].axes.x.min', 'must be a number from -1e15 to 1e15, got "low"'],
   ['a style of the figure that hides the colours of a panel', [barPanel('A', ['a'], [1]), { row: 1, axes: { x: { type: 'band', categories: ['a'] }, y: { type: 'band', categories: ['b'] } }, series: [{ type: 'heatmap', name: 'H', data: [['a', 'b', 1]] }] }],
     { style: { fill: '#f00' } }, 'style.fill', 'is not allowed: series[0] is coloured by value, through the colour axis, in panels[1]'],
-  ['plots without room', [linePanel('A'), { column: 1, ...linePanel('B') }], { width: 60 }, '', 'a 60 × 400 chart leaves no room for the plots of its 2 columns'],
-  ['a panel without room', [linePanel('A'), { row: 1, ...linePanel('B') }], { rows: [40, 1], height: 260 }, 'panels[1]', 'cannot be drawn: a 600 × 260 chart leaves no room for the plot after its title, legend and labels'],
+  ['plots without room', [linePanel('A'), { column: 1, ...linePanel('B') }], { width: 60 }, '', 'a 60 × 400 figure leaves no room for the plots of its 2 columns'],
+  ['a panel without room', [linePanel('A'), { row: 1, ...linePanel('B') }], { rows: [40, 1], height: 260 }, 'panels[1]', 'cannot be drawn: a 600 × 260 figure leaves no room for the plot after its title, legend and labels'],
   ['a panel whose span takes it past the last column', [{ columnSpan: 3, ...linePanel('A') }], { columns: [1, 1] }, 'panels[0].columnSpan', 'takes it to column 2, past column 1, the last in columns'],
   // The minimum of the shared axis on the left has no part in it.
   ['a second y axis beside a shared one', [barPanel('A', ['a'], [1], { min: 0 }), { column: 1, ...secondAxis }], { share: { y: 'row' } }, 'panels[1].axes.y2.max', 'must be greater than min (12), got 9'],
   ['a stream past the most an axis shows', [linePanel('A'), { row: 1, ...stream }], {}, 'panels[1].axes.y.baseline', 'is "silhouette", but its streams reach -1500000000000000, past ±1e15'],
   // On a shared axis every panel keeps the room that the marks of any of them need.
-  ['points too large for a shared axis, in the first panel', [largePoints, { row: 1, ...points }], { ...shareX, width: 80 }, 'panels[0].series[0].symbolSize', 'is 60, which leaves no room for the plot in an 80 × 400 chart'],
-  ['points too large for a shared axis, in the second panel', [points, { row: 1, ...largePoints }], { ...shareX, width: 80 }, 'panels[1].series[0].symbolSize', 'is 60, which leaves no room for the plot in an 80 × 400 chart'],
-  ['points too large for a narrower panel that shares their axis', [{ columnSpan: 2, ...largePoints }, { row: 1, ...points }], { ...shareX, width: 190 }, 'panels[0].series[0].symbolSize', 'is 60, which leaves no room for the plot in a 190 × 400 chart'],
-  ['an arrow and a point too large together for a shared axis', [arrowAndPoint, { row: 1, ...points }], { ...shareX, width: 140 }, 'panels[0].series[0].maxLength', 'is 60, which leaves no room for the plot in a 140 × 400 chart'],
+  ['points too large for a shared axis, in the first panel', [largePoints, { row: 1, ...points }], { ...shareX, width: 80 }, 'panels[0].series[0].symbolSize', 'is 60, which leaves no room for the plot in an 80 × 400 figure'],
+  ['points too large for a shared axis, in the second panel', [points, { row: 1, ...largePoints }], { ...shareX, width: 80 }, 'panels[1].series[0].symbolSize', 'is 60, which leaves no room for the plot in an 80 × 400 figure'],
+  ['points too large for a narrower panel that shares their axis', [{ columnSpan: 2, ...largePoints }, { row: 1, ...points }], { ...shareX, width: 190 }, 'panels[0].series[0].symbolSize', 'is 60, which leaves no room for the plot in a 190 × 400 figure'],
+  ['an arrow and a point too large together for a shared axis', [arrowAndPoint, { row: 1, ...points }], { ...shareX, width: 140 }, 'panels[0].series[0].maxLength', 'is 60, which leaves no room for the plot in a 140 × 400 figure'],
 ];
 
 /** A line of 60,000 points: a figure takes 100,000. */
@@ -377,15 +377,15 @@ describe('a figure', () => {
 
   it('counts the categories that its panels list', () => {
     expect(layingPanels(manyCategories)).toThrow(
-      new InvalidChartError('panels[10].axes', 'have at least 11000 categories and ticks with those of the panels before it, more than 10000'));
+      new InvalidChartError('panels[10].axes', 'bring the figure to at least 11000 categories and ticks, more than the 10000 it may have'));
   });
 
   it('counts the ticks that a step makes', () => {
-    expect(layingPanels(manyTicks, { height: 2000 })).toThrow(/^Invalid chart: panels\[\d+\]\.axes have at least \d+ categories and ticks/);
+    expect(layingPanels(manyTicks, { height: 2000 })).toThrow(/^Invalid chart: panels\[\d+\]\.axes bring the figure to at least \d+ categories and ticks/);
   });
 
   it('counts the categories of parallel axes', () => {
-    expect(layingPanels([parallel])).toThrow(new InvalidChartError('panels[0].axes', 'have at least 12000 categories and ticks with those of the panels before it, more than 10000'));
+    expect(layingPanels([parallel])).toThrow(new InvalidChartError('panels[0].axes', 'bring the figure to at least 12000 categories and ticks, more than the 10000 it may have'));
   });
 
   // The words of each cloud take some 180 million steps to place.
