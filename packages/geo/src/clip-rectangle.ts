@@ -9,8 +9,27 @@ import type { Frame } from './shapes.js';
 // The corners of the rectangle, clockwise on the drawing.
 const [TOP_LEFT, TOP_RIGHT, BOTTOM_RIGHT, BOTTOM_LEFT] = [0, 1, 2, 3];
 
+/**
+ * How far along the line from `a` to `b`, from 0 to 1, it comes into a rectangle and goes out of it: nowhere unless
+ * `from` < `to`.
+ */
+export function visiblePart(a: Vertex, b: Vertex, { left, top, right, bottom }: Frame): [from: number, to: number] {
+  let [from, to] = [0, 1];
+  for (const [start, end, low, high] of [[a[0], b[0], left, right], [a[1], b[1], top, bottom]] as const) {
+    if (start === end) {
+      if (start < low || start > high) return [1, 0];
+      continue;
+    }
+    const [atLow, atHigh] = [(low - start) / (end - start), (high - start) / (end - start)];
+    from = Math.max(from, Math.min(atLow, atHigh));
+    to = Math.min(to, Math.max(atLow, atHigh));
+  }
+  return [from, to];
+}
+
 /** Clips by a rectangle, whose own edges can be seen. */
-export function clipRectangle({ left, top, right, bottom }: Frame): Clip {
+export function clipRectangle(frame: Frame): Clip {
+  const { left, top, right, bottom } = frame;
   const corners: readonly Vertex[] = [[left, top], [right, top], [right, bottom], [left, bottom]];
 
   const visible = ([x, y]: Vertex): boolean => left <= x && x <= right && top <= y && y <= bottom;
@@ -19,26 +38,11 @@ export function clipRectangle({ left, top, right, bottom }: Frame): Clip {
   function edgeCrossings(a: Vertex, b: Vertex): Vertex[] {
     const [seen, sees] = [visible(a), visible(b)];
     if (seen && sees) return [];
-    const [from, to] = visiblePart(a, b);
+    const [from, to] = visiblePart(a, b, frame);
     const at = (t: number): Vertex => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
     if (seen) return [at(to)];
     if (sees) return [at(from)];
     return from < to ? [at(from), at(to)] : [];
-  }
-
-  /** How far along the line from `a` to `b`, from 0 to 1, it comes in and goes out: nowhere unless `from` < `to`. */
-  function visiblePart(a: Vertex, b: Vertex): [from: number, to: number] {
-    let [from, to] = [0, 1];
-    for (const [start, end, low, high] of [[a[0], b[0], left, right], [a[1], b[1], top, bottom]] as const) {
-      if (start === end) {
-        if (start < low || start > high) return [1, 0];
-        continue;
-      }
-      const [atLow, atHigh] = [(low - start) / (end - start), (high - start) / (end - start)];
-      from = Math.max(from, Math.min(atLow, atHigh));
-      to = Math.min(to, Math.max(atLow, atHigh));
-    }
-    return [from, to];
   }
 
   /**

@@ -1,4 +1,5 @@
 import type { ChartLayout } from '@borrowdale/charts';
+import { textBounds } from '@borrowdale/text';
 
 type Node = ChartLayout['nodes'][number];
 type SketchNode = Extract<Node, { kind: 'sketch' }>;
@@ -42,3 +43,17 @@ export function strokesAcross({ paths }: SketchNode['sketch'], across: number): 
     return numbers.every((x, i) => i % 2 === 1 || Math.abs(x - across) < 1) && Math.max(...downs) - Math.min(...downs) > 10;
   }).length;
 }
+
+/** What is written on the regions of a layout: each text, its colour and the box it takes. */
+export const written = (layout: ChartLayout) =>
+  layout.nodes.flatMap((node) => (node.kind === 'mark' ? node.nodes : [])).flatMap((node) => (node.kind === 'text' ? [{ text: node.text.text, fill: node.fill, box: textBounds(node.text) }] : []));
+
+/** What a layout draws before its regions: its legend, on a map without a title and a graticule. */
+const beforeRegions = (layout: ChartLayout): Node[] => layout.nodes.slice(0, layout.nodes.findIndex((node) => node.kind === 'mark'));
+
+/** The shapes of a legend, but for its colour ramp. */
+export const legendShapes = (layout: ChartLayout) => beforeRegions(layout).flatMap((node) => (node.kind === 'sketch' ? [node.sketch] : []));
+
+/** How far up and down each text of a legend reaches. */
+export const legendTexts = (layout: ChartLayout) => beforeRegions(layout).flatMap((node) => (node.kind === 'text' ? [textBounds(node.text)] : []))
+  .map(({ y, height }) => ({ top: y, bottom: y + height }));

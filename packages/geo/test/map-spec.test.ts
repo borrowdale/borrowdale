@@ -14,7 +14,8 @@ const drawing = (extra: object) => () => layoutMap(mapWith(extra));
 
 describe('a map spec', () => {
   it.each([
-    ['an unknown key', { legend: 'top' }, 'unknown key "legend"'],
+    ['an unknown key', { axes: {} }, 'unknown key "axes"'],
+    ['a legend with nothing to show', { legend: 'top' }, 'legend needs series: a map without any has nothing for it to show'],
     ['no map', { map: undefined }, 'map is missing'],
     ['an unknown projection', { projection: { type: 'gnomonic' } }, 'projection.type must be one of equalEarth, naturalEarth, equirectangular, mercator, orthographic, azimuthalEqualArea, conicEqualArea, got "gnomonic"'],
     ['a projection with an unknown key', { projection: { type: 'mercator', scale: 2 } }, 'projection has an unknown key, "scale"'],
@@ -47,6 +48,9 @@ describe('a map spec', () => {
     ['a colour that is none', { color: '#12' }, 'color must be'],
     ['too long a key', { key: 'k'.repeat(101) }, 'key must be a string of at most 100 characters'],
     ['no room', { width: 10, height: 10 }, 'a 10 × 10 chart leaves no room for the plot'],
+    ['a mistake in the borders before one in the sphere', { sphere: 'yes', borders: 'some' }, 'borders must be one of'],
+    ['a mistake in the sphere before one in the graticule', { graticule: 10, sphere: 'yes' }, 'sphere must be true or false'],
+    ['a mistake in the graticule before one in the colour', { color: 5, graticule: 10 }, 'graticule must be true, false or an object'],
   ])('refuses %s', (_, extra, problem) => {
     expect(drawing(extra)).toThrow(`Invalid chart: ${problem}`);
   });
@@ -57,6 +61,7 @@ describe('a map spec', () => {
     ['the flattest cone', { projection: { type: 'conicEqualArea', parallels: [-20, 21] } }],
     ['the finest graticule', { graticule: { step: [1, 1] }, fit: { west: -5, south: 52, east: 0, north: 56 } }],
     ['the coarsest graticule', { graticule: { step: [90, 90] } }],
+    ['no legend, said of a map with nothing to show in one', { legend: 'none' }],
     ['a roll left undefined', { projection: { type: 'mercator', rotate: [10, 20, undefined] } }],
     ['a box across the antimeridian', { fit: { west: 170, south: 40, east: -170, north: 60 } }],
   ])('takes %s', (_, extra) => {

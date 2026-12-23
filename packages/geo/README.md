@@ -1,8 +1,8 @@
 # @borrowdale/geo
 
-Hand-drawn maps for SVG and canvas: the outlines of GeoJSON and TopoJSON regions, laid flat in seven
-projections, a globe among them. The same map draws the same strokes: every reference map is byte for byte alike
-in Node, Chromium, Firefox and WebKit.
+Hand-drawn maps for SVG and canvas: the regions of GeoJSON and TopoJSON files, laid flat in seven projections, a globe
+among them, and coloured by value or in groups. The same map draws the same strokes: every reference map is byte
+for byte alike in Node, Chromium, Firefox and WebKit.
 
 ```sh
 npm install @borrowdale/geo @borrowdale/text
@@ -30,7 +30,7 @@ later. It writes `globe.svg`, a globe with 19° E, 47° N in the middle.
 `layoutMap(spec, options?)` returns the same `ChartLayout` as `layoutChart` in
 [`@borrowdale/charts`](../charts/README.md), and the same renderers draw it: `toSvgChart` for a string,
 `appendChart` for the DOM and `drawChart` for a canvas. This package exports them too. `options.font` is the
-font the title is measured and drawn in, Excalifont by default.
+font every text of the map is measured and drawn in, Excalifont by default.
 
 ## The spec
 
@@ -46,7 +46,11 @@ font the title is measured and drawn in, Excalifont by default.
 | `borders` | `'all'`, `'coast'`, `'none'` | `'all'` | Which outlines are drawn |
 | `sphere` | boolean | `true` | Whether the edge of the globe is drawn, and the drawing's own edge where it cuts the globe |
 | `graticule` | boolean or `{ step: [longitude, latitude] }` | `true` | Lines of longitude and latitude, every 10 degrees or every `step`, each 1 to 90 |
-| `color` | colour | a pale green | The land's colour |
+| `color` | colour | a pale green | The colour of land in no series |
+| `series` | 1 to 100 series | none | What the regions show; see [regions by value and in groups](#regions-by-value-and-in-groups) |
+| `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth` |
+| `legend` | `'top'`, `'bottom'`, `'right'`, `'none'` | see below | Where the legend stands. All but `'none'` need `series` |
+| `labels` | `'none'`, `'name'`, `'value'` | `'none'` | What is written on the regions, where it fits. `'value'` needs a `choropleth` |
 | `title`, `seed`, `fontSize`, `style` | as for a chart | as for a chart | See the [charts reference](../charts/README.md) |
 
 `fit: 'sphere'` shows the whole globe, `'map'` the regions given, and `{ west, south, east, north }` a box in
@@ -57,12 +61,13 @@ degrees: `west` and `east` from -180 to 180 and not equal, `south` and `north` f
 A border two regions share is drawn once. `borders: 'coast'` draws only the outlines where a region meets no
 other, which turns a map of countries into a map of coastlines.
 
-`style` applies to everything the map draws. Its `fill` replaces `color`, and a `fillStyle` other than `solid`
-hatches the land. With coastlines only, hatching shows where the borders left out run.
+`style` applies to everything the map draws. Its `fill` replaces `color` and the colours of groups, and a `fillStyle`
+other than `solid` hatches the regions. With coastlines only, hatching shows where the borders left out run.
 
-A region's tooltip is its name, or its id when it has no name. A region with neither has none. Each is text on one
-line of at most 1,000 characters, or a number, and no two regions may have the same id. A `key` or a `nameKey` that
-no region has is an error.
+A region's tooltip is its name, or its id when it has no name, then what it shows: its value, as in
+`Hungary: 76.7 years`, "no value", or the name of its group. A region with neither a name nor an id has no tooltip.
+Both are text on one line of at most 1,000 characters, or a number, and no two regions may have the same id. A `key`
+or a `nameKey` that no region has is an error.
 
 A graticule also has the equator and the meridians at 0°, 90° E, 90° W and 180°, whatever its step. Those meridians
 run to the poles, and the others stop at 80° north and south. With `sphere: false`, a map of the world shows the
@@ -72,6 +77,69 @@ A region's fill is seeded from the chart's `seed` and the region's id, and a lin
 positions it has. So a fill keeps its strokes when other regions change, and a line does while it stays the same line:
 a coast is one line round all of its land, and changes with any of it. A region without an id is seeded from its place
 in the list instead.
+
+## Regions by value and in groups
+
+```js
+const layout = layoutMap({
+  width: 480,
+  height: 520,
+  title: 'Life expectancy, 2024',
+  map: countries,
+  projection: { type: 'conicEqualArea', rotate: [-17, 0], parallels: [56, 68] },
+  fit: { west: 4, south: 54, east: 32, north: 71.5 },
+  borders: 'coast',
+  labels: 'name',
+  colorAxis: { type: 'linear', title: 'Years' },
+  series: [{
+    type: 'choropleth',
+    name: 'Life expectancy',
+    data: [['NOR', 83.2], ['SWE', 84.1], ['FIN', 82.3], ['DNK', 82.3], ['EST', 79.3], ['LVA', 76.4], ['LTU', 77.2]],
+  }],
+});
+```
+
+It takes the place of `layout` in the example at the top. The values are the World Bank's, in years
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+Releases add series types, so code that switches over them needs a default branch:
+
+| `type` | `data` | Draws |
+|---|---|---|
+| `choropleth` | `[id, value]` rows; `null` for no value | Each region in the colour of its value, on the colour axis |
+| `regions` | ids | A group of regions in one colour, hatched over a pale tint of it, with its name in the legend |
+
+Every series has a `name` of at most 100 characters, unique in the map, and may have a `style`, over the map's, with no
+`stroke`: a border belongs to two regions, and is drawn in the style of the map. The name of a `choropleth` is not
+shown: say what the values are in `colorAxis.title`. The series of a map have at most 100,000 rows in all.
+
+A `regions` series may have a `color`. Without one it takes the next of the palette's 28 pairs of colour and hatching,
+and a 29th such group is an error. A `fillStyle` of `solid` fills a group flat. The tint is left out where the colour is
+not a hex code.
+
+- **A row finds its region by the region's id,** as text: `1` and `'1'` are the same. An id that no region has is an
+  error that names the row: that is `unmatched: 'refuse'`, the default. For a table that covers more than the map does,
+  `unmatched: 'leave-out'` leaves such rows out.
+- **A region stands in one series at most,** and once in it.
+- **No value is drawn as such.** On a map with a `choropleth`, a region with `null`, or in no series, is hatched in
+  grey, and the legend shows it where such a region is in view. Zero is a value. On a map of groups alone, the other
+  regions keep the land's `color`.
+- **The colour axis** is that of charts, with its scales, classes, schemes and formats: see
+  [colour by value](../charts/README.md#colour-by-value). Every `choropleth` of a map shares it. On a map with one, a
+  `color` of the land, or a `fill` in the map's `style` or in the `choropleth`'s own, would hide the colours, and is an
+  error.
+- **The legend** stands at the `top` by default with a `choropleth` or two groups, and is left out otherwise. The map
+  takes the room it leaves. To put the SVG strings of several maps into one document, give each its own `idPrefix` in
+  `toSvgChart`, or their colour ramps all show the colours of the first.
+- **`labels`** writes on each region its name, or its id where it has no name; or its value, as the tooltips do. A label
+  stands in the middle of the region's largest area, or at the nearest of some 500 places tried across it, clear of the
+  region's borders and of the holes in it. It is left out where none of them has room: on a world map 800 units wide,
+  most countries are too small. It is white on a dark colour, and stands on a white plate over hatching and over a
+  colour that is not a hex code. Labels are never cut short.
+- **Regions should not overlap.** A label looks at its own region alone, so a region drawn over it can cover it. Cut a
+  country that lies inside another out of the one around it, as a hole.
+
+Not every reader can tell the colours apart: give the values in a table beside the map too.
 
 ## Projections
 
@@ -139,11 +207,14 @@ places along edges throws a plain `Error`.
 
 - **Size of a map:** at most 100,000 positions and 5,000 regions.
 - **Drawing work:** at most 400,000 units, as for a chart. A world map of the country map, 800 × 440, takes about 13%
-  of it, and about 1.3 MB of SVG.
+  of it, coloured by value or not, and about 1.3 MB of SVG; 22% with no value for any country, which hatches them all.
+  Hatching can take a map of many regions past the limit: 3,000 regions of 16 positions, with their borders, fit on a
+  1000 × 500 drawing where each has a value, but not where only 300 have one. A `regions` series with a `fillStyle` of
+  `solid` for those without a value makes them fit.
 - **Places along edges:** at most 1,000,000 added in all, to keep edges straight and to let them curve with the
-  projection: about half a second of work. That world map adds about 5,000. A small box on a detailed map adds the
-  most: 0.01° of the country map on a 1000 × 1000 drawing adds several hundred thousand in most projections, and in
-  `azimuthalEqualArea` can go past the limit.
+  projection: about half a second of work. That world map takes about 2,000 of them. A small box on a detailed map
+  adds the most: 0.01° of the country map on a 1000 × 1000 drawing adds several hundred thousand in most projections,
+  and in `azimuthalEqualArea` can go past the limit.
 - **Detail:** points less than half a unit apart on the drawing are left out, and less than 6 units apart along the
   edge of the globe and the graticule, which are smooth.
 

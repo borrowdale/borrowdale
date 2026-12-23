@@ -1,17 +1,19 @@
 // Reading a map's spec: every field checked once, with its defaults, into what the layout draws from.
 import {
-  BASE_KEYS, boolean, color, fail, fields, number, oneOf, readChartBase, shortText, show, type Check, type CheckedChartBase,
+  BASE_KEYS, boolean, color, fail, fields, number, oneOf, readChartBase, sharedColors, shortText, show,
+  type Check, type CheckedChartBase, type Fields,
 } from '@borrowdale/charts/internal';
 import type { Font } from '@borrowdale/text';
 import type { Added } from './added.js';
+import { checkMapSeries, seriesOf, type CheckedMapSeries } from './map-series.js';
 import { readMap } from './map-source.js';
 import { PROJECTION_TYPES } from './projections.js';
 import type { Fit, View } from './projection.js';
 import type { Region } from './shapes.js';
 import { wound } from './winding.js';
-import { BORDERS, type MapBorders, type MapSpec } from './types.js';
+import { BORDERS, LABELS, type MapBorders, type MapLabels, type MapSpec } from './types.js';
 
-// The colour of land that shows no value.
+// The colour of land in no series.
 const LAND = '#dfe8dc';
 // The longest name of a property or an object.
 const MAX_KEY = 100;
@@ -28,6 +30,8 @@ export interface CheckedMap extends CheckedChartBase {
   /** The steps of the graticule in degrees, or `undefined` for none. */
   graticule: readonly [longitude: number, latitude: number] | undefined;
   land: string;
+  series: readonly CheckedMapSeries[];
+  labels: MapLabels;
 }
 
 /** A pair or more of numbers, each read by its own check, the ones past `least` optional: left out or undefined. */
@@ -74,7 +78,9 @@ const checkGraticule: Check<readonly [number, number] | undefined> = (path, raw)
   return [longitude!, latitude!];
 };
 
-const KEYS = [...BASE_KEYS.filter((key) => key !== 'legend'), 'map', 'object', 'key', 'nameKey', 'projection', 'fit', 'borders', 'sphere', 'graticule', 'color'];
+const KEYS = [
+  ...BASE_KEYS, 'map', 'object', 'key', 'nameKey', 'projection', 'fit', 'borders', 'sphere', 'graticule', 'color', 'series', 'colorAxis', 'labels',
+];
 
 /** The region with its rings turned the way the projections read them: files wind them either way. */
 function turned(region: Region, added: Added): Region {
@@ -107,14 +113,36 @@ export function checkMap(spec: MapSpec, font: Font, added: Added): CheckedMap {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) fail(path, `must be sphere, map or a box, got ${show(raw)}`);
     return checkBox(path, raw);
   }) ?? (view.type === 'conicEqualArea' ? wholeMap() : { kind: 'sphere' });
+  const borders = r.optional('borders', oneOf(BORDERS)) ?? 'all';
+  const sphere = r.optional('sphere', boolean) ?? true;
+  const lines = r.has('graticule') ? r.optional('graticule', checkGraticule) : checkGraticule('graticule', true);
+  const land = r.optional('color', color);
+  const series = checkMapSeries(r, regions);
+  if (base.legend !== undefined && base.legend !== 'none' && series.length === 0) fail('legend', 'needs series: a map without any has nothing for it to show');
+  const colors = colorsOf(r, base, land, series);
+  const labels = r.optional('labels', oneOf(LABELS)) ?? 'none';
+  if (labels === 'value' && colors === undefined) fail('labels', 'is value, which needs a choropleth: without one, no region has a value');
   return {
     ...base,
+    color: colors,
     regions,
     view,
     fit,
-    borders: r.optional('borders', oneOf(BORDERS)) ?? 'all',
-    sphere: r.optional('sphere', boolean) ?? true,
-    graticule: r.has('graticule') ? r.optional('graticule', checkGraticule) : checkGraticule('graticule', true),
-    land: r.optional('color', color) ?? LAND,
+    borders,
+    sphere,
+    graticule: lines,
+    land: land ?? LAND,
+    series,
+    labels,
   };
+}
+
+/** The colours of a map's values, or `undefined` for a map with none. */
+function colorsOf(r: Fields, base: CheckedChartBase, land: string | undefined, series: readonly CheckedMapSeries[]): CheckedChartBase['color'] {
+  const encoded = seriesOf(series, 'choropleth').map(({ path, style, color: own, values }) => {
+    const given = [...values.values()].filter((value) => value !== null);
+    return { path, style, color: own, values: given, defaults: { scale: 'sequential' as const }, paints: 'fill' as const };
+  });
+  if (land !== undefined && encoded[0]) fail('color', `is not allowed: ${encoded[0].path} colours the regions by value, and one with no value is grey`);
+  return sharedColors(r, base.style, encoded, ['choropleth']);
 }
