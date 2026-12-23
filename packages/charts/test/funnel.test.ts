@@ -116,6 +116,8 @@ describe('funnels', () => {
       .toThrow('series[1].orientation is horizontal, but series[0] has the default, vertical: funnels back to back run the same way');
     expect(layingOut(pair({ orientation: 'horizontal' }, {})))
       .toThrow('series[0].orientation is horizontal, but series[1] has the default, vertical: funnels back to back run the same way');
+    expect(layingOut(pair({ orientation: 'horizontal' }, { orientation: 'vertical' })))
+      .toThrow('series[1].orientation is vertical, but series[0].orientation is horizontal: funnels back to back run the same way');
     expect(layingOut(pair({}, { display: 'pyramid' })))
       .toThrow('series[1].display is pyramid, but only funnel displays stand back to back');
   });

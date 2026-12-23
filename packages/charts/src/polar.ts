@@ -1,12 +1,12 @@
-import { markerNode } from './symbols.js';
+import { cornerOf, markerNode } from './symbols.js';
 import type { Point, Shape, SketchStyle } from '@borrowdale/core';
 import type { TextAnchor, TextBaseline } from '@borrowdale/text';
 import type { CheckedFormat, CheckedLinearAxis } from './check-axis.js';
 import { categoryIndex } from './cell-series.js';
 import { colorAxisOf, type ColorScale } from './color-scale.js';
-import { coordinate, linePath, ringsPath } from './curves.js';
+import { coordinate, ringsPath } from './curves.js';
 import type { Drawing, SeedKey } from './drawing.js';
-import { aChart, assertRoom, BAND_PADDING, GAP, type Rect } from './frame.js';
+import { BAND_PADDING, evenly, fitReaches, GAP, hasRoom, NO_PLOT, type NoRoom, type Reach, type Rect } from './frame.js';
 import {
   alignTowards,
   fitSweep,
@@ -21,9 +21,8 @@ import {
   splitArc,
   type PolarFrame,
 } from './geometry.js';
-import { loneDot, POINT_SIZE, runsOf, solid, valueCell, valueTitle } from './marks.js';
+import { loneDot, POINT_SIZE, pointLook, pointsReach, runsOf, valueCell, valueTitle } from './marks.js';
 import { GRID, GRID_WIDTH, hatched, LINE_WIDTH, type Paint } from './palette.js';
-import { fail } from './read.js';
 import { bandScale, emptyExtent, formatValue, place, PLAIN_FORMAT, scaleOf, type PlacedScale } from './scale.js';
 import { stackGroup, stackSpans, type Span } from './stack.js';
 import type { ChartNode } from './types.js';
@@ -109,6 +108,8 @@ interface PolarMark<S extends PolarSeries> {
   slot: boolean;
   /** How the legend shows it. */
   legend: 'line' | 'box';
+  /** How far its marks reach past the points of their values, on a rim that is `labelled` or not. */
+  reach: (entry: S, labelled: boolean) => Reach;
   draw: (context: PolarContext, placed: PolarPlaced<S>, paint: Paint) => void;
 }
 
@@ -118,6 +119,8 @@ const plainValues = (entry: { data: readonly (number | null)[] }): number[] =>
   entry.data.filter((value): value is number => value !== null);
 
 const none = (): number[] => [];
+// Of marks that reach no further than a plain point, for which the gap before the rim's labels is enough.
+const noReach = (): Reach => evenly(0);
 
 const POLAR_MARKS: { [K in PolarType]: PolarMark<Extract<PolarSeries, { type: K }>> } = {
   radar: {
@@ -126,19 +129,22 @@ const POLAR_MARKS: { [K in PolarType]: PolarMark<Extract<PolarSeries, { type: K 
     zero: false,
     slot: false,
     legend: 'box',
+    reach: noReach,
     draw: drawRadar,
   },
-  rose: { angle: none, radius: spanValues, zero: true, slot: true, legend: 'box', draw: drawWedges },
-  radialBar: { angle: spanValues, radius: none, zero: true, slot: true, legend: 'box', draw: drawWedges },
-  polarLine: { angle: none, radius: plainValues, zero: false, slot: false, legend: 'line', draw: drawPolarLine },
-  polarArea: { angle: none, radius: spanValues, zero: true, slot: false, legend: 'box', draw: drawPolarArea },
-  polarHeatmap: { angle: none, radius: none, zero: false, slot: false, legend: 'box', draw: drawPolarHeatmap },
+  rose: { angle: none, radius: spanValues, zero: true, slot: true, legend: 'box', reach: noReach, draw: drawWedges },
+  radialBar: { angle: spanValues, radius: none, zero: true, slot: true, legend: 'box', reach: noReach, draw: drawWedges },
+  polarLine: { angle: none, radius: plainValues, zero: false, slot: false, legend: 'line', reach: noReach, draw: drawPolarLine },
+  polarArea: { angle: none, radius: spanValues, zero: true, slot: false, legend: 'box', reach: noReach, draw: drawPolarArea },
+  polarHeatmap: { angle: none, radius: none, zero: false, slot: false, legend: 'box', reach: noReach, draw: drawPolarHeatmap },
   polarScatter: {
     angle: (entry) => entry.data.map(([a]) => a),
     radius: (entry) => entry.data.map(([, r]) => r),
     zero: false,
     slot: false,
     legend: 'box',
+    // A corner can point at a label of the rim. Without labels there is only the edge of the chart to clear.
+    reach: (entry, labelled) => pointsReach(entry, labelled ? cornerOf(entry.symbol) : 1),
     draw: drawPolarPoints,
   },
 };
@@ -191,14 +197,15 @@ export function layoutPolar(drawing: Drawing, chart: CheckedPolarChart, rect: Re
   const rimLabels = angleAxis.hidden ? [] : angleAxis.type === 'band' ? angleAxis.categories : rim!.labels;
   // The labels around the rim decide how much room the circle leaves.
   const widest = Math.max(0, ...rimLabels.map((label) => drawing.width(label)));
-  const room = angleAxis.hidden ? 0 : GAP;
   const depth = angleAxis.hidden ? 0 : line;
-  // The circle as large as fits in `box` with the rim's labels around it, and its radius axis placed.
-  const fitIn = (box: Rect): { frame: PolarFrame; radiusPlace: PolarScale } => {
+  // Read once, as the circle can be fitted many times.
+  const radiusExtent = extentOf('radius');
+  // The circle as large as fits in `box` with the rim's labels `room` around it, and its radius axis placed.
+  const fitIn = (box: Rect, room: number): { frame: PolarFrame; radiusPlace: PolarScale } | NoRoom => {
     let frame: PolarFrame;
     if (whole) {
       const radius = Math.min((box.right - box.left) / 2 - widest - room, (box.bottom - box.top) / 2 - depth - room);
-      assertRoom({ left: 0, top: 0, right: radius, bottom: radius }, chart.width, chart.height);
+      if (!hasRoom({ left: 0, top: 0, right: radius, bottom: radius })) return NO_PLOT;
       frame = polarFrame(
         [(box.left + box.right) / 2, (box.top + box.bottom) / 2],
         radius,
@@ -211,7 +218,7 @@ export function layoutPolar(drawing: Drawing, chart: CheckedPolarChart, rect: Re
         right: box.right - widest - room,
         bottom: box.bottom - depth - room,
       };
-      assertRoom(inner, chart.width, chart.height);
+      if (!hasRoom(inner)) return NO_PLOT;
       const { center, radius } = fitSweep(inner, startAngle, endAngle, radiusAxis.innerRadius);
       frame = polarFrame(center, radius, radius * radiusAxis.innerRadius);
     }
@@ -221,7 +228,7 @@ export function layoutPolar(drawing: Drawing, chart: CheckedPolarChart, rect: Re
         ? {
             type: 'linear',
             path: radiusAxis.path,
-            scale: place(scaleOf(radiusAxis, endsOf(radiusAxis, extentOf('radius'), true), radius - hole), [
+            scale: place(scaleOf(radiusAxis, endsOf(radiusAxis, radiusExtent, true), radius - hole), [
               hole,
               radius,
             ]),
@@ -233,27 +240,30 @@ export function layoutPolar(drawing: Drawing, chart: CheckedPolarChart, rect: Re
   // past the box the rim's labels were fitted in. When they do, the box gives up what they overflow on
   // each side and the circle is fitted again: each round moves them in by at least half of what is
   // left, so a few rounds settle it. Labels that still do not fit are an error, never drawn off the
-  // chart.
-  let fitted = fitIn(rect);
-  let box = rect;
-  for (let round = 0; ; round++) {
-    const over = overflowOf(drawing, startLabels(drawing, fitted.frame, fitted.radiusPlace, radiusAxis, startAngle), rect);
-    if (!Object.values(over).some((by) => by > FIT_TOLERANCE)) {
-      break;
+  // chart. For marks of these reaches, returns the circle, or what there is no room for.
+  const fitCircle = ({ left, top, right, bottom }: Readonly<Rect>) => {
+    // Marks on the rim that reach further than a plain point move its labels out as far. A mark on the rim can
+    // face any way, so its longest reach counts.
+    const further = Math.max(0, Math.max(left, top, right, bottom) - POINT_SIZE / 2);
+    const gap = GAP + further;
+    const room = angleAxis.hidden ? further : gap;
+    let box = rect;
+    for (let round = 0; ; round++) {
+      const fitted = fitIn(box, room);
+      if (typeof fitted === 'string') return fitted;
+      const over = overflowOf(drawing, startLabels(drawing, fitted.frame, fitted.radiusPlace, radiusAxis, startAngle), rect);
+      if (!Object.values(over).some((by) => by > FIT_TOLERANCE)) return { ...fitted, gap };
+      if (round === MAX_REFITS) return 'the labels of axes.radius';
+      box = {
+        left: box.left + over.left,
+        top: box.top + over.top,
+        right: box.right - over.right,
+        bottom: box.bottom - over.bottom,
+      };
     }
-    if (round === MAX_REFITS) {
-      fail('', `${aChart(chart.width, chart.height)} leaves no room for the labels of axes.radius`);
-    }
-    box = {
-      left: box.left + over.left,
-      top: box.top + over.top,
-      right: box.right - over.right,
-      bottom: box.bottom - over.bottom,
-    };
-    assertRoom(box, chart.width, chart.height);
-    fitted = fitIn(box);
-  }
-  const { frame, radiusPlace } = fitted;
+  };
+  const reaches = series.map((entry) => polarMarkOf(entry).reach(entry, !angleAxis.hidden));
+  const { frame, radiusPlace, gap } = fitReaches(reaches, fitCircle, chart.width, chart.height);
   const { radius, hole } = frame;
 
   const angle: PolarScale =
@@ -321,11 +331,11 @@ export function layoutPolar(drawing: Drawing, chart: CheckedPolarChart, rect: Re
     // A band axis labels every category; a linear one only the ticks whose labels do not overlap.
     const shown =
       angle.type === 'linear'
-        ? new Set(labelledRim(angle.scale, spokes.length, radius + GAP, [widest + GAP, line + GAP / 2], whole))
+        ? new Set(labelledRim(angle.scale, spokes.length, radius + gap, [widest + GAP, line + GAP / 2], whole))
         : undefined;
     spokes.forEach((spoke, i) => {
       if (shown?.has(i) ?? true) {
-        const [px, py] = frame.point(spoke.angle, radius + GAP);
+        const [px, py] = frame.point(spoke.angle, radius + gap);
         drawing.push(drawing.text(spoke.label, { x: px, y: py, ...alignTowards(spoke.angle, true) }));
       }
     });
@@ -562,12 +572,13 @@ function drawPolarPoints(
   paint: Paint,
 ): void {
   const { drawing, frame, angle, radius, formats } = context;
+  const { diameter, style } = pointLook(entry, paint);
   entry.data.forEach(([a, r], i) => {
     const [cx, cy] = frame.point(linearOf(angle).at(a), linearOf(radius).at(r));
     drawing.mark(`${entry.name}: ${formatValue(a, formats.angle)}, ${formatValue(r, formats.radius)}`, [
       markerNode(
-        drawing, entry.symbol, [cx, cy], POINT_SIZE,
-        solid(paint.color),
+        drawing, entry.symbol, [cx, cy], diameter,
+        style,
         [entry.name, i],
         entry.style,
       ),

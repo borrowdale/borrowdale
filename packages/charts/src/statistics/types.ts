@@ -1,3 +1,4 @@
+import type { Orientation } from '../orientation.js';
 import { fail, SERIES_FIELDS, show, type Check, type Fields } from '../read.js';
 import type { SeriesBase, SymbolName } from '../types.js';
 
@@ -183,6 +184,7 @@ export const MARKET_DISPLAYS = {
   rsi: ['period'],
   bollinger: ['period'],
   control: [],
+  volume: [],
 } as const satisfies Record<string, readonly (keyof MarketOptions)[]>;
 
 export const CANDLE_DISPLAYS = ['candlestick', 'heikinAshi', 'ohlc', 'hlc'] as const;
@@ -191,17 +193,19 @@ export type Candle = (typeof CANDLE_DISPLAYS)[number];
 
 export type MarketSeries = SeriesBase & { type: 'market' } & (
     | ({ data: readonly PriceBar[] } & Choices<'display', MarketOptions, Pick<typeof MARKET_DISPLAYS, Candle>>)
-    | ({ data: readonly (number | PriceBar)[] } & Choices<'display', MarketOptions, Omit<typeof MARKET_DISPLAYS, Candle>>)
+    | ({ data: readonly (number | PriceBar)[] } & Choices<'display', MarketOptions, Omit<typeof MARKET_DISPLAYS, Candle | 'volume'>>)
+    /** What was traded in each session, 0 or more, as bars from 0. */
+    | ({ data: readonly number[] } & Choices<'display', MarketOptions, Pick<typeof MARKET_DISPLAYS, 'volume'>>)
   );
 
-/** Counts numeric samples in adjacent intervals on linear x and y axes. */
+/** Counts numeric samples in adjacent intervals on linear x and y axes. Every histogram of a chart runs the same way. */
 export interface HistogramSeries extends SeriesBase {
   type: 'histogram';
   /** Stack series with matching edges and frequency options under the same name. */
   stack?: string | undefined;
   /**
-   * Strictly increasing bin edges, including both outer limits, each one the x axis' `format` writes
-   * exactly, as the bins' tooltips state them.
+   * Strictly increasing bin edges, including both outer limits, each one the `format` of the axis the bins
+   * are on writes exactly, as the bins' tooltips state them.
    */
   edges: readonly number[];
   /** Every sample must fall within the outer edges. An interior edge starts a bin. */
@@ -210,4 +214,6 @@ export interface HistogramSeries extends SeriesBase {
   frequency?: 'count' | 'relative' | undefined;
   /** Accumulate the frequencies through each successive bin. */
   cumulative?: boolean | undefined;
+  /** `vertical` (the default) puts the bins along x, with bars up from 0; `horizontal` puts them along y, with bars to the right. */
+  orientation?: Orientation | undefined;
 }

@@ -215,8 +215,8 @@ export function extent(
       for (const point of key === 'y2' ? [] : points) take(key === 'x' ? point[0] : point[1]);
       continue;
     }
-    // Bins span their outer edges on x; their heights stand on zero on y, as bars do.
-    if (entry.type === 'histogram' && key === 'x') {
+    // Bins span their outer edges on their own axis; their heights stand on zero on the other, as bars do.
+    if (entry.type === 'histogram' && axisOf(entry) !== axis) {
       take(entry.edges[0]!);
       take(entry.edges.at(-1)!);
       continue;

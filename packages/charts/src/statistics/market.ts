@@ -33,7 +33,7 @@ import {
   type PriceBar,
 } from './types.js';
 
-/** Half the width of a candle, an OHLC tick or a MACD histogram bar, in sessions. */
+/** Half the width of a candle, an OHLC tick, or a bar of volume or of a MACD histogram, in sessions. */
 const HALF_BAR = 0.3;
 
 /** The usual MACD periods: fast and slow exponential averages, and the signal line's. */
@@ -47,6 +47,8 @@ const SIGNAL = 9;
 const D2 = 1.128;
 
 const MAX_BOXES = 4_000;
+
+const MAX_SESSIONS = 1000;
 
 // An exponential moving average over points at increasing x, starting at the first full window's
 // mean. Each value keeps the x of the point it ends at.
@@ -187,6 +189,14 @@ function priceBars(display: Candle, bars: readonly PriceBar[], hollow: boolean):
   });
 }
 
+// A session in which nothing was traded is a line on 0, as a candle that closes where it opened is one.
+function volumeBars(volumes: readonly number[]): Glyph[] {
+  return volumes.map((volume, i) => {
+    const [label, from, to] = [`${i}: {0}`, i - HALF_BAR, i + HALF_BAR];
+    return valued(volume === 0 ? line(label, [[from, 0], [to, 0]]) : rect(label, from, 0, to, volume), [volume]);
+  });
+}
+
 // A bar is [open, high, low, close] with the extremes enclosing the others. Indicators and price
 // boxes also take a bare close, read as a bar whose four prices are equal.
 function priceBar(needsBar: boolean): Check<PriceBar> {
@@ -206,11 +216,14 @@ function priceBar(needsBar: boolean): Check<PriceBar> {
 
 export function readMarket(r: Fields, path: string, reserve: (count: number) => void) {
   const display = readDisplay(r, MARKET_DISPLAYS);
+  if (display === 'volume') {
+    return checkGeometry(path, volumeBars(r.required('data', list(1, MAX_SESSIONS, number(0, MAX_VALUE), reserve))), reserve);
+  }
   const needsBar = CANDLE_DISPLAYS.some((candle) => candle === display);
-  const data = r.required('data', list(1, 1000, priceBar(needsBar), reserve));
+  const data = r.required('data', list(1, MAX_SESSIONS, priceBar(needsBar), reserve));
   const closes = data.map((p) => p[3]);
   const sessions = closes.map((close, i): XY => [i, close]);
-  const period = (fallback: number) => r.optional('period', integer(1, 1000)) ?? fallback;
+  const period = (fallback: number) => r.optional('period', integer(1, MAX_SESSIONS)) ?? fallback;
   const marks: Glyph[] = [];
   const add = (label: string, points: XY[], role?: Role) => {
     if (!points.length) fail(path, `has too few observations for ${label}`);

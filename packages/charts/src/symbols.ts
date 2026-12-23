@@ -5,6 +5,17 @@ import type { Drawing, SeedKey } from './drawing.js';
 import { fields, oneOf, text, type Check } from './read.js';
 import { SYMBOL_NAMES, type ChartNode, type Marker, type SymbolName } from './types.js';
 
+/** The least and the most `symbolSize`. Below the least, the pen's own width hides any difference. */
+export const SYMBOL_SIZES = [2, 60] as const;
+
+/**
+ * How much further from its centre a marker's corners lie than its sides: those of a square, a triangle's feet or an
+ * image. A cross's lie 5% further, which the gap before a label covers, and the other symbols' no further.
+ */
+export function cornerOf(marker: Marker): number {
+  return typeof marker !== 'string' || marker === 'square' || marker === 'triangle' ? Math.SQRT2 : 1;
+}
+
 /** A marker in a spec: one of the symbols, or `{ image }` naming an image the renderer is given. */
 export const checkMarker: Check<Marker> = (path, value) => {
   if (typeof value === 'string') return oneOf(SYMBOL_NAMES)(path, value);

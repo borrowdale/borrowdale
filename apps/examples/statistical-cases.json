@@ -2996,5 +2996,117 @@
     }
    ]
   }
+ },
+ {
+  "name": "volume",
+  "spec": {
+   "width": 580,
+   "height": 320,
+   "title": "Shares traded",
+   "axes": {
+    "x": {
+     "type": "linear",
+     "title": "Session"
+    },
+    "y": {
+     "type": "linear",
+     "title": "Shares (thousands)"
+    }
+   },
+   "series": [
+    {
+     "type": "market",
+     "name": "Shares",
+     "display": "volume",
+     "data": [
+      420,
+      510,
+      380,
+      860,
+      1240,
+      540,
+      610,
+      470,
+      590,
+      520,
+      450,
+      980
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "horizontal-histogram",
+  "spec": {
+   "width": 500,
+   "height": 320,
+   "title": "Trip durations",
+   "axes": {
+    "x": {
+     "type": "linear",
+     "title": "Trips"
+    },
+    "y": {
+     "type": "linear",
+     "title": "Minutes"
+    }
+   },
+   "series": [
+    {
+     "type": "histogram",
+     "orientation": "horizontal",
+     "edges": [
+      0,
+      5,
+      10,
+      15,
+      20,
+      25,
+      30,
+      35,
+      40
+     ],
+     "name": "Trips",
+     "data": [
+      4,
+      6,
+      7,
+      8,
+      9,
+      11,
+      11,
+      12,
+      12,
+      13,
+      13,
+      14,
+      14,
+      14,
+      15,
+      15,
+      16,
+      16,
+      17,
+      17,
+      18,
+      18,
+      19,
+      21,
+      22,
+      22,
+      23,
+      24,
+      26,
+      27,
+      29,
+      31,
+      33,
+      36,
+      38
+     ]
+    }
+   ]
+  }
  }
 ]

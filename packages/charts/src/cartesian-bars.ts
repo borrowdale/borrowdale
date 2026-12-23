@@ -8,6 +8,7 @@ import { rectangle } from './frame.js';
 import { POINT_SIZE, solid } from './marks.js';
 import { hatched, LINE_WIDTH, type Paint } from './palette.js';
 import { formatAxisValue, formatShare } from './scale.js';
+import { histogramAxes } from './statistics/histogram.js';
 import { markerNode } from './symbols.js';
 import type { ChartNode, Marker } from './types.js';
 import type { SeriesOf } from './validate.js';
@@ -183,17 +184,20 @@ export function drawHistogram(
   { entry, spans }: PlacedOnXY<Extract<CartesianSeries, { type: 'histogram' }>>,
   paint: Paint,
 ): void {
+  const on = histogramAxes(entry);
+  const [bins, heights] = [{ x, y }[on.bins], { x, y }[on.heights]];
   entry.data.forEach((height, i) => {
-    const left = entry.edges[i]!;
-    const right = entry.edges[i + 1]!;
-    const edges = `${formatAxisValue(left, x.axis)}, ${formatAxisValue(right, x.axis)}`;
-    const label = `${entry.name}, [${edges}${i === entry.data.length - 1 ? ']' : ')'}: ${formatAxisValue(height, y.axis)}`;
+    const from = entry.edges[i]!;
+    const to = entry.edges[i + 1]!;
+    const edges = `${formatAxisValue(from, bins.axis)}, ${formatAxisValue(to, bins.axis)}`;
+    const label = `${entry.name}, [${edges}${i === entry.data.length - 1 ? ']' : ')'}: ${formatAxisValue(height, heights.axis)}`;
     const nodes: ChartNode[] = [];
     if (height > 0) {
-      // A bin's height is above 0, so its bar runs up the screen from the first end of its span.
-      const [bottom, top] = spans[i]!.map((value) => y.scale.at(value)) as [number, number];
-      const box = rectangle({ left: x.scale.at(left), top, right: x.scale.at(right), bottom });
-      nodes.push(drawing.shape(box, hatched(paint), [entry.name, 'histogram', left, right], entry.style));
+      // A bar is a box in the values of x and y, each rising from the first of its pair to the second.
+      const bar = spans[i]!;
+      const [[left, right], [low, high]] = on.bins === 'x' ? [[from, to], bar] as const : [bar, [from, to]] as const;
+      const box = rectangle({ left: x.scale.at(left), top: y.scale.at(high), right: x.scale.at(right), bottom: y.scale.at(low) });
+      nodes.push(drawing.shape(box, hatched(paint), [entry.name, 'histogram', from, to], entry.style));
     }
     drawing.mark(label, nodes);
   });

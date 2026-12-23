@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { InvalidChartError, layoutChart, type ChartLayout, type ChartSpec } from '@borrowdale/charts';
-import { labelsOutside, pointsOutside, texts, titles } from './support/layout.js';
+import { evenly, fitReaches, NO_PLOT, type Reach, type Rect } from '../src/frame.js';
+import { labelsOutside, laying, pointsOutside, texts, titles } from './support/layout.js';
 
 // The largest bubble at the top right corner of the data, and the smallest at the bottom left.
 const cornerBubbles: ChartSpec = {
@@ -183,4 +184,101 @@ describe('room on the chart', () => {
       new InvalidChartError('', 'a 20 × 20 chart leaves no room for the plot after its title, legend and labels'),
     );
   });
+});
+
+/** Reaches of `sizes` units to every side, each set by an option of its own that can go down to 1. */
+const asked = (...sizes: number[]): Reach[] =>
+  sizes.map((units, i) => ({ ...evenly(units), set: { by: { path: `series[${i}].size`, units }, least: () => evenly(1) } }));
+/** One that reaches 8 units to `side` and none to the others. */
+const aside = (side: keyof Rect, path: string): Reach => ({ ...evenly(0), [side]: 8, set: { by: { path, units: 8 }, least: () => evenly(1) } });
+/** The same a quarter turn round: what reaches left reaches up. */
+const turned = ({ left, top, right, bottom, set }: Reach): Reach => ({ left: bottom, top: left, right: top, bottom: right, set });
+const roomForTwelveAcross = ({ left, right }: Readonly<Rect>) => (left + right > 12 ? NO_PLOT : { left });
+const roomForTwelveUp = ({ top, bottom }: Readonly<Rect>) => (top + bottom > 12 ? NO_PLOT : { left: top });
+/** Room for marks that reach at most 10 units. */
+const roomForTen = ({ left }: Readonly<Rect>) => (left > 10 ? NO_PLOT : { left });
+/** What the error of a fit names, if it fails. */
+const outcomeOf = (reaches: Reach[], fit: typeof roomForTen): string | undefined => {
+  try {
+    fitReaches(reaches, fit, 300, 200);
+    return undefined;
+  } catch (error) {
+    return (error as Error).message.replace('Invalid chart: ', '').split(', ')[0];
+  }
+};
+/** Two options, each shared by fifty series. */
+const [early, late] = [{ path: 'series[0].size', units: 20 }, { path: 'series[50].size', units: 20 }];
+const shared: Reach[] = Array.from({ length: 100 }, (_, i) => ({ ...evenly(20), set: { by: i < 50 ? early : late, least: () => evenly(1) } }));
+const shortened: ChartSpec = {
+  width: 54, height: 240, legend: 'none', axes: { x: { type: 'linear' }, y: { type: 'linear', min: 0, max: 2 } },
+  series: [
+    { type: 'vector', name: 'Arrows', maxLength: 40, data: [[0, 0, -5, 0], [1, 2, -5, 0]] },
+    { type: 'vector', name: 'Spikes', display: 'spike', maxLength: 150, data: [[0, 0, 0, 5], [1, 2, 0, 5]] },
+  ],
+};
+const RISING = Array.from({ length: 100 }, (_, i) => i / 5 + 1);
+
+// Fitting a plot reads all its ticks, so an error must not cost a fit for every series: one as the spec gives it, one
+// with every option at its least, and two for each option tried, of which there are five at most.
+it.each([
+  ['the first', asked(...[...RISING].reverse()), 'series[0].size is 20.8', 4],
+  ['the last', asked(...RISING), 'series[99].size is 20.8', 6],
+  ['the first of two that fifty series share each', shared, 'series[0].size is 20', 4],
+  ['none', asked(...RISING.map(() => 10)), undefined, 1],
+])('fits a plot of a hundred series few times, naming %s', (_which, reaches, named, times) => {
+  const fit = vi.fn(roomForTen);
+  expect(outcomeOf(reaches, fit)).toBe(named);
+  expect(fit).toHaveBeenCalledTimes(times);
+});
+
+// Neither the arrows to the left nor those to the right leave no room by themselves: together they do, and either at
+// its least makes room. The small points listed before them have no part in it.
+it('names one that makes room at its least where only several together leave none', () => {
+  const reaches = [...asked(2), aside('left', 'series[1].size'), aside('right', 'series[2].size')];
+  expect(outcomeOf(reaches, roomForTwelveAcross)).toBe('series[1].size is 8');
+  expect(outcomeOf(reaches.map(turned), roomForTwelveUp)).toBe('series[1].size is 8');
+});
+
+// With two on each side no single one makes room at its least, and each by itself leaves some: no fit shows a cause.
+it('names none where no fit shows one to be a cause', () => {
+  const reaches = [aside('left', 'a'), aside('left', 'b'), aside('right', 'c'), aside('right', 'd')];
+  expect(outcomeOf(reaches, roomForTwelveAcross)).toBe('a 300 × 200 chart leaves no room for the plot after its title');
+});
+
+// The spikes shorten the plot, whose fewer ticks have narrower labels: with every length at its least there is less
+// room across than with the arrows alone at theirs.
+it('names a length that makes room at its least where every length at its least makes none', () => {
+  expect(() => layoutChart(shortened)).toThrow('Invalid chart: series[0].maxLength is 40, which leaves no room for the plot in a 54 × 240 chart');
+});
+
+const HIDDEN: ChartSpec['axes'] = { x: { type: 'linear', hidden: true }, y: { type: 'linear', hidden: true } };
+/** Arrows longer than the chart, between two series of points small enough for it. */
+const tooLong = (right: number, up: number): ChartSpec => ({
+  width: 100, height: 100, legend: 'none', axes: HIDDEN,
+  series: [
+    { type: 'scatter', name: 'S', symbolSize: 4, data: [[0, 0], [1, 1]] },
+    { type: 'vector', name: 'V', anchor: 'start', maxLength: 120, data: [[0, 0, right, up], [1, 1, right, up]] },
+    { type: 'scatter', name: 'T', symbolSize: 20, data: [[0, 0], [1, 1]] },
+  ],
+});
+
+it.each([['left', -1, 0], ['right', 1, 0], ['up', 0, 1], ['down', 0, -1]])('names arrows too long for the chart that point %s, and not the points beside them', (_way, right, up) => {
+  expect(laying(tooLong(right, up))).toThrow('Invalid chart: series[1].maxLength is 120, which leaves no room for the plot in a 100 × 100 chart');
+});
+
+it.each([
+  ['a scatter', { type: 'scatter', data: [[0, 0], [1, 1]] }],
+  ['bubbles', { type: 'bubble', data: [[0, 0, 1], [1, 1, 1]] }],
+])('names the labels of %s where the plot is too low for them', (_case, points) => {
+  expect(laying({ width: 206, height: 28, legend: 'none', axes: HIDDEN, series: [{ ...points, name: 'S', dataLabels: true }] }))
+    .toThrow('Invalid chart: series[0].dataLabels has no vertical room for its label');
+});
+
+const arrows = (right: number): ChartSpec => ({
+  width: 300, height: 200, legend: 'none', axes: HIDDEN,
+  series: [{ type: 'vector', name: 'V', anchor: 'start', maxLength: 80, data: [[0, 0, right, 0], [10, 10, right, 0]] }],
+});
+
+it.each([['left', -1], ['right', 1]])('keeps arrows on the chart that point %s from the edge of the data', (_way, right) => {
+  expect(pointsOutside(layoutChart(arrows(right)))).toBe(0);
 });

@@ -8,7 +8,7 @@ import { legendOf } from '../src/cartesian.js';
 import type { Rect } from '../src/frame.js';
 import type { Glyph } from '../src/statistics/geometry.js';
 import { placeSwarm, swarmOffset } from '../src/statistics/swarm.js';
-import { laying, placedAs, placedTexts, placesOf } from './support/layout.js';
+import { laying, pathCounts, placedAs, placedTexts, placesOf, titles } from './support/layout.js';
 
 function spec(...series: Series[]): ChartSpec {
   return { width: 480, height: 300, axes: { x: { type: 'linear' }, y: { type: 'linear' } }, series };
@@ -508,7 +508,51 @@ it('draws candles in their palette colour, with no colours of their own', () => 
   expect(colours(svg)).toEqual(['#c8c8c8', '#e69f00']);
 });
 
-it('rejects volume, which needs an axis of its own', () => {
+it('draws each session\'s volume as a bar from 0, and one of 0 as a line on it', () => {
+  expect(marks({ type: 'market', display: 'volume', name: 'V', data: [1.5, 0] })).toEqual([
+    { kind: 'polygon', label: '0: {0}', values: [1.5], points: [[-0.3, 0], [0.3, 0], [0.3, 1.5], [-0.3, 1.5]] },
+    { kind: 'line', label: '1: {0}', values: [0], points: [[0.7, 0], [1.3, 0]] },
+  ]);
+});
+
+const VOLUME_AXES: ChartSpec['axes'] = { x: { type: 'linear' }, y: { type: 'linear', format: { suffix: ' shares' } } };
+
+// A hatched shape is drawn with two paths, its hatching and its outline.
+it('hatches the bars of volume and writes them in the format of y', () => {
+  const layout = layoutChart({ ...spec({ type: 'market', display: 'volume', name: 'Volume', data: [1200, 0] }), axes: VOLUME_AXES });
+  expect(titles(layout)).toEqual(['Volume, 0: 1,200 shares', 'Volume, 1: 0 shares']);
+  expect(pathCounts(layout, 'Volume, 0: 1,200 shares')).toEqual([2]);
+});
+
+it.each([
+  ['a negative volume', [1, -1], 'series[0].data[1] must be a number from 0 to 1e15, got -1'],
+  ['no volume', [], 'series[0].data must have 1 to 1000 entries, got 0'],
+])('rejects %s', (_case, data, message) => {
+  expect(outcome(spec({ type: 'market', display: 'volume', name: 'V', data } as Series))).toBe(`Invalid chart: ${message}`);
+});
+
+// @ts-expect-error A price bar is not a volume.
+const BAR_AS_VOLUME: Series = { type: 'market', display: 'volume', name: 'V', data: [[1, 2, 0, 1]] };
+
+it('rejects a price bar as a volume at run time too', () => {
+  // What this pins is the @ts-expect-error above, which only the typecheck of the tests checks.
+  expect(outcome(spec(BAR_AS_VOLUME))).toBe('Invalid chart: series[0].data[0] must be a number from 0 to 1e15, got [1, 2, 0, 1]');
+});
+
+it.each([
+  ['a period for volume', { display: 'volume', data: [1, 2], period: 5 }, 'series[0] has an unknown key, "period"'],
+  ['a period past 1,000 sessions', { display: 'sma', data: [1, 2], period: 1001 }, 'series[0].period must be an integer from 1 to 1000, got 1001'],
+])('rejects %s', (_case, own, message) => {
+  expect(outcome(spec({ type: 'market', name: 'V', ...own } as Series))).toBe(`Invalid chart: ${message}`);
+});
+
+// 95,001 points, 1,000 volumes and the four corners of each of their bars: one more than a chart may hold.
+it('charges volumes and the corners of their bars to the point budget', () => {
+  const points: Series = { type: 'scatter', name: 'S', data: new Array<[number, number]>(95_001).fill([1, 1]) };
+  expect(outcome(spec(points, { type: 'market', display: 'volume', name: 'V', data: THOUSAND_CLOSES }))).toBe('Invalid chart: series hold at least 100001 data points in all, more than 100000');
+});
+
+it('rejects volume on a price chart, as it needs an axis of its own', () => {
   const series = { type: 'market', display: 'candlestick', name: 'P', data: BARS, volume: [1, 2, 3, 4, 5] } as unknown as Series;
   expect(outcome(spec(series))).toBe('Invalid chart: series[0] has an unknown key, "volume"');
 });
@@ -747,6 +791,8 @@ it.each([
   { kind: 'distribution', series: { type: 'distribution', display: 'box', name: 'B', data: EVEN_SAMPLES }, extra: 0 },
   { kind: 'relationship', series: { type: 'relationship', display: 'hexbin', name: 'H', data: CLOUD }, extra: [0, 0] },
   { kind: 'market', series: { type: 'market', display: 'sma', name: 'M', data: THOUSAND_CLOSES }, extra: 100 },
+  // Solid, as 1,000 hatched bars as tall as the plot are more than one chart may draw.
+  { kind: 'volume', series: { type: 'market', display: 'volume', name: 'V', data: THOUSAND_CLOSES, style: { fillStyle: 'solid' } }, extra: 100 },
 ])('takes at most 1,000 observations in a $kind series', ({ series, extra }) => {
   expect(outcome(spec(series as Series))).toBe('drawn');
   expect(outcome(spec({ ...series, data: [...series.data, extra] } as Series))).toBe(

@@ -70,7 +70,7 @@ default branch:
 
 | `type` | `data` | Options |
 |---|---|---|
-| `histogram` | numeric samples | `edges`, `frequency`, `cumulative`, `stack`. See Histograms below. |
+| `histogram` | numeric samples | `edges`, `frequency`, `cumulative`, `stack`, `orientation`. See Histograms below. |
 | `bar` | a value or `null` per category | `stack`: bars with the same stack name stack (positive values up, negative down); others stand side by side. `shape`, `symbol`; see [widths and colours](#widths-crossings-and-colours). `axis: 'y2'` |
 | `line` | a value or `null` (a gap) per category | `curve`, `dash` (dash and gap lengths, for the line and its legend swatch: `style.strokeLineDash` for short), `axis: 'y2'` |
 | `area` | a value or `null` per category | `stack`, `curve`, `axis: 'y2'`. Stacked values, and values on a `baseline` other than `zero`, must not be negative. Areas of one stack share a `curve`. On a value axis whose `baseline` is not `zero`, a stream graph; see [stream graphs](#stream-graphs) |
@@ -80,7 +80,7 @@ default branch:
 | `xRange` | `{ row, from, to?, label?, progress? }` items, any number per category | a Gantt or x-range chart; see [time](#time-log-and-square-root-axes) |
 | `xyLine` | `[x, y]` pairs, each read by its axis (a time on a time axis), or `null` between runs | `symbol`, `dash`, `dataLabels`, `segments`, `widths`, `gradient`; see [widths and colours](#widths-crossings-and-colours) |
 | `xyArea` | `[x, low, high]` intervals or `null` between runs, x increasing within each run | `difference` permits crossing boundaries; see [widths and colours](#widths-crossings-and-colours) |
-| `scatter` | `[x, y]` points | |
+| `scatter` | `[x, y]` points | `symbol`, `symbolSize`, `dataLabels`; see [symbols and labels](#symbols-and-labels) |
 | `bubble` | `[x, y, size]` points: the size sets the area, and is not negative | |
 | `voronoi` | `[x, y]` points, at most 1,000, no two drawn at the same spot | `display`: `cells` (default), `mesh`, `delaunay` or `hull`; `symbol`; see [Voronoi diagrams](#voronoi-diagrams) |
 | `contour` | a grid `{ x, y, values }`, or at most 2,000 `[x, y, value]` samples | `display`: `filled` (default) or `lines`; `levels`, `format`, `interpolate`, `columns`, `dataLabels`; see [contours and rasters](#contours-and-rasters) |
@@ -93,7 +93,7 @@ default branch:
 | `radialBar` | a value or `null` per ring of the radius axis | `stack`: bars with the same stack name stack clockwise; others share each ring side by side |
 | `polarLine` | a value or `null` (a gap) per category of the angle axis | `dash`. Values below 0 need the radius axis' `min` |
 | `polarArea` | a value or `null` per category of the angle axis | `stack`. Stacked values must not be negative |
-| `polarScatter` | `[angle, radius]` points | |
+| `polarScatter` | `[angle, radius]` points | `symbol`, `symbolSize`, `dataLabels`; see [symbols and labels](#symbols-and-labels) |
 | `gauge` | `value`, a number on the dial | `display`: `needle` (default) or `bar`; `needleLength`: a needle's length as a share of the radius, 0.1 to 1 (default 0.8) |
 | `timeline` | `{ from, to?, label? }` moments and periods | `dataLabels`; see [timelines](#timelines) |
 | `units` | `{ name, value, color?, symbol? }` categories | `display`: `waffle`, `parliament`, `rows` or `ring`; see [unit charts](#unit-charts) |
@@ -349,7 +349,7 @@ On linear x and y axes, supply raw samples and 2 to 1,001 strictly increasing bi
 This gives three adjacent bars with heights 2, 3 and 1. Each bin includes its left edge, and
 the final bin also includes its right edge. Samples outside the edges raise an error. The x axis
 shows each bin at its numeric width. Heights show counts by default, even for unequal widths.
-Each bin's tooltip states its edges in the x axis' format, so an edge must be one that format
+Each bin's tooltip states its edges in the format of their axis, so an edge must be one that format
 writes exactly: with a fixed `format.decimals`, a value those decimals write without rounding, and
 otherwise one with at most 20 decimals.
 
@@ -357,6 +357,10 @@ Use `frequency: 'relative'` to divide each count by the series' sample count, or
 `cumulative: true` to sum through each successive bin. Together they show the fraction of
 samples accumulated through each bin. Empty input gives zero in every bin. Series with the same
 `stack` name stack in declaration order and must share edges, frequency and cumulative settings.
+
+`orientation: 'horizontal'` puts the bins along y, with bars from 0 to the right, so the y axis shows the
+bins and the x axis their heights. The default is `vertical`. Every histogram of a chart runs the same way,
+as an axis could not show the bins of one and the heights of another; a chart that mixes them is an error.
 
 ## Statistical and financial charts
 
@@ -413,7 +417,7 @@ A `relationship` series takes numeric pairs.
 
 A `market` series uses zero-based session indices on x, except for Renko bricks and point-and-figure columns. Candlestick, OHLC, HLC and Heikin-Ashi
 take ordered `[open, high, low, close]` bars. Indicators and price-box charts can also read
-closing prices directly.
+closing prices directly. Volume takes one number a session.
 
 | `display` | Calculation and options |
 |---|---|
@@ -421,6 +425,7 @@ closing prices directly.
 | `renko`, `pointFigure` | Close-based price boxes start at the first close. Supply positive `boxSize`. Renko reverses after two boxes. Point-and-figure starts a new column after `reversal` boxes, 1 to 100 (default 3). Up to 4,000 boxes per series. |
 | `sma`, `ema`, `bollinger` | Use a trailing `period` of 1 to 1,000 sessions (default 20). EMA starts at the first full-window mean. Bollinger bands show two population standard deviations around the rolling mean. |
 | `macd`, `rsi` | MACD uses 12- and 26-session EMAs with a dashed 9-session signal line and difference histogram. Wilder RSI uses `period` changes (default 14) and reports 50 when the smoothed gain and loss are both zero. |
+| `volume` | A hatched bar from 0 for what was traded in each session, 0 or more. A session without trades is a line on 0, which the x axis covers where it crosses there. Volumes and prices share no scale, so draw them on charts of their own. |
 | `control` | An individuals control chart shows measurements, with their mean and limits as dashed lines in the axis colour. The limits lie three times the mean moving range divided by 1.128 above and below the mean. It needs at least two measurements. |
 
 Every point a statistical series draws counts toward the chart-wide point budget, as its observations do.
@@ -1521,8 +1526,10 @@ its `path` is `''`, as is a legend too wide for its row where the spec leaves `l
 Invalid chart: a 20 × 20 chart leaves no room for the plot after its title, legend and labels
 ```
 
-Where a vector series gives a `maxLength` and the plot would have room with it at 1 unit, the error names that option.
-The default length can take the room too, and is not named: give a smaller `maxLength`.
+Where a series' `maxLength` or `symbolSize` is what leaves the plot no room, the error names it if it can tell:
+`series[1].symbolSize is 60, which leaves no room for the plot in an 80 × 80 chart`. Of several it names one.
+Otherwise it is the general error above, as can happen where only several together leave no room. The default length
+of vectors can take the room too, and is not named: give a smaller `maxLength`.
 
 The budgets below, of drawing, of placing words and of tracing contours, throw a plain `Error`.
 
@@ -1617,8 +1624,10 @@ years. A range of as many days starting on another day spans one more calendar y
 fewer. A gauge's dial holds as many bar rings as fit outside its hub. Titles and stack names hold at
 most 1,000 characters, and names, categories and colours at most 100. All of a chart's strokes share
 one budget of 400,000 units of drawing work, about a second at most, and a chart that needs more throws
-`Drawing too complex (more than 400000 operations)`. On a 600 × 400 chart that is about 5,000 scatter
-points, or about 550 full-height hachured bars; solid bars stay within it up to the 1,000 categories.
+`Drawing too complex (more than 400000 operations)`. On a 600 × 400 chart that is about 5,000 solid scatter
+points of any `symbolSize`, about 1,900 circles or 1,600 squares of 60 units hatched for their
+`dataLabels`, or about 550 full-height hachured bars; solid bars stay within it up to the 1,000 categories,
+and all 1,000 sessions of volume with `style: { fillStyle: 'solid' }`.
 Straight and stepped lines cost the same for each point however they turn: 100 lines of 1,000 points
 that swing the full height at every point fit, as do 66 such `step` lines. A `monotone` line costs more
 the more it turns: some 18 such lines fit, and one that swings the full height fits only about 160
@@ -1766,6 +1775,13 @@ them; bubble symbols keep the bubble's computed diameter.
 The area of equally shaped bubbles remains proportional to their size value.
 A tick is a vertical stroke. New symbol choices are also shown in point legends.
 
+`symbolSize`, on scatter and polar scatter series, sets another square for their points, 2 to 60 units
+across: small for many points, large for a few that matter or for an image. The axes keep room for the
+points as for other marks (see [axes](#axes)), and the labels around a polar chart move out to clear larger
+points; a `symbolSize` that leaves no room for the plot is an error. Points are solid, except that
+points of more than 6 units in a series with `dataLabels` are hatched, as bubbles are, so that their values
+can be read.
+
 `dataLabels: true` adds values to bars, intervals, lines, numeric lines, scatter, bubbles, polar scatter
 and heatmap cells, levels to contours, and labels to xRange items and timeline events; pies show slice
 names and values. Defaults stay off. Labels use the relevant value-axis format where available, retain raw
@@ -1869,14 +1885,15 @@ lines and range areas retain their existing curve options.
 
 ### Chart compositions
 
-The repository's `apps/examples/cartesian-cases.json` contains 41 complete specs, among them a
+The repository's `apps/examples/cartesian-cases.json` contains 42 complete specs, among them a
 Voronoi diagram's cells, its mesh, a Delaunay triangulation and two convex hulls, and last two
-stream graphs, on a wiggle and on a silhouette, and a bump chart drawn as lines and as bands; run
+stream graphs, on a wiggle and on a silhouette, a bump chart drawn as lines and as bands, and the bills of
+two penguin species as small points under each species' mean; run
 `node apps/examples/cartesian.mjs` after building to render each one. Its
 `apps/examples/time-cases.json` holds 12 more, rendered by `node apps/examples/time.mjs`: a time axis,
 range bars, a Gantt chart, an x-range chart, an annotation chart, a cycle plot, a Marey chart, log and
 square-root axes, and serpentine, spiral and polyline timelines. `apps/examples/statistical-cases.json`
-holds 40 statistical and financial charts, rendered with the other chart kinds by
+holds 42 statistical and financial charts, rendered with the other chart kinds by
 `npm run example:charts`. `apps/examples/grid-cases.json` holds 17 charts coloured by value, rendered
 by `node apps/examples/grid.mjs`: heatmaps, a punch card, a correlation and a confusion matrix, a
 hexagon heatmap, a tile map, warming stripes, a lasagna chart, a heat lane, polar and radar heatmaps,

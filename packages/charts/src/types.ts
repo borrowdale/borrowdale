@@ -1,6 +1,7 @@
 import type { Seed, Sketch, SketchStyle } from '@borrowdale/core';
 import type { Font, TextLayout } from '@borrowdale/text';
 import type { DistributionSeries, HistogramSeries, MarketSeries, RelationshipSeries } from './statistics/types.js';
+import type { Orientation } from './orientation.js';
 import type { ContourSeries, RasterSeries } from './field-series.js';
 import type { PolygonSeries } from './polygon-series.js';
 import type { VectorSeries } from './vector-series.js';
@@ -646,6 +647,8 @@ export interface ScatterSeries extends SeriesBase {
   /** Show fitted values at marks. Labels can overlap in dense charts. */
   dataLabels?: boolean | undefined;
   symbol?: Marker | undefined;
+  /** How far across each point's symbol or image is, 2 to 60 units. Defaults to 6. */
+  symbolSize?: number | undefined;
   /** Needs both axes continuous: linear, log, square-root or time. */
   data: readonly (readonly [x: ChartValue, y: ChartValue])[];
 }
@@ -805,6 +808,8 @@ export interface PolarScatterSeries extends SeriesBase {
   /** Show fitted values at marks. Labels can overlap in dense charts. */
   dataLabels?: boolean | undefined;
   symbol?: Marker | undefined;
+  /** How far across each point's symbol or image is, 2 to 60 units. Defaults to 6. */
+  symbolSize?: number | undefined;
   data: readonly (readonly [angle: number, radius: number])[];
 }
 
@@ -895,7 +900,7 @@ export interface CalendarSeries extends SeriesBase {
   /** The day each week starts on. Defaults to `monday`. */
   weekStart?: 'monday' | 'sunday' | undefined;
   /** Weeks left to right, or top to bottom. Defaults to `horizontal`. */
-  orientation?: 'horizontal' | 'vertical' | undefined;
+  orientation?: Orientation | undefined;
   /**
    * `months`: the 12 names of the months, January first; `weekdays`: the 7 names of the days, Monday
    * first. Each at most 20 characters. English by default.

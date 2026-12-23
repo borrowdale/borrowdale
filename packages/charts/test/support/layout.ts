@@ -45,10 +45,10 @@ export function pointsOnCurves(layout: ChartLayout): [number, number][] {
 
 /** The left, top, right and bottom of the points drawn by every mark titled `title`. */
 export function boundsOf(layout: ChartLayout, title: string): number[] {
-  // Fails where no mark has the title, whose bounds would be infinite.
-  mark(layout, title);
   const nodes = layout.nodes.filter((node) => node.kind === 'mark' && node.title === title);
   const points = pointsOnCurves({ ...layout, nodes });
+  // Without strokes, as where no mark has the title or it holds only an image, the bounds would be infinite.
+  if (points.length === 0) throw new Error(`No strokes in a mark titled ${title}`);
   const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
@@ -102,6 +102,16 @@ export function overlappingTexts(layout: ChartLayout): string[] {
       a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height ? [`${a.text} / ${b.text}`] : [],
     ),
   );
+}
+
+/** The texts drawn outside marks whose boxes overlap the bounds of any mark. */
+export function textsUnderMarks(layout: ChartLayout): string[] {
+  const bounds = titles(layout).map((title) => boundsOf(layout, title));
+  const outside = layout.nodes.flatMap((node) => (node.kind === 'text' ? [{ text: node.text.text, box: textBounds(node.text) }] : []));
+  return outside
+    .filter(({ box }) => bounds.some(([left, top, right, bottom]) =>
+      box.x < right! && box.x + box.width > left! && box.y < bottom! && box.y + box.height > top!))
+    .map(({ text }) => text);
 }
 
 export function texts(layout: ChartLayout): string[] {

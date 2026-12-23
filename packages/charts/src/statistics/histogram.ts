@@ -1,4 +1,5 @@
 import { MAX_CATEGORIES, type CheckedLinearAxis } from '../check-axis.js';
+import { checkOneWay, readOrientation } from '../orientation.js';
 import { boolean, fail, list, MAX_POINTS, MAX_VALUE, number, oneOf, text, type Fields } from '../read.js';
 import { checkWritten } from '../scale.js';
 import type { SeriesOf } from '../validate.js';
@@ -36,12 +37,25 @@ export function readHistogram(r: Fields, path: string, reserve: (count: number) 
     total += count;
     return (cumulative ? total : count) / (relative && samples.length ? samples.length : 1);
   });
-  return { edges, data: heights, stack: r.optional('stack', text()), relative, cumulative };
+  return { edges, data: heights, stack: r.optional('stack', text()), relative, cumulative, ...readOrientation(r, 'vertical') };
 }
 
-/** Each bin's tooltip states its edges in the x axis' format, which must write every edge exactly. */
-export function checkHistogramEdges(series: readonly Histogram[], x: CheckedLinearAxis): void {
-  for (const entry of series) entry.edges.forEach((edge, i) => checkWritten(edge, `${entry.path}.edges[${i}]`, x));
+/** The axes a histogram's bins and their heights are on. */
+export function histogramAxes({ orientation }: Histogram): { bins: 'x' | 'y'; heights: 'x' | 'y' } {
+  return orientation === 'horizontal' ? { bins: 'y', heights: 'x' } : { bins: 'x', heights: 'y' };
+}
+
+/**
+ * Histograms on one chart run the same way, so no axis holds the bins of one and the heights of another.
+ * Each bin's tooltip states its edges in the format of the axis they are on, which must write every edge
+ * exactly.
+ */
+export function checkHistograms(series: readonly Histogram[], axes: Record<'x' | 'y', CheckedLinearAxis>): void {
+  for (const entry of series) {
+    checkOneWay(series[0]!, entry, 'histograms on one chart run the same way');
+    const axis = axes[histogramAxes(entry).bins];
+    entry.edges.forEach((edge, i) => checkWritten(edge, `${entry.path}.edges[${i}]`, axis));
+  }
 }
 
 /** Histograms stack only on the same bins, counted the same way. */

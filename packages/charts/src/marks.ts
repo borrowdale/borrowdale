@@ -2,10 +2,12 @@
 import type { Point, Shape, SketchStyle } from '@borrowdale/core';
 import type { ColorScale } from './color-scale.js';
 import type { Drawing, SeedKey } from './drawing.js';
-import { GRID } from './palette.js';
+import { evenly, type Reach } from './frame.js';
+import { GRID, hatched, type Paint } from './palette.js';
+import { SYMBOL_SIZES } from './symbols.js';
 import type { ChartNode } from './types.js';
 
-/** The diameter of a scatter point. */
+/** The diameter of a point, unless its series sets one. */
 export const POINT_SIZE = 6;
 /** The diameter of a lone point of a line, which a line cannot show. */
 const LONE_DOT = POINT_SIZE * 0.7;
@@ -13,6 +15,38 @@ const LONE_DOT = POINT_SIZE * 0.7;
 /** Filled and outlined in one colour. */
 export function solid(color: string): { stroke: string; fill: string; fillStyle: 'solid' } {
   return { stroke: color, fill: color, fillStyle: 'solid' };
+}
+
+/** How far across the points of a series are, and their paint. */
+export interface PointLook {
+  diameter: number;
+  style: SketchStyle;
+}
+
+/** The points of a series that can set how far across they are. */
+interface Points {
+  path: string;
+  /** As the spec gives it. */
+  symbolSize: number | undefined;
+  dataLabels: boolean;
+}
+
+/**
+ * How far points reach past their places, which `symbolSize` sets. What one grows past a plain point counts
+ * `corner` times: 1 to its sides, or where it stands beside the labels of a polar chart's rim, its `cornerOf`.
+ */
+export function pointsReach({ path, symbolSize }: Points, corner = 1): Reach {
+  const reachAt = (size: number): Reach => evenly((POINT_SIZE + corner * (size - POINT_SIZE)) / 2);
+  if (symbolSize === undefined) return reachAt(POINT_SIZE);
+  return { ...reachAt(symbolSize), set: { by: { path: `${path}.symbolSize`, units: symbolSize }, least: () => reachAt(SYMBOL_SIZES[0]) } };
+}
+
+/**
+ * Points are solid, or hatched as bubbles are where they carry value labels and are larger than plain points, as a
+ * label lying wholly on a solid colour is hard to read.
+ */
+export function pointLook({ symbolSize = POINT_SIZE, dataLabels }: Points, paint: Paint): PointLook {
+  return { diameter: symbolSize, style: dataLabels && symbolSize > POINT_SIZE ? hatched(paint) : solid(paint.color) };
 }
 
 /** A line's lone point, a run of one between gaps, as a dot in the line's colour. */
