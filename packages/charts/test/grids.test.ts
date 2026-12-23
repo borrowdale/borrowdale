@@ -473,6 +473,14 @@ describe('calendars', () => {
     expect(marksStarting(layoutChart(calendarWith({ from: '2024-03-01', to: '2024-03-01', data: [] })), 'Visits, 2024-')).toBe(1);
   });
 
+  it.each([
+    ['a day is left out', [['2024-01-01', 1], ['2024-01-03', 2]], true],
+    ['a day has no value', [['2024-01-01', 1], ['2024-01-02', null], ['2024-01-03', 2]], true],
+    ['every day has a value', [['2024-01-01', 1], ['2024-01-02', 3], ['2024-01-03', 2]], false],
+  ])('shows a "no value" swatch only where a day has none: %s', (_, data, shown) => {
+    expect(layoutChart(calendarWith({ from: '2024-01-01', to: '2024-01-03', data })).labels.includes('no value')).toBe(shown);
+  });
+
   // 30 and 31 January end the first week, with no full week of their own: the month is left unnamed.
   it('leaves a month with no room in the range unnamed', () => {
     expect(layoutChart(calendarWith({ from: '2024-01-30', to: '2024-03-31', data: [] })).labels).not.toContain('Jan');
