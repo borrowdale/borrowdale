@@ -6,11 +6,11 @@ import { textBounds } from '@borrowdale/text';
 import { PAD } from '../../src/frame.js';
 import { eachNode } from '../../src/nodes.js';
 
-/** Every drawn node, those inside marks and clips included. */
+/** Every drawn node, those inside marks, clips and groups included, each where it was laid out. */
 function drawnNodes(layout: ChartLayout): ChartNode[] {
   const drawn: ChartNode[] = [];
   eachNode(layout.nodes, (node) => {
-    if (node.kind !== 'mark' && node.kind !== 'clip') drawn.push(node);
+    if (node.kind !== 'mark' && node.kind !== 'clip' && node.kind !== 'group') drawn.push(node);
   });
   return drawn;
 }

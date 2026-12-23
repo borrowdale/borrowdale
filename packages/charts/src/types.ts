@@ -1008,4 +1008,11 @@ export type ChartNode =
       /** The rectangle its nodes show through; anything outside it is cut away. */
       box: { x: number; y: number; width: number; height: number };
       nodes: ChartNode[];
+    }
+  | {
+      kind: 'group';
+      /** How far its nodes are moved right and down from where they were laid out: a panel to its place in a figure. */
+      x: number;
+      y: number;
+      nodes: ChartNode[];
     };
