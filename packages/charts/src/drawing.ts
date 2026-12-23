@@ -64,7 +64,7 @@ class Tally {
   readonly extents = new Map<string, Extent>();
 }
 
-/** Draws shapes and text for one chart, with one budget, and keeps every label it laid out. */
+/** Draws shapes and text for one chart or one figure, with one budget, and keeps every label it laid out. */
 export class Drawing {
   readonly nodes: ChartNode[] = [];
   readonly #chart: Drawn;
@@ -73,6 +73,11 @@ export class Drawing {
   constructor(chart: Drawn, tally = new Tally()) {
     this.#chart = chart;
     this.#tally = tally;
+  }
+
+  /** A drawing of its own for another chart of the same figure: the limits, labels and measured text are the figure's. */
+  beside(chart: Drawn): Drawing {
+    return new Drawing(chart, this.#tally);
   }
 
   get labels(): string[] {

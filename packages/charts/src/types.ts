@@ -134,6 +134,46 @@ export type Annotation = AnnotationStyle & (
   | { type: 'label'; at: ChartPosition; text: string; axis?: 'y' | 'y2' | undefined }
 );
 
+/**
+ * One chart of a figure: a chart's own fields, and its place in the grid. The figure sets the size, seed
+ * and font size of all of them.
+ */
+export interface PanelSpec extends Pick<ChartSpec, 'axes' | 'annotations' | 'colorAxis' | 'series'> {
+  /** The column it starts in, counted from 0. Defaults to 0. */
+  column?: number | undefined;
+  /** The row it starts in, counted from 0. Defaults to 0. */
+  row?: number | undefined;
+  /** How many columns it takes. Defaults to 1. */
+  columnSpan?: number | undefined;
+  /** How many rows it takes. Defaults to 1. */
+  rowSpan?: number | undefined;
+  /** Written above its plot, in the size of its labels. */
+  title?: string | undefined;
+  /** Keeps what only this panel shows out of the figure's legend. */
+  legend?: 'none' | undefined;
+  /** As a chart's `style`, over the figure's. */
+  style?: SketchStyle | undefined;
+}
+
+/**
+ * A figure of 1 to 100 charts in a grid, as plain data that can come from JSON. The plots of a column start
+ * and end at the same x, and those of a row at the same y, whatever room their labels need.
+ */
+export interface PanelsSpec extends Pick<ChartSpec, 'width' | 'height' | 'title' | 'seed' | 'fontSize' | 'legend' | 'style'> {
+  /** The share of the width that the plots of each column take. Defaults to equal shares, for as many columns as the panels use. */
+  columns?: readonly number[] | undefined;
+  /** The share of the height that the plots of each row take. Defaults to equal shares, for as many rows as the panels use. */
+  rows?: readonly number[] | undefined;
+  /** The room between two panels, in user units, 0 to 1,000. Defaults to 12. */
+  gap?: number | undefined;
+  /**
+   * Which panels show one scale, over the data of all of them, labelled on the outer panels only: those of a
+   * `column` for `x`, those of a `row` for `y`, or `all`. Without it every panel has scales and labels of its own.
+   */
+  share?: { x?: 'column' | 'all' | undefined; y?: 'row' | 'all' | undefined } | undefined;
+  panels: readonly PanelSpec[];
+}
+
 /** What the caller, not the spec, decides: trusted, so never taken from chart data. */
 export interface LayoutChartOptions {
   /** The font every label is measured and drawn in. Defaults to Excalifont. */

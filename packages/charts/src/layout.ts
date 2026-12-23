@@ -28,9 +28,9 @@ import { checkChart, type CheckedChart, type System } from './validate.js';
 
 // The paint of a series coloured by value: never drawn, as its cells take the colour axis' colours
 // and the legend shows the axis in place of an entry for it.
-const BY_VALUE_PAINT: Paint = { color: INK, hachureAngle: 0 };
+export const BY_VALUE_PAINT: Paint = { color: INK, hachureAngle: 0 };
 
-const LAYOUT_OPTIONS: Record<keyof LayoutChartOptions, true> = { font: true };
+export const LAYOUT_OPTIONS: Record<keyof LayoutChartOptions, true> = { font: true };
 
 /**
  * Validates a chart and places every part of it: measures all text, picks scales and ticks, and
@@ -50,7 +50,7 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
 }
 
 /** Lays out what a chart shows into `rect`, in its coordinate system, each series or name in the paint of its entry. */
-function layoutSystem(drawing: Drawing, chart: CheckedChart, rect: Rect, entries: readonly LegendEntry[]): void {
+export function layoutSystem(drawing: Drawing, chart: CheckedChart, rect: Rect, entries: readonly LegendEntry[]): void {
   const entryPaints = entries.map((entry) => entry.paint);
   // A system that lists names in its legend paints each named value by its name.
   const paintOf = new Map(entries.map((entry) => [entry.name, entry.paint]));
@@ -188,11 +188,29 @@ interface NamedItem {
   symbol: Marker | undefined;
 }
 
+/** An entry before it has its colour and hatching: a figure of several charts lists the names of all of them first. */
+export interface ListedEntry extends Omit<LegendEntry, 'paint'> {
+  /** Its own colour, if the spec gives one, and where one would go. */
+  color: string | undefined;
+  colorPath: string;
+  /** Whether the colour axis colours it instead. */
+  byValue: boolean;
+}
+
+/** The entries of a chart, each with its colour and hatching. */
+export function legendEntries(chart: CheckedChart): LegendEntry[] {
+  const listed = listedEntries(chart);
+  // A series coloured by value takes its colours from the colour axis, so it takes no palette pair.
+  const painted = paints(listed.filter((entry) => !entry.byValue).map(({ color, colorPath }) => ({ color, path: colorPath })), LEGEND_PALETTES[chart.system]);
+  let next = 0;
+  return listed.map((entry) => ({ ...entry, paint: entry.byValue ? BY_VALUE_PAINT : painted[next++]! }));
+}
+
 /**
  * One entry per name in the series' data, in the order they first appear, where the system lists
- * names, else one per series, each with its colour and hatching.
+ * names, else one per series.
  */
-export function legendEntries(chart: CheckedChart): LegendEntry[] {
+export function listedEntries(chart: CheckedChart): ListedEntry[] {
   if (listsNames(chart)) {
     const first = new Map<string, NamedItem & { style: SketchStyle }>();
     for (const entry of chart.series) {
@@ -202,27 +220,18 @@ export function legendEntries(chart: CheckedChart): LegendEntry[] {
         }
       }
     }
-    const named = [...first.values()];
-    return paints(named, LEGEND_PALETTES[chart.system]).map((paint, i) => ({
-      name: named[i]!.name,
-      path: named[i]!.namePath,
-      paint,
-      line: false,
-      dash: undefined,
-      style: named[i]!.style,
-      symbol: named[i]!.symbol,
-    }));
+    return [...first.values()].map(({ name, namePath, color, path, style, symbol }) =>
+      ({ name, path: namePath, color, colorPath: path, byValue: false, line: false, dash: undefined, style, symbol }));
   }
   const shapes = legendShapes(chart);
   const series: readonly CheckedChart['series'][number][] = chart.series;
-  // A series coloured by value takes its colours from the colour axis, so it takes no palette pair.
-  const painted = paints(series.filter((entry) => encodingOf(entry) === undefined));
-  let next = 0;
   return series.map((entry, i) => {
-    const paint = encodingOf(entry) === undefined ? painted[next++]! : BY_VALUE_PAINT;
     const dash = 'dash' in entry ? entry.dash : undefined;
     const { line, symbol } = shapes[i]!;
-    return { name: entry.name, path: `${entry.path}.name`, paint, line, dash, style: entry.style, symbol };
+    return {
+      name: entry.name, path: `${entry.path}.name`, color: entry.color, colorPath: entry.path, byValue: encodingOf(entry) !== undefined,
+      line, dash, style: entry.style, symbol,
+    };
   });
 }
 

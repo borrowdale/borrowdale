@@ -33,7 +33,7 @@ import {
 import type { CheckedAxis, CheckedLinearAxis } from './check-axis.js';
 import { areaPath, linePath, straightPoints } from './curves.js';
 import type { Drawing } from './drawing.js';
-import { evenly, fitReaches, hasRoom, NO_PLOT, type Reach, type Rect } from './frame.js';
+import { evenly, fitReaches, furthest, hasRoom, NO_PLOT, type NoRoom, type Reach, type Rect } from './frame.js';
 import { LabelRoom } from './label-room.js';
 import { POINT_SIZE, pointsReach } from './marks.js';
 import { LINE_WIDTH, type Paint } from './palette.js';
@@ -41,7 +41,7 @@ import { fail, MAX_VALUE, show } from './read.js';
 import type { Span } from './stack.js';
 import { histogramAxes } from './statistics/histogram.js';
 import { unhandled } from './statistics/types.js';
-import { emptyExtent, scaleOf, type BandScale, type PlacedScale } from './scale.js';
+import { emptyExtent, scaleOf, type BandScale, type PlacedScale, type Scale } from './scale.js';
 import type { ChartValue, Curve, Marker } from './types.js';
 import { valueAxisOf, type AxesOf, type CheckedCartesianChart, type SeriesOf } from './validate.js';
 
@@ -212,10 +212,57 @@ interface FittedPlot {
   guides: Guides;
 }
 
+/** What the other panels of a figure ask of a chart in one, so that their plots and the values they share line up. */
+export interface Asked {
+  /** The least room between the edges of its box and its plot. */
+  least: Readonly<Rect>;
+  /** The scale of each axis it shares, over the data of every panel that does. */
+  scales: { x: Scale | undefined; y: Scale | undefined };
+  /** How far the marks of those panels reach past their values. */
+  reach: Readonly<Rect>;
+  /** Whether another panel shows the labels of a scale it shares. */
+  bare: { x: boolean; y: boolean };
+}
+
+const NOTHING_ASKED: Asked = { least: evenly(0), scales: { x: undefined, y: undefined }, reach: evenly(0), bare: { x: false, y: false } };
+
 /** Lays out axes, gridlines and series of a chart with x and y axes into `rect`. */
 export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, rect: Rect, paints: Paint[]): void {
+  const plot = cartesianPlot(drawing, chart);
+  plot.draw(plot.fit(rect, NOTHING_ASKED), paints);
+}
+
+/** The plot of a chart with x and y axes, step by step: a figure measures those of all its panels before it draws one. */
+export interface CartesianPlot {
+  /** The least and the largest value that axis `key`, a continuous one, has to show: none where nothing is on it. */
+  extent: (key: 'x' | 'y') => [number, number] | undefined;
+  /** How far its marks reach past their values in a box of this size. */
+  reach: (rect: Rect) => Rect;
+  /** The plot it takes in a box, or would take, with its axes: one without room for it is not an error yet. */
+  measure: (rect: Rect, asked: Asked) => Pick<FittedPlot, 'plot' | 'guides'>;
+  /** The plot it takes in a box, or an error where it has no room. */
+  fit: (rect: Rect, asked: Asked) => FittedPlot;
+  draw: (fitted: FittedPlot, paints: Paint[]) => void;
+}
+
+export function cartesianPlot(drawing: Drawing, chart: CheckedCartesianChart): CartesianPlot {
   const placing = placingOf(chart);
-  drawPlot(drawing, chart, placing, fitPlotIn(rect, drawing, chart, placing), paints);
+  return {
+    extent: (key) => {
+      const axis = chart[key];
+      return axis.type === 'band' ? undefined : valuesOn(key, axis, chart, placing);
+    },
+    reach: (rect) => furthest(reachesOf(chart, rect, drawing)),
+    measure: (rect, asked) => plotFinder(rect, drawing, chart, placing, asked)(furthest([...reachesOf(chart, rect, drawing), asked.reach])),
+    fit: (rect, asked) => {
+      const find = plotFinder(rect, drawing, chart, placing, asked);
+      return fitReaches([...reachesOf(chart, rect, drawing), asked.reach], (reach) => {
+        const found = find(reach);
+        return found.lacks ?? found;
+      }, chart.width, chart.height);
+    },
+    draw: (fitted, paints) => drawPlot(drawing, chart, placing, fitted, paints),
+  };
 }
 
 function placingOf({ roles, series }: CheckedCartesianChart): Placing {
@@ -234,90 +281,103 @@ function placingOf({ roles, series }: CheckedCartesianChart): Placing {
   return { axisOf, spans: spansOf(series, axisOf) };
 }
 
-/** Finds the plot of a chart in `rect`: measures its labels and marks, and draws nothing. */
-function fitPlotIn(rect: Rect, drawing: Drawing, chart: CheckedCartesianChart, { axisOf, spans }: Placing): FittedPlot {
-  const { series } = chart;
+/** The least and the largest value a continuous axis has to show, of its series and its annotations: none where nothing is on it. */
+function valuesOn(key: AxisKey, axis: CheckedLinearAxis, { series, annotations }: CheckedCartesianChart, { axisOf, spans }: Placing): [number, number] | undefined {
+  const data = extent(key, axis, series, spans, axisOf, markOf);
+  // A stream's baseline moves with its data, so its edges can pass the most an axis shows, though
+  // every value is within it.
+  if (axis.baseline !== 'zero' && data && (data[0] < -MAX_VALUE || data[1] > MAX_VALUE)) {
+    const reach = data[0] < -MAX_VALUE ? data[0] : data[1];
+    fail(`${axis.path}.baseline`, `is ${show(axis.baseline)}, but its streams reach ${reach}, past ±1e15`);
+  }
+  const values = annotations.flatMap(annotationValues).filter((item) => item.axis === key && typeof item.value === 'number').map((item) => item.value as number);
+  if (values.length === 0) return data;
+  return [Math.min(data?.[0] ?? Infinity, ...values), Math.max(data?.[1] ?? -Infinity, ...values)];
+}
+
+// Points, bubbles, vectors and the marks of statistical series reach past the point of their value: each
+// end of x and y keeps the room its side needs.
+function reachesOf(chart: CheckedCartesianChart, rect: Rect, drawing: Drawing): Reach[] {
+  const size = Math.min(rect.right - rect.left, rect.bottom - rect.top);
+  return chart.series.map((entry) => markOf(entry).reach(size, entry, chart.style, drawing));
+}
+
+/** A plot found in a box, and what the box has no room for: a plot without room is only for measuring. */
+interface FoundPlot extends FittedPlot {
+  lacks: NoRoom | undefined;
+}
+
+/**
+ * Finds the plot of a chart in `rect` whose marks reach so far past their values: it measures the labels, and
+ * draws nothing.
+ */
+function plotFinder(rect: Rect, drawing: Drawing, chart: CheckedCartesianChart, placing: Placing, asked: Asked): (reach: Readonly<Rect>) => FoundPlot {
   // A linear axis with nothing drawn on it spans its listed ticks, or starts at its fixed end, at 0,
-  // or at 1 on a log axis.
-  const extentOf = (key: AxisKey, axis: CheckedLinearAxis): [number, number] => {
-    const data = extent(key, axis, series, spans, axisOf, markOf);
-    // A stream's baseline moves with its data, so its edges can pass the most an axis shows, though
-    // every value is within it.
-    if (axis.baseline !== 'zero' && data && (data[0] < -MAX_VALUE || data[1] > MAX_VALUE)) {
-      const reach = data[0] < -MAX_VALUE ? data[0] : data[1];
-      fail(`${axis.path}.baseline`, `is ${show(axis.baseline)}, but its streams reach ${reach}, past ±1e15`);
-    }
-    const values = chart.annotations.flatMap(annotationValues).filter((item) => item.axis === key && typeof item.value === 'number').map((item) => item.value as number);
-    if (values.length === 0) return data ?? emptyExtent(axis);
-    return [Math.min(data?.[0] ?? Infinity, ...values), Math.max(data?.[1] ?? -Infinity, ...values)];
+  // or at 1 on a log axis. A plot without room is measured as one of a single unit.
+  const scaledLinear = (key: AxisKey, axis: CheckedLinearAxis, length: number): ScaledLinearAxis => {
+    const shared = key === 'y2' ? undefined : asked.scales[key];
+    return { type: 'linear', axis, scale: shared ?? scaleOf(axis, valuesOn(key, axis, chart, placing) ?? emptyExtent(axis), Math.max(1, length)) };
   };
-  const scaledLinear = (key: AxisKey, axis: CheckedLinearAxis, length: number): ScaledLinearAxis =>
-    ({ type: 'linear', axis, scale: scaleOf(axis, extentOf(key, axis), length) });
   const scaled = (key: AxisKey, axis: CheckedAxis, length: number): ScaledAxis =>
     (axis.type === 'band' ? { type: 'band', axis } : scaledLinear(key, axis, length));
 
   const line = drawing.lineHeight();
-  // Points, bubbles, vectors and the marks of statistical series reach past the point of their value: each
-  // end of x and y keeps the room its side needs.
-  const reaches = series.map((entry) => markOf(entry).reach(
-    Math.min(rect.right - rect.left, rect.bottom - rect.top), entry, chart.style, drawing));
+  const { least, bare } = asked;
   // The plot is what is left once the axes have their room: below it the x axis' labels and title,
   // above and below its ends the y axes' end labels, and beside it the y axes' labels and titles.
-  // `NO_PLOT` where marks of these reaches leave it no room.
-  const plotFor = (reserve: Reserve, reach: Readonly<Rect>): FittedPlot | typeof NO_PLOT => {
+  const plotFor = (reserve: Reserve, reach: Readonly<Rect>): FoundPlot => {
     const room: Record<keyof Rect, EndRoom> = {
       left: endRoom(chart.x, 'min', reach.left),
       right: endRoom(chart.x, 'max', reach.right),
       bottom: endRoom(chart.y, 'min', reach.bottom),
       top: endRoom(chart.y, 'max', reach.top),
     };
-    const top = rect.top + Math.max(reserve.up, room.top.outside);
-    const bottom = rect.bottom - Math.max(reserve.bottom, reserve.down, room.bottom.outside);
-    if (!hasRoom({ ...rect, top, bottom })) return NO_PLOT;
+    const top = rect.top + Math.max(reserve.up, room.top.outside, least.top);
+    const bottom = rect.bottom - Math.max(reserve.bottom, reserve.down, room.bottom.outside, least.bottom);
     const y = scaled('y', chart.y, bottom - top);
     const y2 = chart.y2 && scaledLinear('y2', chart.y2, bottom - top);
-    const left = guide('left', 'y', y, drawing, line);
-    const right = y2 && guide('right', 'y2', y2, drawing, line);
+    const left = guide('left', 'y', y, drawing, line, bare.y);
+    const right = y2 && guide('right', 'y2', y2, drawing, line, false);
     let plotLeft = rect.left + (left.axis.hidden ? 0 : left.depth);
     let plotRight = rect.right - (!right || right.axis.hidden ? 0 : right.depth);
     const x = scaled('x', chart.x, plotRight - plotLeft);
-    const below = guide('bottom', 'x', x, drawing, line);
+    const below = guide('bottom', 'x', x, drawing, line, bare.x);
     // The first and last x labels reach past the ends of the axis.
-    plotLeft = Math.max(plotLeft, rect.left + below.ends.left, rect.left + room.left.outside);
-    plotRight = Math.min(plotRight, rect.right - below.ends.right, rect.right - room.right.outside);
+    plotLeft = Math.max(plotLeft, rect.left + below.ends.left, rect.left + room.left.outside, rect.left + least.left);
+    plotRight = Math.min(plotRight, rect.right - below.ends.right, rect.right - room.right.outside, rect.right - least.right);
     // The band axis, if there is one, is x below the plot or y beside it.
     // Either axis may be a band axis, and with cells both are: each keeps its end labels on the chart.
-    const plot = fitBandEnds(fitBandEnds({ left: plotLeft, top, right: plotRight, bottom }, below, rect, chart), left, rect, chart);
+    const across = fitBandEnds({ left: plotLeft, top, right: plotRight, bottom }, below, rect);
+    const along = fitBandEnds(across.plot, left, rect);
+    const { plot } = along;
     const data: Rect = {
       left: plot.left + room.left.inside,
       top: plot.top + room.top.inside,
       right: plot.right - room.right.inside,
       bottom: plot.bottom - room.bottom.inside,
     };
-    if (!hasRoom(data)) return NO_PLOT;
+    const lacks = !hasRoom({ ...rect, top, bottom }) ? NO_PLOT : across.lacks ?? along.lacks ?? (hasRoom(data) ? undefined : NO_PLOT);
     const guides: Guides = [below, left, ...(right ? [right] : [])];
-    return { rect, plot, data, x, y, y2, guides };
+    return { rect, plot, data, x, y, y2, guides, lacks };
   };
   // A linear axis' labels are its ticks', and those depend on the plot's size. So room is reserved
   // for ticks over the whole chart first, then again, once, for the plot's own ticks should they
   // reach further, which only rotated labels can.
   const first = reserveFor([
-    guide('bottom', 'x', scaled('x', chart.x, rect.right - rect.left), drawing, line),
-    guide('left', 'y', scaled('y', chart.y, rect.bottom - rect.top), drawing, line),
-    ...(chart.y2 ? [guide('right', 'y2', scaledLinear('y2', chart.y2, rect.bottom - rect.top), drawing, line)] : []),
+    guide('bottom', 'x', scaled('x', chart.x, rect.right - rect.left), drawing, line, bare.x),
+    guide('left', 'y', scaled('y', chart.y, rect.bottom - rect.top), drawing, line, bare.y),
+    ...(chart.y2 ? [guide('right', 'y2', scaledLinear('y2', chart.y2, rect.bottom - rect.top), drawing, line, false)] : []),
   ]);
-  const fitPlot = (reach: Readonly<Rect>) => {
+  return (reach) => {
     const fitted = plotFor(first, reach);
-    if (typeof fitted === 'string') return fitted;
     const needed = reserveFor(fitted.guides);
-    if (needed.bottom <= first.bottom && needed.up <= first.up && needed.down <= first.down) return fitted;
+    if (fitted.lacks !== undefined || (needed.bottom <= first.bottom && needed.up <= first.up && needed.down <= first.down)) return fitted;
     return plotFor({
       bottom: Math.max(first.bottom, needed.bottom),
       up: Math.max(first.up, needed.up),
       down: Math.max(first.down, needed.down),
     }, reach);
   };
-  return fitReaches(reaches, fitPlot, chart.width, chart.height);
 }
 
 /** Draws a chart on its fitted plot: gridlines, series, annotations and axes. */

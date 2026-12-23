@@ -12,14 +12,13 @@ import { aSeries, hexColor, readEach } from './read.js';
 import { excalifont, type Font } from '@borrowdale/text';
 import {
   anyValue,
-  CARTESIAN_KEYS,
   checkAngleAxis,
-  checkAxis,
   checkContinuousAxis,
   checkLinearAxis,
   checkRadiusAxis,
   categoryOf,
   checkSweep,
+  checkXYAxis,
   checkY2Axis,
   MAX_NAME,
   readerOn,
@@ -97,7 +96,7 @@ const MAX_BANDS = 100;
 
 export type System = 'cartesian' | 'polar' | 'pie' | 'gauge' | 'timeline' | 'calendar' | 'units' | 'funnel' | 'liquid' | 'venn' | 'hierarchy' | 'graph' | 'wordCloud' | 'parallelCoordinates' | 'parallelSets';
 
-type ReservePoints = (count: number) => void;
+export type ReservePoints = (count: number) => void;
 const categoryValues = (reserve: ReservePoints) =>
   list(0, MAX_POINTS, nullable(number(-MAX_VALUE, MAX_VALUE, 'or null')), reserve);
 const valueAxis = oneOf(['y', 'y2'] as const);
@@ -545,16 +544,25 @@ export type CheckedChart =
  * all fonts, it is trusted.
  */
 export function checkChart(spec: ChartSpec, font: Font = excalifont): CheckedChart {
-  const r = fields('', spec);
-  r.allow([...BASE_KEYS, 'axes', 'series', 'annotations', 'colorAxis']);
-  const base = readChartBase(r, font);
+  return checkCounted(spec, font, pointCounter());
+}
+
+/** Counts data points, and fails past the most a drawing may hold. */
+export function pointCounter(): ReservePoints {
   let points = 0;
-  const reserve = (count: number): void => {
+  return (count) => {
     points += count;
     if (points > MAX_POINTS) {
       fail('series', `hold at least ${points} data points in all, more than ${MAX_POINTS}`);
     }
   };
+}
+
+/** `checkChart` for a chart whose data points count with those of others: the panels of a figure share one counter. */
+export function checkCounted(spec: ChartSpec, font: Font, reserve: ReservePoints): CheckedChart {
+  const r = fields('', spec);
+  r.allow([...BASE_KEYS, 'axes', 'series', 'annotations', 'colorAxis']);
+  const base = readChartBase(r, font);
   const series = r.required('series', list(1, MAX_SERIES, (path, raw, index) => checkSeries(path, raw, index, reserve)));
   unique(series.map((entry) => entry.name), (i) => `series[${i}].name`);
   // The first series decides the coordinate system; every other series must draw in it.
@@ -699,8 +707,8 @@ function checkCartesianChart(
 ): CheckedCartesianChart {
   const axes = r.required('axes', fields);
   axes.allow(['x', 'y', 'y2']);
-  const x = axes.required('x', checkAxis(CARTESIAN_KEYS, true));
-  const y = axes.required('y', checkAxis(CARTESIAN_KEYS, true));
+  const x = axes.required('x', checkXYAxis);
+  const y = axes.required('y', checkXYAxis);
   const y2 = axes.optional('y2', checkY2Axis);
   if (x.type === 'linear' && x.kind === 'rank') fail(`${x.path}.type`, 'is "rank", which only a y axis can be');
   const roles = rolesOf(x, y, y2, series);

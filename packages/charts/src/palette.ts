@@ -74,6 +74,17 @@ export function paints(entries: readonly { color: string | undefined; path: stri
   });
 }
 
+/**
+ * The paint of words for a name whose marks have `paint`, a pair of the palette, so that both have one hue: the
+ * colour for text in the same place. Words show no hatching, so only the first round of colours has one: past it
+ * the entry at `path` needs a colour of its own.
+ */
+export function wordPaint(paint: Paint, path: string): Paint {
+  const { colors, angles: [angle] } = TEXT_PALETTE;
+  const color = paint.hachureAngle === angle ? colors[COLORS.indexOf(paint.color)] : undefined;
+  return { color: color ?? fail(path, `needs a color: words show no hatching, and the ${TEXT_PAIRS} colours for them are used up`), hachureAngle: angle! };
+}
+
 /** The default gap between hachure lines: four widths of the default 1-unit stroke. */
 const HACHURE_GAP = 4;
 

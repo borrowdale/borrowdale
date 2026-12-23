@@ -59,10 +59,10 @@ export function assertRoom(rect: Rect, width: number, height: number): void {
 
 export const NO_PLOT = 'the plot after its title, legend and labels';
 /** What a chart can have no room for, in the words of its error. */
-export type NoRoom = typeof NO_PLOT | 'the labels of axes.radius';
+export type NoRoom = typeof NO_PLOT | 'the labels of axes.radius' | `the end labels of ${string}`;
 
 /** As far to each side as the furthest of `reaches`: all of them that the room for a plot depends on. */
-function furthest(reaches: readonly Readonly<Rect>[]): Rect {
+export function furthest(reaches: readonly Readonly<Rect>[]): Rect {
   const to = (side: keyof Rect): number => Math.max(0, ...reaches.map((reach) => reach[side]));
   return { left: to('left'), top: to('top'), right: to('right'), bottom: to('bottom') };
 }
