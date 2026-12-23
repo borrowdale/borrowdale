@@ -15,6 +15,7 @@ on:
       - packages/*/THIRD_PARTY_NOTICES.md
       - packages/*/test/golden/corpus.json
       - packages/*/test/golden/maps.json
+      - packages/*/test/golden/panels.json
       - packages/text/OFL.txt
       - CONTRIBUTING.md
       - CHANGELOG.md

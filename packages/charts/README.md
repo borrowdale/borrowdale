@@ -2028,6 +2028,9 @@ contour map of the fells around Borrowdale, isobars over a temperature raster, c
 of the nearest value from the same 70 samples, the density of the Palmer penguins by species, arrows
 showing how a pendulum's angle and speed change, the same fells as spikes, wind barbs along the pressure
 as a low passes Boston, and a garden plan with a hole for its pond.
+`packages/charts/test/golden/panels.json` holds 5 figures of several charts, rendered by
+`node apps/examples/panels.mjs`: prices over volume and an oscillator, a scatter with histograms along its
+edges, a scatterplot matrix, cities on one scale, and an overview that marks its detail.
 
 | Chart | Preparation and composition |
 |---|---|
