@@ -211,7 +211,7 @@ const charts: Example[] = chartExamples.map((e) => ({
   tag: chartTag(e.spec),
   families: [...new Set(e.spec.series.map((s) => s.type))],
   render: (renderer) => chart(e.spec, renderer, e.images),
-  code: () => specCode('layoutChart', e.spec, e.images),
+  code: () => specCode(e.spec, e.images),
 }));
 const severalCharts: Example[] = panelExamples.map(({ name, spec }) => ({
   name,
@@ -219,7 +219,7 @@ const severalCharts: Example[] = panelExamples.map(({ name, spec }) => ({
   tag: `${spec.panels.length} charts`,
   families: [...new Set(spec.panels.flatMap((panel) => panel.series.map((s) => s.type)))],
   render: (renderer) => panels(spec, renderer),
-  code: () => specCode('layoutPanels', spec),
+  code: () => specCode(spec),
 }));
 const maps: Example[] = mapExamples.map((e) => ({
   name: e.name,

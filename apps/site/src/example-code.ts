@@ -4,8 +4,9 @@ import { exampleSeed, seed } from './drawing';
 
 const json = (x: unknown) => JSON.stringify(x, null, 2);
 
-/** A chart, or a figure of several, by the function that lays it out. */
-export function specCode(layout: 'layoutChart' | 'layoutPanels', spec: ChartSpec | PanelsSpec, images?: Record<string, string>) {
+/** A chart, or a figure of several, laid out by the function for it. */
+export function specCode(spec: ChartSpec | PanelsSpec, images?: Record<string, string>) {
+  const layout = 'panels' in spec ? 'layoutPanels' : 'layoutChart';
   const assets = images ? `const images = new Map(Object.entries(${json(images)}).map(([name, dataUrl]) => [name, { dataUrl }]));\n\n` : '';
   return `import { ${layout}, toSvgChart } from '@borrowdale/charts';\nimport { excalifontFiles } from '@borrowdale/text/excalifont-files';\n\n${assets}const spec = ${json({ ...spec, seed })};\n\nconst svg = toSvgChart(${layout}(spec), { ${images ? 'images, ' : ''}fontFiles: excalifontFiles });\nrender(svg);`;
 }
