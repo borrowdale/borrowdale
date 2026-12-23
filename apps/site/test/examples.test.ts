@@ -31,6 +31,8 @@ const galleryTag = (name: string) => galleryCharts(name)[0]?.tag;
 // the collection writes lettering in its own ink, so ids and fills are left out.
 const drawn = (svg: string) =>
   [...svg.matchAll(/<path[^>]* d="([^"]+)"|<text([^>]*)>(.*?)<\/text>/g)].map(([, path, placed, text]) => path ?? `${placed!.replace(/ fill="[^"]*"/, '')}>${text}`);
+const recipes = examples.filter(({ category }) => category === 'components');
+const besideDrawings = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/g, '');
 const BANDS = { type: 'band', categories: ['a', 'b'] };
 // An area series on each of `onAxes` (y by default), over `axes`.
 const areaOn = (axes: object, ...onAxes: string[]): ChartSpec =>
@@ -621,6 +623,10 @@ describe('interactive examples', () => {
     expect(output).not.toMatch(/NaN|Infinity|undefined/);
     expect(output).toMatch(/<(svg|button|fieldset|div|details|label)/);
     expect(drawn(output)).toEqual(drawn(example.render('svg')));
+  });
+  // Five of them draw nothing, so their markup is compared as well.
+  it.each(recipes)('$name has playground code with the markup of its card', (example) => {
+    expect(besideDrawings(executeExample(example.code()))).toBe(besideDrawings(example.render('svg')));
   });
   it('makes every visible card a single link without nested code controls', () => {
     galleryState.category = 'charts';
