@@ -3,6 +3,7 @@ import type { ChartLayout, LinearAxis, PanelSpec, PanelsSpec } from '@borrowdale
 import type { ChartNode } from '../../src/types.js';
 import { GRID, INK } from '../../src/palette.js';
 import { layoutPanels } from '../../src/panels.js';
+import { markPaths, texts } from './layout.js';
 
 type Group = Extract<ChartNode, { kind: 'group' }>;
 
@@ -35,43 +36,58 @@ export function groupsOf(layout: ChartLayout): Group[] {
   return layout.nodes.flatMap((node) => (node.kind === 'group' ? [node] : []));
 }
 
-/** The first and the last point of each unmarked line of a panel in `stroke`, where the figure has them. */
-function linesOf({ x, y, nodes }: Group, stroke: string): [number, number, number, number][] {
-  const paths = nodes.flatMap((node) => (node.kind === 'sketch' ? node.sketch.paths : []));
-  return paths.filter((path) => path.stroke === stroke).map(({ d }) => {
-    const numbers = d.match(/-?[\d.]+/g)!.map(Number);
-    return [numbers[0]! + x, numbers[1]! + y, numbers.at(-2)! + x, numbers.at(-1)! + y];
-  });
+/**
+ * Each panel as a layout of its own, for the helpers that read one chart: its points are counted from the corner of the
+ * panel, not of the figure. What the figure itself writes, its legend and the titles of its panels, is in none of them.
+ */
+export function panelsOf(layout: ChartLayout): ChartLayout[] {
+  return groupsOf(layout).map(({ nodes }) => ({ ...layout, nodes }));
+}
+
+/** From where to where a line runs in x and in y, the smaller end first. */
+interface Line {
+  x: [number, number];
+  y: [number, number];
 }
 
 const rounded = (value: number): number => Math.round(value * 100) / 100;
+const between = (a: number, b: number): [number, number] => [rounded(Math.min(a, b)), rounded(Math.max(a, b))];
+
+/** The unmarked lines of a panel in `stroke`, where the figure has them. */
+function linesOf({ x, y, nodes }: Group, stroke: string): Line[] {
+  const paths = nodes.flatMap((node) => (node.kind === 'sketch' ? node.sketch.paths : []));
+  return paths.filter((path) => path.stroke === stroke).map(({ d }) => {
+    const numbers = d.match(/-?[\d.]+/g)!.map(Number);
+    return { x: between(numbers[0]! + x, numbers.at(-2)! + x), y: between(numbers[1]! + y, numbers.at(-1)! + y) };
+  });
+}
+
+const longest = (spans: [number, number][]): [number, number] =>
+  spans.reduce((most, span) => (span[1] - span[0] > most[1] - most[0] ? span : most));
 
 /**
- * Where each panel's plot starts and ends, read off its axes, and where its gridlines stand. The axis lines are the
- * first ink drawn: x, then its ticks, then y.
+ * Where each panel's plot starts and ends, and where its gridlines stand. The plot is read off its axes: they are as long
+ * as it is, so of the lines in ink they reach the furthest across and the furthest up.
  */
 export function plotsOf(layout: ChartLayout): { left: number; right: number; top: number; bottom: number; xs: number[]; ys: number[] }[] {
   return groupsOf(layout).map((group) => {
-    const ink = linesOf(group, INK);
-    const [x1, , x2] = ink[0]!;
-    // The y axis starts at the top left corner of the plot, or bottom left: the one line there that is longer than a tick.
-    const y = ink.find(([fromX, fromY, toX, toY]) => fromX === toX && fromX === x1 && Math.abs(fromY - toY) > 5.01)!;
-    const grid = linesOf(group, GRID);
+    const [ink, grid] = [linesOf(group, INK), linesOf(group, GRID)];
+    const [left, right] = longest(ink.map(({ x }) => x));
+    const [top, bottom] = longest(ink.map(({ y }) => y));
     return {
-      left: rounded(x1), right: rounded(x2), top: rounded(Math.min(y[1], y[3])), bottom: rounded(Math.max(y[1], y[3])),
-      xs: grid.filter(([fromX, , toX]) => fromX === toX).map(([fromX]) => rounded(fromX)),
-      ys: grid.filter(([, fromY, , toY]) => fromY === toY).map(([, fromY]) => rounded(fromY)),
+      left, right, top, bottom,
+      xs: grid.filter(({ x }) => x[0] === x[1]).map(({ x }) => x[0]),
+      ys: grid.filter(({ y }) => y[0] === y[1]).map(({ y }) => y[0]),
     };
   });
 }
 
-/** The texts written in each panel, its title aside, which the figure writes. */
-export function textsOf(layout: ChartLayout): string[][] {
-  return groupsOf(layout).map(({ nodes }) => nodes.flatMap((node) => (node.kind === 'text' ? [node.text.text] : [])));
+/** Whether each panel writes `text`. */
+export function labelled(layout: ChartLayout, text: string): boolean[] {
+  return panelsOf(layout).map((panel) => texts(panel).includes(text));
 }
 
 /** The strokes of each panel's marks, each once. */
 export function strokesOf(layout: ChartLayout): string[][] {
-  return groupsOf(layout).map(({ nodes }) => [...new Set(nodes.flatMap((node) => (node.kind === 'mark' ? node.nodes : []))
-    .flatMap((node) => (node.kind === 'sketch' ? node.sketch.paths.map(({ stroke }) => stroke) : [])).filter((stroke) => stroke !== 'none'))]);
+  return panelsOf(layout).map((panel) => [...new Set(markPaths(panel).map(({ stroke }) => stroke).filter((stroke) => stroke !== 'none'))]);
 }

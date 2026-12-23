@@ -1,37 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { appendChart, drawChart, toSvgChart, type ChartLayout } from '@borrowdale/charts';
-import type { ChartNode } from '../src/types.js';
+import { appendChart, drawChart, toSvgChart } from '@borrowdale/charts';
+import { gradient, layoutOf, line, RecordingContext, RecordingPath2D } from './support/nodes.js';
 
-const line = { kind: 'sketch' as const, sketch: { paths: [{ d: 'M0 0 L1 1', stroke: '#000', strokeWidth: 1, fill: 'none' }] } };
 const drawnLine = '<path d="M0 0 L1 1" stroke="#000" stroke-width="1" fill="none"/>';
-const gradient: ChartNode = { kind: 'gradient', from: [0, 0], to: [10, 0],
-  stops: [{ offset: 0, color: '#f00' }, { offset: 1, color: '#00f' }],
-  sketch: { paths: [{ d: 'M0 0 L10 0', fill: 'none', stroke: '#000', strokeWidth: 2 }] } };
-
-function layoutOf(nodes: ChartNode[]): ChartLayout {
-  return { width: 100, height: 100, family: 'test', labels: [], missing: [], nodes };
-}
 
 const moved = layoutOf([{ kind: 'group', x: 12.5, y: -3, nodes: [line] }, line]);
 /** Groups in groups, holding a tooltip, a cut and a gradient, which each renderer looks up by its node. */
 const nested = layoutOf([{ kind: 'group', x: 1, y: 2, nodes: [
   { kind: 'mark', title: 'Bar', nodes: [{ kind: 'group', x: 3, y: 4, nodes: [{ kind: 'clip', box: { x: 0, y: 0, width: 5, height: 5 }, nodes: [gradient] }] }] },
 ] }]);
-
-// Records each canvas call that moves, saves or draws.
-class RecordingContext {
-  readonly calls: string[] = [];
-  save(): void { this.calls.push('save'); }
-  restore(): void { this.calls.push('restore'); }
-  translate(x: number, y: number): void { this.calls.push(`translate ${x} ${y}`); }
-  setLineDash(): void {}
-  stroke(): void { this.calls.push('stroke'); }
-}
-
-class RecordingPath2D {
-  constructor(readonly d: string) {}
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();

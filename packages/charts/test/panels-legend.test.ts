@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ChartLayout, ColorAxis, PanelSpec, PanelsSpec } from '@borrowdale/charts';
 import { InvalidChartError } from '@borrowdale/charts';
-import type { ChartNode } from '../src/types.js';
-import { barPanel, figure, groupsOf, layingPanels, linear, linePanel } from './support/panels.js';
-
-/** The texts the figure itself writes: its legend, and the titles of its panels. */
-const written = (layout: ChartLayout): string[] => layout.nodes.flatMap((node) => (node.kind === 'text' ? [node.text.text] : []));
+import { markPaths, texts, unmarkedSketches } from './support/layout.js';
+import { barPanel, figure, groupsOf, layingPanels, linear, linePanel, panelsOf } from './support/panels.js';
 
 /** The colour each swatch of the legend is drawn in, in order. */
-const swatches = (layout: ChartLayout): string[] => layout.nodes.flatMap((node) => (node.kind === 'sketch' ? [node.sketch.paths[0]!.stroke] : []));
+const swatches = (layout: ChartLayout): string[] => unmarkedSketches(layout).map(({ sketch }) => sketch.paths[0]!.stroke);
 
 /** A heatmap of two cells holding these values, `null` for a missing one. */
 const heat = (name: string, values: [number, number | null], colorAxis?: Partial<ColorAxis>): PanelSpec => ({
@@ -22,10 +19,7 @@ const horizon = (name: string): PanelSpec =>
 const under = (panel: PanelSpec, row = 1): PanelSpec => ({ ...panel, row });
 
 /** The colours of the cells of each panel. */
-const cells = (layout: ChartLayout): string[][] => groupsOf(layout).map(({ nodes }) => nodes.flatMap(colorsOf));
-function colorsOf(node: ChartNode): string[] {
-  return node.kind === 'mark' ? node.nodes.flatMap((inner) => (inner.kind === 'sketch' ? [inner.sketch.paths[0]!.fill] : [])) : [];
-}
+const cells = (layout: ChartLayout): string[][] => panelsOf(layout).map((panel) => markPaths(panel).map(({ fill }) => fill).filter((fill) => fill !== 'none'));
 
 const shareColor = { share: { color: 'all' } } as const satisfies Partial<PanelsSpec>;
 
@@ -33,25 +27,25 @@ describe('the legend of a figure', () => {
   it('shows each name once, in the order the names first appear', () => {
     const layout = figure([linePanel('Rain'), under(linePanel('Wind')), under(linePanel('Rain'), 2)]);
 
-    expect(written(layout)).toEqual(['Rain', 'Wind']);
+    expect(texts(layout)).toEqual(['Rain', 'Wind']);
     expect(swatches(layout)).toEqual(['#e69f00', '#56b4e9']);
   });
 
   it('is left out for one name, unless the spec places it', () => {
     const same = [linePanel('Rain'), under(linePanel('Rain'))];
 
-    expect(written(figure(same))).toEqual([]);
-    expect(written(figure(same, { legend: 'bottom' }))).toEqual(['Rain']);
+    expect(texts(figure(same))).toEqual([]);
+    expect(texts(figure(same, { legend: 'bottom' }))).toEqual(['Rain']);
   });
 
   it('is left out where the spec says so', () => {
-    expect(written(figure([linePanel('Rain'), under(linePanel('Wind'))], { legend: 'none' }))).toEqual([]);
+    expect(texts(figure([linePanel('Rain'), under(linePanel('Wind'))], { legend: 'none' }))).toEqual([]);
   });
 
   it('leaves out what only panels kept out of it show, whose names keep their colours', () => {
     const layout = figure([{ legend: 'none', ...linePanel('Counts') }, under(linePanel('Rain')), under(linePanel('Wind'), 2)]);
 
-    expect(written(layout)).toEqual(['Rain', 'Wind']);
+    expect(texts(layout)).toEqual(['Rain', 'Wind']);
     expect(swatches(layout)).toEqual(['#56b4e9', '#009e73']);
   });
 
@@ -72,27 +66,27 @@ describe('the legend of a figure', () => {
 });
 
 /** With how many paths the first swatch is drawn: a line with one, a hatched box with its outline and its hatching. */
-const swatchPaths = (layout: ChartLayout): number => layout.nodes.flatMap((node) => (node.kind === 'sketch' ? [node.sketch.paths.length] : []))[0]!;
+const swatchPaths = (layout: ChartLayout): number => unmarkedSketches(layout)[0]!.sketch.paths.length;
 
 describe('colour scales of a figure', () => {
   it('are each their panel\'s own, told apart by their titles', () => {
     const layout = figure([heat('North', [0, 10], { title: 'North' }), under(heat('South', [0, 40], { title: 'South' }))]);
 
-    expect(written(layout)).toEqual(['North', '0', '10', 'South', '0', '40']);
+    expect(texts(layout)).toEqual(['North', '0', '10', 'South', '0', '40']);
     expect(cells(layout)).toEqual([['#440154', '#fde725'], ['#440154', '#fde725']]);
   });
 
   it('are one scale over the values of every panel where they are shared', () => {
     const layout = figure([heat('North', [0, 10]), under(heat('South', [0, 40]))], shareColor);
 
-    expect(written(layout)).toEqual(['0', '40']);
+    expect(texts(layout)).toEqual(['0', '40']);
     expect(cells(layout)).toEqual([['#440154', '#3b528b'], ['#440154', '#fde725']]);
   });
 
   it('are shared with the options that one panel gives', () => {
     const layout = figure([heat('North', [0, 10]), under(heat('South', [0, 40], { title: 'Visits', max: 100 }))], shareColor);
 
-    expect(written(layout)).toEqual(['Visits', '0', '100']);
+    expect(texts(layout)).toEqual(['Visits', '0', '100']);
   });
 
   // Four classes need four values, which no panel has alone.
@@ -104,17 +98,17 @@ describe('colour scales of a figure', () => {
   });
 
   it('leave panels without values as they are', () => {
-    expect(written(figure([heat('North', [0, 10]), under(linePanel('Rain'))], shareColor))).toEqual(['Rain', '0', '10']);
+    expect(texts(figure([heat('North', [0, 10]), under(linePanel('Rain'))], shareColor))).toEqual(['Rain', '0', '10']);
   });
 
   it('show one swatch for a missing value, whichever panels miss one', () => {
-    expect(written(figure([heat('North', [0, null]), under(heat('South', [10, null]))], shareColor))).toEqual(['0', '10', 'no value']);
+    expect(texts(figure([heat('North', [0, null]), under(heat('South', [10, null]))], shareColor))).toEqual(['0', '10', 'no value']);
   });
 
   it('stay in the legend with the missing values of a panel that keeps its names out', () => {
     const quiet: PanelSpec = { legend: 'none', ...heat('South', [1000, null], { title: 'South' }) };
 
-    expect(written(figure([heat('North', [10, 20], { title: 'North' }), under(quiet)]))).toEqual(['North', '10', '20', 'South', '0', '1,000', 'no value']);
+    expect(texts(figure([heat('North', [10, 20], { title: 'North' }), under(quiet)]))).toEqual(['North', '10', '20', 'South', '0', '1,000', 'no value']);
   });
 
   it('need no titles in a figure without a legend', () => {

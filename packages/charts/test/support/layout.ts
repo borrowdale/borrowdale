@@ -1,16 +1,16 @@
 // Reading a chart layout back in tests: its marks, texts and the points its shapes pass through.
 import { layoutChart, toSvgChart, type ChartLayout, type ChartSpec } from '@borrowdale/charts';
-import type { Point } from '@borrowdale/core';
+import type { Point, Sketch } from '@borrowdale/core';
 import type { ChartNode } from '../../src/types.js';
 import { textBounds } from '@borrowdale/text';
 import { PAD } from '../../src/frame.js';
 import { eachNode } from '../../src/nodes.js';
 
-/** Every drawn node, those inside marks, clips and groups included, each where it was laid out. */
+/** Every drawn node, those inside marks and clips included. */
 function drawnNodes(layout: ChartLayout): ChartNode[] {
   const drawn: ChartNode[] = [];
   eachNode(layout.nodes, (node) => {
-    if (node.kind !== 'mark' && node.kind !== 'clip' && node.kind !== 'group') drawn.push(node);
+    if (node.kind !== 'mark' && node.kind !== 'clip') drawn.push(node);
   });
   return drawn;
 }
@@ -81,6 +81,11 @@ export function pathCounts(layout: ChartLayout, title: string): number[] {
 /** The stroke and fill of each path of the mark titled `title`. */
 export function paintsOf(layout: ChartLayout, title: string): string[][] {
   return shapesOf(layout, title).flatMap((node) => (node.kind === 'sketch' ? node.sketch.paths.map(({ stroke, fill }) => [stroke, fill]) : []));
+}
+
+/** Every path of the shapes in marks, in drawing order. */
+export function markPaths(layout: ChartLayout): Sketch['paths'] {
+  return layout.nodes.flatMap((node) => (node.kind === 'mark' ? node.nodes : [])).flatMap((node) => (node.kind === 'sketch' ? node.sketch.paths : []));
 }
 
 /** The path data of the first path of the first shape of the mark titled `title`. */
