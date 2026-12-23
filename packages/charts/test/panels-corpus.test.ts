@@ -6,19 +6,26 @@ import { groupsOf } from './support/panels.js';
 
 const cases = [...corpus, ...statisticalExamples] as unknown as { name: string; spec: ChartSpec }[];
 
-/** A chart as the one panel of a figure, in SVG without the group that moves it. */
-function asPanel({ width, height, seed, fontSize, legend, title, ...panel }: ChartSpec): string {
-  const layout = layoutPanels({ width, height, seed, fontSize, panels: [panel] });
-  return drawn({ ...layout, nodes: groupsOf(layout)[0]!.nodes });
+/** A figure of this chart alone, whose title and legend are the figure's. */
+function figureOf({ width, height, seed, fontSize, legend, title, ...panel }: ChartSpec): ChartLayout {
+  return layoutPanels({ width, height, seed, fontSize, legend, title, panels: [panel] });
 }
 
-const drawn = (layout: ChartLayout): string => toSvgChart(layout);
+const withNodes = (layout: ChartLayout, nodes: ChartLayout['nodes']): string => toSvgChart({ ...layout, nodes });
 
-// A figure draws its own title and legend, so each chart is compared without them.
 describe('every recorded chart as the one panel of a figure', () => {
+  // Without a title and a legend the panel stands where the chart does, so that its hatching falls alike.
   it.each(cases)('$name is drawn stroke by stroke as it is alone', ({ spec }) => {
-    const { title, ...untitled } = spec;
+    const bare: ChartSpec = { ...spec, title: undefined, legend: 'none' };
+    const layout = figureOf(bare);
 
-    expect(asPanel(spec)).toBe(drawn(layoutChart({ ...untitled, legend: 'none' })));
+    expect(withNodes(layout, groupsOf(layout)[0]!.nodes)).toBe(toSvgChart(layoutChart(bare)));
+  });
+
+  it.each(cases)('$name has the title and the legend it has alone', ({ spec }) => {
+    const [layout, alone] = [figureOf(spec), layoutChart(spec)];
+    const head = layout.nodes.slice(0, -1);
+
+    expect(withNodes(layout, head)).toBe(withNodes(alone, alone.nodes.slice(0, head.length)));
   });
 });

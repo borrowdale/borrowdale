@@ -10,8 +10,11 @@ interface PanelEntry extends ListedEntry {
   panel: CheckedPanel;
 }
 
+/** An entry with its colour and hatching: one of a series coloured by value is never shown. */
+export type PaintedEntry = ListedEntry & LegendEntry;
+
 /** The entries of each panel, painted: a name takes the next colour where it first appears, and keeps it in every panel. */
-export function paintNames(panels: readonly CheckedPanel[]): LegendEntry[][] {
+export function paintNames(panels: readonly CheckedPanel[]): PaintedEntry[][] {
   const listed = panels.map((panel) => inPanel(panel, () => listedEntries(panel.chart)).map((entry): PanelEntry => ({
     ...entry, panel, path: `${panel.path}.${entry.path}`, colorPath: `${panel.path}.${entry.colorPath}`, style: { ...panel.chart.style, ...entry.style },
   })));

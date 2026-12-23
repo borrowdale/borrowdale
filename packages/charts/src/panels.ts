@@ -3,15 +3,19 @@
 import { ownOptions } from '@borrowdale/core/internal';
 import { excalifont } from '@borrowdale/text';
 import { cartesianPlot, type Asked, type CartesianPlot } from './cartesian.js';
+import { encodingOf } from './color-axis.js';
+import type { ColorScale } from './color-scale.js';
 import { checkPanels, inPanel, labelCounter, type CheckedPanel, type CheckedPanels, type SharedAxis } from './check-panels.js';
 import { Drawing } from './drawing.js';
 import { aChart, evenly, furthest, GAP, PAD, type Rect } from './frame.js';
 import { LAYOUT_OPTIONS, layoutSystem } from './layout.js';
+import { colorItem, entryItem, noValueItem, placeLegend, type PlacedLegend } from './legend.js';
 import { drawTitle, finished } from './page.js';
-import { paintNames } from './panel-names.js';
+import { paintNames, type PaintedEntry } from './panel-names.js';
 import { fail } from './read.js';
 import { assertWithin, emptyExtent, scaleOf, type Scale } from './scale.js';
 import type { ChartLayout, LayoutChartOptions, PanelsSpec } from './types.js';
+import type { CheckedSeries } from './validate.js';
 
 // How often the room of the rows and columns is measured. It only ever grows, and in random figures it settled
 // within 5 rounds.
@@ -21,15 +25,16 @@ const SETTLED = 1e-6;
 
 /**
  * Validates a figure of several charts and places every part of it, as `layoutChart` does for one chart. The plots
- * of each column and each row line up, and a name has one colour in every panel. Throws an error naming the
- * place in the spec for anything that cannot be drawn.
+ * of each column and each row line up, a name has one colour in every panel, and one legend shows them all. Throws an
+ * error naming the place in the spec for anything that cannot be drawn.
  */
 export function layoutPanels(spec: PanelsSpec, options: LayoutChartOptions = {}): ChartLayout {
   const { font = excalifont } = ownOptions(options, LAYOUT_OPTIONS);
   const figure = checkPanels(spec, font);
   const drawing = new Drawing(figure);
   const names = paintNames(figure.panels);
-  const rect = drawTitle(drawing, figure);
+  const legend = placeFigureLegend(drawing, figure, names, drawTitle(drawing, figure));
+  legend.draw();
 
   const panels = figure.panels.map((panel): Panel => {
     const own = drawing.beside(panel.chart);
@@ -40,7 +45,7 @@ export function layoutPanels(spec: PanelsSpec, options: LayoutChartOptions = {})
       plot: panel.chart.system === 'cartesian' ? cartesianPlot(own, panel.chart) : undefined,
     };
   });
-  const { boxes, askedOf } = fitGrid(figure, panels, rect);
+  const { boxes, askedOf } = fitGrid(figure, panels, legend.rest);
   panels.forEach((panel, i) => {
     const { checked: { path, title, chart }, drawing: own, plot } = panel;
     const box = boxes[i]!;
@@ -65,6 +70,30 @@ export function layoutPanels(spec: PanelsSpec, options: LayoutChartOptions = {})
     drawing.push({ kind: 'group', x, y, nodes: own.nodes });
   });
   return finished(drawing, figure);
+}
+
+/**
+ * Places the one legend of a figure: each name once, as the first panel that has it draws it, then each colour scale,
+ * then a "no value" swatch where some cell has none. A panel can keep its names out, but not its colours, which
+ * nothing else would explain. It stands where a chart's does by default.
+ */
+function placeFigureLegend(drawing: Drawing, figure: CheckedPanels, names: readonly PaintedEntry[][], rect: Rect): PlacedLegend {
+  const entries = new Map<string, PaintedEntry>();
+  // Panels that share their colours have the same scale: the first of them stands for it.
+  const scales = new Map<ColorScale, CheckedPanel>();
+  let missing = false;
+  figure.panels.forEach((panel, i) => {
+    for (const entry of panel.namesInLegend ? names[i]! : []) if (!entry.byValue && !entries.has(entry.name)) entries.set(entry.name, entry);
+    const { color, series } = panel.chart;
+    if (color && !scales.has(color)) scales.set(color, panel);
+    missing ||= (series as readonly CheckedSeries[]).some((entry) => encodingOf(entry)?.missing);
+  });
+  const count = entries.size + scales.size + (missing ? 1 : 0);
+  return placeLegend(drawing, rect, figure.legend, count >= 2 || scales.size > 0 ? 'top' : 'none', (row) => [
+    ...[...entries.values()].map((entry) => entryItem(drawing, entry, row)),
+    ...[...scales].map(([scale, panel]) => inPanel(panel, () => colorItem(drawing, scale, row))),
+    ...(missing ? [noValueItem(drawing)] : []),
+  ]);
 }
 
 /** A panel being laid out. */

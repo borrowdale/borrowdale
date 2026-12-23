@@ -125,9 +125,10 @@ export function encodingOf(entry: CheckedSeries): Encoding | undefined {
   return encode?.(entry);
 }
 
-const COLOR_AXIS_KEYS = ['type', 'title', 'min', 'max', 'step', 'ticks', 'format', 'scale', 'scheme', 'stops', 'classes', 'breaks', 'midpoint'];
+export const COLOR_AXIS_KEYS = ['type', 'title', 'min', 'max', 'step', 'ticks', 'format', 'scale', 'scheme', 'stops', 'classes', 'breaks', 'midpoint'];
 
-const checkColorAxis = checkContinuousAxis({ linear: COLOR_AXIS_KEYS }, false, (r, path) => {
+/** A colour axis' own options, checked apart from the values it is for. */
+export const checkColorAxis = checkContinuousAxis({ linear: COLOR_AXIS_KEYS }, false, (r, path) => {
   const scheme = r.optional('scheme', oneOf(COLOR_SCHEMES));
   const stops = r.optional('stops', list(2, 32, hexColor));
   if (scheme !== undefined && stops !== undefined) fail(path, 'cannot combine scheme and stops');
@@ -149,13 +150,27 @@ const checkColorAxis = checkContinuousAxis({ linear: COLOR_AXIS_KEYS }, false, (
  * series whose values need different scales on one axis.
  */
 export function withColorAxis(r: Fields, chart: CheckedChart): CheckedChart {
+  const encoded = encodedIn(chart);
+  const color = sharedColors(r, chart.style, encoded, BY_VALUE, (axis) => checkHorizonColors(axis, encoded.map(({ entry }) => entry)));
+  return { ...chart, color };
+}
+
+/** The series of a chart that are coloured by value. */
+function encodedIn(chart: CheckedChart): (Colored & { entry: CheckedSeries })[] {
   const series: readonly CheckedSeries[] = chart.series;
-  const encoded = series.flatMap((entry) => {
+  return series.flatMap((entry) => {
     const encoding = encodingOf(entry);
     return encoding ? [{ entry, path: entry.path, style: entry.style, color: entry.color, ...encoding }] : [];
   });
-  const color = sharedColors(r, chart.style, encoded, BY_VALUE, (axis) => checkHorizonColors(axis, encoded.map(({ entry }) => entry)));
-  return { ...chart, color };
+}
+
+/**
+ * One scale for the series of several charts that are coloured by value, from the `colorAxis` of `r`: the panels of
+ * a figure that share their colours. Each chart has passed its own checks, and its series are named by its `path`.
+ */
+export function colorsOfAll(r: Fields, charts: readonly { path: string; chart: CheckedChart }[]): ColorScale | undefined {
+  const encoded = charts.map(({ path, chart }) => encodedIn(chart).map((one) => ({ ...one, path: `${path}.${one.path}` })));
+  return sharedColors(r, {}, encoded.flat(), BY_VALUE, (axis) => encoded.forEach((own) => checkHorizonColors(axis, own.map(({ entry }) => entry))));
 }
 
 /**

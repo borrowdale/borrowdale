@@ -149,7 +149,7 @@ export interface PanelSpec extends Pick<ChartSpec, 'axes' | 'annotations' | 'col
   rowSpan?: number | undefined;
   /** Written above its plot, in the size of its labels. */
   title?: string | undefined;
-  /** Keeps what only this panel shows out of the figure's legend. */
+  /** Keeps the names that only this panel shows out of the figure's legend. Its colour scale stays in it. */
   legend?: 'none' | undefined;
   /** As a chart's `style`, over the figure's. */
   style?: SketchStyle | undefined;
@@ -169,10 +169,10 @@ export interface PanelsSpec extends Pick<ChartSpec, 'width' | 'height' | 'title'
   /**
    * Which panels show one scale, over the data of all of them: those that take the same columns for `x`
    * (`column`) or the same rows for `y` (`row`), or `all`. Of the panels in the same columns only the lowest has the
-   * labels of `x`, and of those in the same rows only the first has those of `y`. Without it every panel has scales
-   * and labels of its own.
+   * labels of `x`, and of those in the same rows only the first has those of `y`. `color` gives all panels with
+   * series coloured by value one scale, shown once in the legend. Without it every panel has scales of its own.
    */
-  share?: { x?: 'column' | 'all' | undefined; y?: 'row' | 'all' | undefined } | undefined;
+  share?: { x?: 'column' | 'all' | undefined; y?: 'row' | 'all' | undefined; color?: 'all' | undefined } | undefined;
   panels: readonly PanelSpec[];
 }
 
