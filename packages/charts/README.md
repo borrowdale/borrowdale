@@ -2,8 +2,8 @@
 
 Hand-drawn charts for SVG and canvas. A chart is plain data, so it can come straight from JSON;
 `layoutChart` measures every label, picks scales and ticks and draws every stroke with no DOM, and
-the result is the same on the server and in the browser, down to the byte. Several charts in one figure, with
-their plots in line, are [`layoutPanels`](#several-charts-in-one-figure).
+the result is the same on the server and in the browser, down to the byte.
+[`layoutPanels`](#several-charts-in-one-figure) draws several charts as one figure, with their plots lined up.
 
 ```sh
 npm install @borrowdale/charts @borrowdale/text
@@ -1472,9 +1472,9 @@ change in any release.
 
 ## Several charts in one figure
 
-`layoutPanels` lays out a figure of 1 to 100 charts in a grid. The plots of a column start and end at the same x, and
-those of a row at the same y, whatever room their labels take. It returns a layout like `layoutChart`'s, for the same
-three renderers.
+`layoutPanels` lays out a figure: 1 to 100 charts in a grid, each in a panel of its own. The plots of the panels in a
+column, the areas inside their axes, start and end at the same x, and those in a row at the same y, whatever room their
+labels take. It takes the same `{ font }` as `layoutChart`, and returns a layout for the same three renderers.
 
 ```js
 import { layoutPanels, toSvgChart } from '@borrowdale/charts';
@@ -1514,9 +1514,9 @@ and one entry in the legend.
 
 | Option | Default | |
 |---|---|---|
-| `width`, `height`, `title`, `legend`, `seed`, `fontSize`, `style` | as for a chart | the figure's own: they hold for every panel |
+| `width`, `height`, `title`, `legend`, `seed`, `fontSize`, `style` | as for a chart | for the whole figure: a panel takes no `width`, `height`, `seed` or `fontSize` of its own |
 | `panels` | required | 1 to 100 panels, as below |
-| `columns`, `rows` | equal shares, for as many as the panels use | the share of the plots' room that each column and each row takes, from a millionth to a million: with `rows: [3, 1]` the plots above are three times as high |
+| `columns`, `rows` | equal shares, for as many as the panels use | how the room left for the plots is divided between the columns, or the rows: 1 to 100 numbers, each 0.000001 to 1,000,000. With `rows: [3, 1]` the plots above are three times as high. A panel past the last one is an error |
 | `gap` | 12 | the room between two panels, 0 to 1,000 units |
 | `share` | none | `x`: `column` or `all`; `y`: `row` or `all`; `color`: `all`; see [shared scales](#shared-scales) |
 
@@ -1527,8 +1527,8 @@ lies over the figure's. Any chart can be a panel; one without x and y axes, such
 |---|---|---|
 | `column`, `row` | 0 | where it starts, counted from 0 |
 | `columnSpan`, `rowSpan` | 1 | how many columns and rows it takes |
-| `title` | none | written above its plot, in the size of its labels |
-| `legend` | none | `none` keeps the names that only this panel shows out of the figure's legend; its colour scale stays in it |
+| `title` | none | written above its plot, in the size of its labels, and cut short to the width of the plot |
+| `legend` | its names are listed | only `none`: keeps its names out of the figure's legend, unless another panel lists them; its colour scale stays in it |
 
 Two panels in one cell are an error, and an empty cell is not. A panel's strokes also depend on its place, so that
 similar panels do not wobble alike; the panel at column 0, row 0 has the figure's `seed`.
@@ -1536,42 +1536,51 @@ similar panels do not wobble alike; the panel at column 0, row 0 has the figure'
 ### Shared scales
 
 Without `share` every panel has scales and labels of its own. Panels that share an axis show one scale over the data of all
-of them, and equal values stand at the same place:
+of them, so equal values stand at the same place in plots of the same length:
 
-- `x: 'column'` for the panels that take the same columns, and `y: 'row'` for those that take the same rows;
+- `x: 'column'` for the panels that take exactly the same columns, and `y: 'row'` for those that take exactly the same rows;
 - `all` for every panel with x and y axes. The ticks then suit the shortest of the plots.
 
-A panel leaves out the labels and the title of a shared x axis if a panel below it takes the same columns, and those of a
-shared y axis if a panel on its left takes the same rows. It keeps the line and the gridlines. A `y2` axis is never shared:
-it has its own scale and labels in every panel.
+A panel leaves out the labels, the tick marks and the title of a shared x axis if a panel below it shows them for the same
+columns, and those of a shared y axis if a panel on its left shows them for the same rows. It keeps the line and the
+gridlines. A `y2` axis is never shared: it has its own scale and labels in every panel.
 
 `min`, `max`, `step`, `ticks`, `title`, `format` and `labelAngle` can be given in one of the panels, and then hold for all of
 them. Given in several, they must be the same. `type`, `categories`, `weights`, `percent` and `baseline` must be the same in
-every panel. An error names both places:
+every panel. `grid` and `hidden` are each panel's own. An error names both places:
 
 ```
 Invalid chart: panels[1].axes.x.min is -5, but panels[0].axes.x.min is 0: they share one scale
 ```
 
-`color: 'all'` gives all panels with series coloured by value one scale, with one `colorAxis` by the same rule.
+`color: 'all'` gives all panels with series coloured by value one scale. An option of `colorAxis` can be given in one of
+them, and then holds for all; given in several, it must be the same. Series whose values need different scales, such as a
+horizon and a plain heatmap, cannot share one.
 
-**Without it, the same colour can stand for different values in two panels.** So where a figure with a legend has several
-colour scales, each needs a `title`. Bubble sizes and the lengths of arrows always follow the values of their own panel, and
-cannot be compared between panels.
+**Without `color: 'all'`, the same colour can stand for different values in two panels.** So where a figure with a legend has
+several colour scales, each `colorAxis` needs a `title`. Bubble sizes and the lengths of arrows and spikes always follow the
+values of their own panel, and cannot be compared between panels.
 
 ### Names and colours
 
-A name has one colour and hatching in every panel, and stands in the legend once, drawn as in the first panel that lists it. A
-`color` given in one panel holds in all of them, and two different ones are an error, as is a `style` that draws a name in
-another colour in one panel only. The palette's 28 pairs are for the whole figure. A word cloud writes a name in the text
-colour of the same hue, so it needs a `color` for a name past the seventh.
+A name, of a series or of anything else the legend lists, such as a slice, has one colour and hatching in every panel. It
+stands in the legend once, drawn as in the first panel that lists it. A `color` given in one panel holds in all of them. Two
+different ones are an error, as is a `style` whose `stroke` or `fill` for a name differs between panels. The palette's 28
+pairs are for the whole figure. A word cloud writes a name in the text colour of the same hue, and there are seven of those:
+a name of a word cloud that comes after the figure's first seven names without a `color` needs one.
 
 ### Limits of a figure
 
-A figure has the limits of one chart, for all its panels together: 100,000 data points, and one budget of drawing work. A dot
-takes about the same share of it at any size, so a figure holds about 5,000. A panel has at most 100 series, as a chart
-has. The axes of all panels have at most 10,000 categories and ticks together, as measuring their labels is work that the
-budget does not see: 100 panels with 10,000 labels of 100 characters were laid out in 0.6 seconds of processor time in Node 24.
+All panels of a figure together have the 100,000 data points of one chart, its budgets of drawing work, of placing words and
+of tracing contours, and its limits on data labels and text. About 5,000 dots of any size use up the drawing work. The axes
+of all panels list at most 10,000 categories and ticks together, as measuring their labels is work that no budget sees: 100
+panels with 10,000 labels of 100 characters were laid out within 0.6 seconds of processor time in Node 24. The ticks that a
+`step` makes count too, on x and y axes that show their labels.
+
+The other [limits of a chart](#errors-and-limits) hold for each panel, such as 100 series, 300 words and 2,000 nodes of
+a hierarchy, so a figure can take longer than any one chart. The slowest found, 16 Voronoi treemaps of 1,900 leaves
+each, took 12 seconds of processor time before the drawing budget stopped it, and one of them alone about 1. If you draw
+figures from people you do not trust, limit the number of panels too.
 
 ## Rendering
 
@@ -1622,11 +1631,13 @@ Unknown keys are errors too, so a misspelled option never goes unnoticed. Errors
 passed on with the same prefix.
 
 Each of these is an `InvalidChartError`, exported by the package, with the place as `path`
-(`series[2].data[5]`) and the rest of the message as `problem`. The class and `path` are stable;
-the wording of `problem`, and of every other message, is for people and can change in any release,
-so do not match on it in code. In a figure of several charts the place starts with the panel
-(`panels[1].series[2].data[5]`). A chart too small for its parts has no single place in the spec, so
-its `path` is `''`, as is a legend too wide for its row where the spec leaves `legend` out:
+(`series[2].data[5]`) and the rest of the message as `problem`. The class and `path` are stable; the
+wording of `problem`, and of every other message, is for people and can change in any release, so do
+not match on it in code. In a figure of several charts, the place of anything in a panel starts with
+the panel (`panels[1].series[2].data[5]`), and a panel too small for its parts is itself the place
+(`panels[1]`). A second place in the message that names no panel, such as `axes.x.categories`, is in
+that same panel. A chart too small for its parts has no single place in the spec, so its `path` is
+`''`, as is a legend too wide for its row where the spec leaves `legend` out:
 
 ```
 Invalid chart: a 20 × 20 chart leaves no room for the plot after its title, legend and labels

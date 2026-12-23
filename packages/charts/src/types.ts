@@ -147,9 +147,9 @@ export interface PanelSpec extends Pick<ChartSpec, 'axes' | 'annotations' | 'col
   columnSpan?: number | undefined;
   /** How many rows it takes. Defaults to 1. */
   rowSpan?: number | undefined;
-  /** Written above its plot, in the size of its labels. */
+  /** Written above its plot, in the size of its labels, and cut short to its width. */
   title?: string | undefined;
-  /** Keeps the names that only this panel shows out of the figure's legend. Its colour scale stays in it. */
+  /** `none` keeps its names out of the figure's legend, unless another panel lists them; its colour scale stays in it. Its names are listed by default. */
   legend?: 'none' | undefined;
   /** As a chart's `style`, over the figure's. */
   style?: SketchStyle | undefined;
@@ -160,17 +160,18 @@ export interface PanelSpec extends Pick<ChartSpec, 'axes' | 'annotations' | 'col
  * and end at the same x, and those of a row at the same y, whatever room their labels need.
  */
 export interface PanelsSpec extends Pick<ChartSpec, 'width' | 'height' | 'title' | 'seed' | 'fontSize' | 'legend' | 'style'> {
-  /** The share of the width that the plots of each column take. Defaults to equal shares, for as many columns as the panels use. */
+  /** How the width left for the plots is divided between the columns: 1 to 100 numbers, each 0.000001 to 1,000,000. Defaults to equal shares, for as many columns as the panels use. */
   columns?: readonly number[] | undefined;
-  /** The share of the height that the plots of each row take. Defaults to equal shares, for as many rows as the panels use. */
+  /** How the height left for the plots is divided between the rows, as `columns` divides the width. Defaults to equal shares, for as many rows as the panels use. */
   rows?: readonly number[] | undefined;
   /** The room between two panels, in user units, 0 to 1,000. Defaults to 12. */
   gap?: number | undefined;
   /**
    * Which panels show one scale, over the data of all of them: those that take the same columns for `x`
-   * (`column`) or the same rows for `y` (`row`), or `all`. Of the panels in the same columns only the lowest has the
-   * labels of `x`, and of those in the same rows only the first has those of `y`. `color` gives all panels with
-   * series coloured by value one scale, shown once in the legend. Without it every panel has scales of its own.
+   * (`column`) or the same rows for `y` (`row`), or `all`. Of the panels that show an axis in the same columns only the
+   * lowest has the labels of `x`, and of those in the same rows only the leftmost has those of `y`. `color` gives all
+   * panels with series coloured by value one scale, shown once in the legend. Without `share` every panel has scales
+   * of its own.
    */
   share?: { x?: 'column' | 'all' | undefined; y?: 'row' | 'all' | undefined; color?: 'all' | undefined } | undefined;
   panels: readonly PanelSpec[];
@@ -1015,7 +1016,7 @@ export type Series =
 
 export type SeriesType = Series['type'];
 
-/** What `layoutChart` returns: everything placed, so the renderers only draw. */
+/** What `layoutChart` and `layoutPanels` return: everything placed, so the renderers only draw. */
 export interface ChartLayout {
   width: number;
   height: number;
