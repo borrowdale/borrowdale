@@ -36,7 +36,7 @@ type TextOptions = Omit<LayoutTextOptions, 'font' | 'fontSize'> & { fontSize?: n
 // Text centred both ways on the point it is drawn at: data labels, value text and timeline labels.
 export const CENTRED = { anchor: 'middle', baseline: 'middle' } as const;
 
-// Text that starts at the point it is drawn at, centred on it vertically: stem-and-leaf rows.
+// Text that starts at the point it is drawn at, centred on it vertically: stem-and-leaf rows and legends.
 export const START = { anchor: 'start', baseline: 'middle' } as const;
 
 /** A drawn shape: what `shape` and `outline` return. */
