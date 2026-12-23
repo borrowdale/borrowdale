@@ -2,11 +2,11 @@
 import type { SketchStyle } from '@borrowdale/core';
 import type { Font } from '@borrowdale/text';
 import { BASE_KEYS, checkStyle, readChartBase, type CheckedChartBase } from './chart-base.js';
-import { MAX_WEIGHT, MIN_WEIGHT, type CheckedBandAxis, type CheckedLinearAxis } from './check-axis.js';
+import { MAX_WEIGHT, MIN_WEIGHT } from './check-axis.js';
 import { inPanel, type PanelSource } from './panel-errors.js';
+import { MAX_DIMENSIONS } from './parallel-series.js';
 import { assertSameWeights, assertTitledScales, checkShare, groupsOf, PLAIN_COLORS, shareColors, shareOptions, type Share } from './panel-sharing.js';
 import { fail, fields, integer, list, number, show, text, type Fields } from './read.js';
-import { unhandled } from './statistics/types.js';
 import type { PanelsSpec } from './types.js';
 import { checkContents, CONTENT_KEYS, pointCounter, type CheckedChart, type ReservePoints } from './validate.js';
 
@@ -15,7 +15,8 @@ const MAX_PANELS = 100;
 const MAX_GAP = 1_000;
 const DEFAULT_GAP = 12;
 // The categories and ticks that the axes of a figure's panels may have in all. Measuring their labels is work that
-// no other limit sees: measured, 12,000 of 100 characters take about 0.8 s, and one chart can have 3,000.
+// no other limit sees: measured, 12,000 of 100 characters take about 0.8 s. A chart with x and y axes can have 3,000,
+// and one of parallel axes 12,000, more than a figure takes.
 const MAX_LABELS = 10_000;
 
 const PLACE_KEYS = ['column', 'row', 'columnSpan', 'rowSpan', 'title', 'legend', 'style'] as const;
@@ -77,13 +78,15 @@ export function checkPanels(spec: PanelsSpec, font: Font): CheckedPanels {
   const shares = { x: readShares(r, 'x', given), y: readShares(r, 'y', given) };
   assertApart(given);
   const shared = groupsOf(given, share);
+  assertFewLabels(given);
   shared.forEach(({ key, members }) => shareOptions(key, members.map((i) => given[i]!)));
+  // Again with the ticks that panels now have from each other, before each chart reads its own.
+  assertFewLabels(given);
   const reserve = pointCounter();
   const alone = given.map((panel): CheckedPanel => ({ ...panel, chart: checkPanelChart(panel, base, reserve, share) }));
   const panels = share.color ? shareColors(given, alone) : alone;
   if (base.legend !== 'none') assertTitledScales(panels);
   shared.forEach(({ key, members }) => assertSameWeights(key, members.map((i) => panels[i]!)));
-  assertFewLabels(panels);
   return { ...base, shares, gap, panels, shared };
 }
 
@@ -112,7 +115,12 @@ function readShares(r: Fields, key: 'x' | 'y', panels: readonly GivenPanel[]): n
   const given = r.optional(many, list(1, MAX_PANELS, number(MIN_WEIGHT, MAX_WEIGHT)));
   const most = given?.length ?? MAX_PANELS;
   const past = panels.find(({ at }) => at[key].last >= most);
-  if (past) fail(`${past.path}.${one}`, `takes it to ${one} ${past.at[key].last}, but ${given ? `${many} has ${most}, counted from 0` : `a figure has at most ${most} ${many}`}`);
+  if (past) {
+    const { first, last } = past.at[key];
+    // A panel that starts inside the grid leaves it through its span: its column or row may not be in the spec.
+    const option = first < most ? `${one}Span` : one;
+    fail(`${past.path}.${option}`, `takes it to ${one} ${last}, past ${one} ${most - 1}, the last ${given ? `in ${many}` : 'a figure can have'}`);
+  }
   return given ?? Array<number>(Math.max(...panels.map(({ at }) => at[key].last)) + 1).fill(1);
 }
 
@@ -149,39 +157,17 @@ export function labelCounter(): (path: string, count: number) => void {
   };
 }
 
-/** Fails when the axes of all panels list too many categories and ticks. Those that a `step` makes are counted as they are laid out. */
-function assertFewLabels(panels: readonly CheckedPanel[]): void {
+/** Counts the categories and ticks that the spec lists, before they are read: to read one is to measure it. Those that a `step` makes on x and y axes are counted as they are laid out. */
+function assertFewLabels(panels: readonly GivenPanel[]): void {
   const count = labelCounter();
-  for (const { path, chart } of panels) {
-    count(path, axesOf(chart).reduce((sum, axis) => sum + (axis.type === 'band' ? axis.categories.length : axis.ticks?.length ?? 0), 0));
-  }
+  for (const { path, chart } of panels) count(path, listedOn(chart.axes));
 }
 
-/** The axes of a chart that can list categories or ticks. A new coordinate system fails to compile until it is here. */
-function axesOf(chart: CheckedChart): readonly (CheckedBandAxis | CheckedLinearAxis)[] {
-  switch (chart.system) {
-    case 'cartesian':
-      return [chart.x, chart.y, ...(chart.y2 ? [chart.y2] : [])];
-    case 'polar':
-      return [chart.angle, chart.radius];
-    case 'gauge':
-      return [chart.angle];
-    case 'timeline':
-      return [chart.axis];
-    case 'parallelCoordinates':
-    case 'parallelSets':
-      return chart.dimensions;
-    case 'pie':
-    case 'calendar':
-    case 'units':
-    case 'funnel':
-    case 'liquid':
-    case 'venn':
-    case 'hierarchy':
-    case 'graph':
-    case 'wordCloud':
-      return [];
-    default:
-      return unhandled(chart);
-  }
+/** How many categories and ticks the axes of a chart list, in any coordinate system. What is wrong with an axis is found as it is read. */
+function listedOn(axes: unknown): number {
+  if (typeof axes !== 'object' || axes === null) return 0;
+  // The axes of a parallel chart are an array.
+  const each = Object.values(axes).flatMap((axis: unknown) => (Array.isArray(axis) ? axis.slice(0, MAX_DIMENSIONS) : [axis])) as (Partial<Record<string, unknown>> | null | undefined)[];
+  const lists = each.flatMap((axis) => [axis?.categories, axis?.ticks]);
+  return lists.reduce<number>((sum, listed) => sum + (Array.isArray(listed) ? listed.length : 0), 0);
 }

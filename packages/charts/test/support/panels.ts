@@ -18,8 +18,8 @@ export function linePanel(name: string, x: Omit<LinearAxis, 'type'> = {}, y: Omi
 }
 
 /** One bar for each of the categories, in a panel. */
-export function barPanel(name: string, categories: string[], data: number[]): PanelSpec {
-  return { axes: { x: { type: 'band', categories }, y: linear() }, series: [{ type: 'bar', name, data }] };
+export function barPanel(name: string, categories: string[], data: number[], y: Omit<LinearAxis, 'type'> = {}): PanelSpec {
+  return { axes: { x: { type: 'band', categories }, y: linear(y) }, series: [{ type: 'bar', name, data }] };
 }
 
 /** A figure of these panels, 600 by 400, drawn without roughness. */

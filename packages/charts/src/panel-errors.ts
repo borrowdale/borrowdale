@@ -24,7 +24,7 @@ export function inPanel<T>({ path, origins }: PanelSource, step: () => T, where 
     const from = [...origins].find(([inChart]) => error.path === inChart || error.path.startsWith(`${inChart}.`) || error.path.startsWith(`${inChart}[`));
     if (from) throw new InvalidChartError(`${from[1]}${error.path.slice(from[0].length)}`, `${error.problem}${where}`);
     // An axis can be wrong through what another panel gives it, such as a `max` under another's `min`.
-    const axis = /^(?:axes\.[xy]|colorAxis)/.exec(error.path)?.[0];
+    const axis = /^(?:axes\.[xy]|colorAxis)\b/.exec(error.path)?.[0];
     const given = [...origins].filter(([inChart]) => axis !== undefined && inChart.startsWith(`${axis}.`) && isAbout(error.problem, inChart.slice(axis.length + 1)))
       .map(([, place]) => place);
     throw new InvalidChartError(`${path}.${error.path}`, `${error.problem}${given.length > 0 ? `, with ${given.join(' and ')}` : ''}`);

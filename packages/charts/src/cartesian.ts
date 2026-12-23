@@ -3,7 +3,7 @@ import { drawBars, drawHistogram, drawIntervals, drawXRange, MILESTONE } from '.
 import { drawArea, drawLine, drawXYLine, drawXYArea } from './cartesian-paths.js';
 import { extent, placeInBands, spansOf, type AxisOf, type BandPlace, type SeriesFacts } from './cartesian-placement.js';
 import { bubbleDiameter, drawBubbles, drawScatter, largestBubble } from './cartesian-points.js';
-import { drawContour, drawRaster, TracedCells } from './field-marks.js';
+import { drawContour, drawRaster } from './field-marks.js';
 import { fieldPlaces } from './field-series.js';
 import { drawPolygons } from './polygon-marks.js';
 import { drawVectors, vectorsReach } from './vector-marks.js';
@@ -280,7 +280,7 @@ export function drawPlot({ drawing, chart, axisOf, spans }: PlacedChart, fitted:
   } else if (x.type === 'linear' && y.type === 'band') {
     drawOnBands(y, x, true);
   } else if (x.type === 'linear' && y.type === 'linear') {
-    const context: XYContext = { ...base, x, y, largestBubble: largestBubble(series), levelRoom: new LabelRoom(line), levelLabels: [], traced: new TracedCells() };
+    const context: XYContext = { ...base, x, y, largestBubble: largestBubble(series), levelRoom: new LabelRoom(line), levelLabels: [] };
     const writeLevels = (): void => context.levelLabels.splice(0).forEach((write) => write());
     const lastContour = series.map((entry) => entry.type).lastIndexOf('contour');
     series.forEach((entry, i) => {
@@ -359,8 +359,6 @@ export interface XYContext extends MarkContext {
   levelRoom: LabelRoom;
   /** Writes the levels of each contour series held back so far, over the lines of later ones up to the next fill. */
   levelLabels: (() => void)[];
-  /** What tracing contours has cost so far, in every series. */
-  traced: TracedCells;
 }
 
 /**

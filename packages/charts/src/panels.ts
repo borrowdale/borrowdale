@@ -212,7 +212,7 @@ interface MeasuredAxis {
   reach: Rect;
   /** How far the marks of each of them but panel `i` reach at the ends of the axis. */
   reachesBeside: (i: number) => Reach[];
-  /** Whether each panel that shares it shows its labels: those with no other of them in the same columns below, for x, or in the same rows on the left, for y. */
+  /** Whether each panel that shares it shows its labels: those with no other of them that shows the axis in the same columns below, for x, or in the same rows on the left, for y. */
   labelled: ReadonlyMap<number, boolean>;
 }
 
@@ -229,8 +229,8 @@ function measureShared({ key, members }: SharedAxis, panels: readonly Panel[], b
     return { i, checked, plot: plot!, reaches: plot!.reaches(localBox(boxes[i]!)) };
   });
   // Labels are read straight up or across, so only a panel whose axis is as long, in the same place, can show another's.
-  const labelled = ({ at }: CheckedPanel): boolean => !sharing.some(({ checked: { at: other } }) =>
-    sameSpan(other[key], at[key]) && (key === 'x' ? other.y.first > at.y.first : other.x.first < at.x.first));
+  const labelled = ({ at }: CheckedPanel): boolean => !sharing.some(({ checked: { at: other }, plot }) =>
+    !plot.chart[key].hidden && sameSpan(other[key], at[key]) && (key === 'x' ? other.y.first > at.y.first : other.x.first < at.x.first));
   const axis = sharing[0]!.plot.chart[key];
   const extents = sharing.flatMap(({ checked, plot }) => inPanel(checked, () => {
     const extent = plot.extents[key];

@@ -33,7 +33,8 @@ export function groupsOf(panels: readonly GivenPanel[], share: Share): SharedAxi
     const groups = new Map<string, number[]>();
     panels.forEach(({ at, chart }, i) => {
       const axes = chart.axes;
-      if (typeof axes !== 'object' || axes === null || !Object.hasOwn(axes, key)) return;
+      // A field set to `undefined` counts as not set, as everywhere in a spec.
+      if (typeof axes !== 'object' || axes === null || !Object.hasOwn(axes, key) || (axes as Record<string, unknown>)[key] === undefined) return;
       const place = how === 'all' ? 'all' : `${at[key].first} to ${at[key].last}`;
       groups.set(place, [...(groups.get(place) ?? []), i]);
     });

@@ -7,7 +7,7 @@ import { fail } from './read.js';
 import type { ChartNode } from './types.js';
 import { rectangle, type Rect } from './frame.js';
 
-// Bounds the stroke engine's work for the whole chart: twice what one `sketch` call may do. Measured,
+// Bounds the stroke engine's work for a whole chart or figure: twice what one `sketch` call may do. Measured,
 // a work unit takes 0.4 to 2.3 µs depending on the fill, so this stays under about a second; 200
 // hachure-filled bars use about 130,000 units and 1,000 scatter points about 76,000.
 const MAX_OPERATIONS = 400_000;
@@ -22,6 +22,25 @@ const MAX_TEXT = 8_000_000;
 // a long colour and dash, would otherwise grow the output far past what its spec takes up. A gradient's
 // url(#…) replaces a path's colour only when the chart is rendered, so it is not counted here.
 const MAX_STYLE = 8_000_000;
+/**
+ * The most steps placing the words of word clouds may take, over every round of shrinking: each point of
+ * the spiral a word tries, each cell and word a check looks at (every placed word, for a check that
+ * falls back to testing them all), and each cell and point a placed word is filed in. Placing runs
+ * before the drawing budget counts a stroke, so it has a budget of its own, past which the chart fails
+ * as the drawing budget fails it. The slowest word clouds documented took 159 and 179 million steps, at
+ * most 1.3 and 1.2 seconds in Node, Chromium and WebKit and 2.0 and 1.7 in Firefox, a step about 5 to
+ * 13 ns. Other mixes of words, sizes and angles cost up to about twice that a step, though none of them
+ * reached the budget; the slowest word cloud found that the budget stopped took about 1.5 times as long
+ * as the first of those two, at most 3.2 seconds in Firefox. A much lower budget would stop the second
+ * of them with its two angles the other way round, at 183 million steps.
+ */
+const MAX_PLACING_STEPS = 200_000_000;
+/**
+ * The most cells that contours look at while they are traced, each counted again for every level, and one
+ * on the edge of the values as several. Tracing runs before the drawing budget counts a stroke, and a level
+ * can cross few cells or none.
+ */
+const MAX_TRACED = 100_000_000;
 
 /** Distances from a point, in each direction. */
 export interface Extent {
@@ -50,9 +69,29 @@ export type SeedKey = readonly (string | number)[];
 /** What a drawing needs of the chart it is for. */
 type Drawn = Pick<CheckedChartBase, 'seed' | 'font' | 'fontSize' | 'style'>;
 
+/** The steps taken by work that the drawing budget does not see, and the most it may take. */
+export class Steps {
+  readonly #most: number;
+  readonly #what: string;
+  #taken = 0;
+
+  constructor(most: number, what: string) {
+    this.#most = most;
+    this.#what = what;
+  }
+
+  /** Counts `steps` more, and fails the drawing past the most. */
+  take(steps: number): void {
+    this.#taken += steps;
+    if (this.#taken > this.#most) throw new Error(`Drawing too complex (more than ${this.#most} ${this.#what})`);
+  }
+}
+
 /** What a drawing has used of its limits, and the text it has laid out and measured. */
 class Tally {
   readonly budget = new Budget(MAX_OPERATIONS);
+  readonly placing = new Steps(MAX_PLACING_STEPS, 'steps placing words');
+  readonly tracing = new Steps(MAX_TRACED, 'cells traced for contours');
   placed = 0;
   written = 0;
   styled = 0;
@@ -78,6 +117,16 @@ export class Drawing {
   /** A drawing of its own for another chart of the same figure: the limits, labels and measured text are the figure's. */
   beside(chart: Drawn): Drawing {
     return new Drawing(chart, this.#tally);
+  }
+
+  /** The steps that placing words has taken. */
+  get placing(): Steps {
+    return this.#tally.placing;
+  }
+
+  /** The cells that tracing contours has looked at. */
+  get tracing(): Steps {
+    return this.#tally.tracing;
   }
 
   get labels(): string[] {

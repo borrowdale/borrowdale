@@ -169,7 +169,10 @@ function encodedIn(chart: CheckedChart): (Colored & { entry: CheckedSeries })[] 
  * a figure that share their colours. Each chart has passed its own checks, and its series are named by its `path`.
  */
 export function colorsOfAll(r: Fields, charts: readonly { path: string; chart: CheckedChart }[]): ColorScale | undefined {
-  const encoded = charts.map(({ path, chart }) => encodedIn(chart).map((one) => ({ ...one, path: `${path}.${one.path}` })));
+  const encoded = charts.map(({ path, chart }) => encodedIn(chart).map((one) => {
+    const inFigure = `${path}.${one.path}`;
+    return { ...one, path: inFigure, entry: { ...one.entry, path: inFigure } };
+  }));
   return sharedColors(r, {}, encoded.flat(), BY_VALUE, (axis) => encoded.forEach((own) => checkHorizonColors(axis, own.map(({ entry }) => entry))));
 }
 

@@ -14,8 +14,8 @@ const heat = (name: string, values: [number, number | null], colorAxis?: Partial
   series: [{ type: 'heatmap', name, data: [['a', 'c', values[0]], ['b', 'c', values[1]]] }],
 });
 /** One horizon in a row of its own. */
-const horizon = (name: string): PanelSpec =>
-  ({ axes: { x: linear(), y: { type: 'band', categories: ['c'] } }, series: [{ type: 'horizon', name, row: 'c', data: [[0, 1], [1, 2]] }] });
+const horizon = (name: string, layers?: number): PanelSpec =>
+  ({ axes: { x: linear(), y: { type: 'band', categories: ['c'] } }, series: [{ type: 'horizon', name, row: 'c', layers, data: [[0, 1], [1, 2]] }] });
 const under = (panel: PanelSpec, row = 1): PanelSpec => ({ ...panel, row });
 
 /** The colours of the cells of each panel. */
@@ -130,6 +130,8 @@ const refused: [what: string, first: PanelSpec, second: PanelSpec, options: obje
     'panels[1].series[0]', 'cannot share the colour axis of panels[0].series[0]: their values need different scales'],
   ['a shared scale that horizons cannot take', horizon('A'), { ...horizon('B'), colorAxis: { type: 'linear', scale: 'sequential' } }, shareColor, 'panels[1].colorAxis.scale',
     'must be quantize on a horizon chart, got sequential'],
+  ['classes that do not suit the layers of another panel', { ...horizon('A', 2), colorAxis: { type: 'linear', scale: 'quantize', classes: 4 } }, horizon('B', 3), shareColor, 'panels[0].colorAxis.classes',
+    'must be 6, twice panels[1].series[0].layers, got 4'],
   ['a colour axis with nothing to colour', heat('N', [0, 1]), { ...linePanel('A'), colorAxis: { type: 'linear', max: 5 } }, shareColor, 'panels[1].colorAxis',
     'needs a series coloured by value: heatmap, polarHeatmap, calendar, horizon, contour without a color, raster'],
   ['a mistake in one colour axis', heat('N', [0, 1]), heat('S', [0, 2], { classes: 1 }), shareColor, 'panels[1].colorAxis.classes', 'must be an integer from 2 to 12, got 1'],

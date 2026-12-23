@@ -31,6 +31,7 @@ const cities = ['Oslo', 'Paris', 'Madrid', 'Vienna', 'Athens'].map((title, i): P
 const cityFigure = figure(cities, { share: { x: 'all', y: 'all' } });
 
 const pie: PanelSpec = { series: [{ type: 'pie', name: 'Share', data: [{ name: 'Tea', value: 3 }, { name: 'Milk', value: 1 }] }] };
+const spokes: PanelSpec = { axes: { angle: { type: 'band', categories: ['North', 'East', 'South'] }, radius: linear() }, series: [{ type: 'radar', name: 'R', data: [1, 2, 3] }] };
 const words: PanelSpec = { series: [{ type: 'wordCloud', name: 'Words', data: [{ name: 'leaf', value: 9, group: 'Tea' }, { name: 'bean', value: 5, group: 'Coffee' }] }] };
 
 /** The left edge and the right edge of every plot. */
@@ -127,6 +128,18 @@ describe('a shared axis', () => {
 
   it('is labelled on the first panel of each row', () => {
     expect(labelled(cityFigure, '5')).toEqual([true, false, false, true, false]);
+  });
+
+  it('is labelled on the lowest panel that does not hide it', () => {
+    const panels = [linePanel('A'), { row: 1, ...linePanel('B') }, { row: 2, ...linePanel('C', { hidden: true }) }];
+
+    expect(labelled(figure(panels, { share: { x: 'column' } }), '5.0')).toEqual([false, true, false]);
+  });
+
+  it('is not shared by a panel that leaves it undefined', () => {
+    const [, wheel] = panelsOf(figure([linePanel('A'), { column: 1, ...spokes, axes: { ...spokes.axes, x: undefined } as PanelSpec['axes'] }, { column: 2, ...linePanel('C') }], { share: { x: 'all' } }));
+
+    expect(texts(wheel!)).toContain('North');
   });
 
   it('keeps its line and its gridlines where another panel has the labels', () => {
@@ -282,6 +295,11 @@ const colored = (color: string): PanelSpec => ({ axes: { x: linear(), y: linear(
 const styled = (style: object): PanelSpec => ({ axes: { x: linear(), y: linear() }, series: [{ type: 'xyLine', name: 'A', style, data: [[0, 1]] }] });
 const manyNames = (count: number): PanelSpec[] => Array.from({ length: count }, (_, i) => ({ column: i % 6, row: Math.floor(i / 6), ...linePanel(`name ${i}`) }));
 
+/** Bars, and a second y axis that ends below its start. */
+const secondAxis: PanelSpec = {
+  axes: { x: { type: 'band', categories: ['a'] }, y: linear(), y2: linear({ min: 12, max: 9 }) },
+  series: [{ type: 'bar', name: 'A', data: [1] }, { type: 'line', name: 'B', axis: 'y2', data: [10] }],
+};
 /** Three layers whose stream passes the most an axis can show, though no value of theirs does. */
 const stream: PanelSpec = {
   axes: { x: { type: 'band', categories: ['a'] }, y: linear({ baseline: 'silhouette' }) },
@@ -303,8 +321,8 @@ const refused: [what: string, panels: unknown[], options: object, path: string, 
   ['a name coloured by the style of one panel', [styled({}), { row: 1, style: { fill: '#f00' }, ...styled({}) }], {}, 'panels[1].series[0]', `draws "A" with style.fill "#f00", but panels[0].series[0] with no style.fill: ${ONE_COLOR}`],
   ['more names than the palette has pairs', manyNames(29), { width: 2000, height: 2000 }, 'panels[28].series[0]', 'needs a color: the 28 colour and hatching pairs of the palette are used up'],
   ['two panels in one cell', [{ columnSpan: 2, ...linePanel('A') }, { column: 1, ...linePanel('B') }], {}, 'panels[1]', 'takes column 1, row 0, which panels[0] takes too'],
-  ['a panel past the last row', [{ row: 1, ...linePanel('A') }], { rows: [1] }, 'panels[0].row', 'takes it to row 1, but rows has 1, counted from 0'],
-  ['a panel past the most columns', [{ column: 60, columnSpan: 60, ...linePanel('A') }], {}, 'panels[0].column', 'takes it to column 119, but a figure has at most 100 columns'],
+  ['a panel past the last row', [{ row: 1, ...linePanel('A') }], { rows: [1] }, 'panels[0].row', 'takes it to row 1, past row 0, the last in rows'],
+  ['a panel past the most columns', [{ column: 60, columnSpan: 60, ...linePanel('A') }], {}, 'panels[0].columnSpan', 'takes it to column 119, past column 99, the last a figure can have'],
   ['a size in a panel', [{ width: 9, ...linePanel('A') }], {}, 'panels[0].width', "is not allowed: the figure's own width holds for every panel"],
   ['a legend in a panel', [{ legend: 'top', ...linePanel('A') }], {}, 'panels[0].legend', 'can only be "none", got "top": the figure has one legend'],
   ['an unknown key in a panel', [{ colum: 1, ...linePanel('A') }], {}, 'panels[0]', 'has an unknown key, "colum"'],
@@ -317,6 +335,9 @@ const refused: [what: string, panels: unknown[], options: object, path: string, 
     { style: { fill: '#f00' } }, 'style.fill', 'is not allowed: series[0] is coloured by value, through the colour axis, in panels[1]'],
   ['plots without room', [linePanel('A'), { column: 1, ...linePanel('B') }], { width: 60 }, '', 'a 60 × 400 chart leaves no room for the plots of its 2 columns'],
   ['a panel without room', [linePanel('A'), { row: 1, ...linePanel('B') }], { rows: [40, 1], height: 260 }, 'panels[1]', 'cannot be drawn: a 600 × 260 chart leaves no room for the plot after its title, legend and labels'],
+  ['a panel whose span takes it past the last column', [{ columnSpan: 3, ...linePanel('A') }], { columns: [1, 1] }, 'panels[0].columnSpan', 'takes it to column 2, past column 1, the last in columns'],
+  // The minimum of the shared axis on the left has no part in it.
+  ['a second y axis beside a shared one', [barPanel('A', ['a'], [1], { min: 0 }), { column: 1, ...secondAxis }], { share: { y: 'row' } }, 'panels[1].axes.y2.max', 'must be greater than min (12), got 9'],
   ['a stream past the most an axis shows', [linePanel('A'), { row: 1, ...stream }], {}, 'panels[1].axes.y.baseline', 'is "silhouette", but its streams reach -1500000000000000, past ±1e15'],
   // On a shared axis every panel keeps the room that the marks of any of them need.
   ['points too large for a shared axis, in the first panel', [largePoints, { row: 1, ...points }], { ...shareX, width: 80 }, 'panels[0].series[0].symbolSize', 'is 60, which leaves no room for the plot in an 80 × 400 chart'],
@@ -332,6 +353,16 @@ const manyCategories = Array.from({ length: 11 }, (_, row): PanelSpec => ({ row,
 /** 1,000 ticks in each of 11 rows, made by a step. */
 const manyTicks = Array.from({ length: 11 }, (_, row): PanelSpec =>
   ({ row, axes: { x: linear({ step: 1, min: 0, max: 999 }), y: linear() }, series: [{ type: 'scatter', name: 'A', data: [[0, 0]] }] }));
+/** Twelve axes of 1,000 categories each. */
+const parallel: PanelSpec = {
+  axes: { dimensions: Array.from({ length: 12 }, (_, i) => ({ name: `d${i}`, type: 'band' as const, categories: Array.from({ length: 1000 }, (_, k) => `c${k}`) })) },
+  series: [{ type: 'parallelCoordinates', name: 'P', data: [{ values: Array(12).fill('c0') }] }],
+};
+/** 300 long words that find their places late. */
+const slowCloud: PanelSpec = { series: [{
+  type: 'wordCloud', name: 'W', shape: 'ellipse', angles: [45, -45], fontSizes: [16, 16],
+  data: Array.from({ length: 300 }, (_, i) => ({ name: `w${i}_${'mw'.repeat(50)}`.slice(0, 100), value: 1 })),
+}] };
 /** 3,000 dots, whose rough strokes take more than half of what a figure may draw. */
 const manyDots: PanelSpec = { axes: { x: linear(), y: linear() }, series: [{ type: 'scatter', name: 'A', data: Array.from({ length: 3000 }, (_, i) => [i % 60, i / 60]) }] };
 
@@ -351,6 +382,15 @@ describe('a figure', () => {
 
   it('counts the ticks that a step makes', () => {
     expect(layingPanels(manyTicks, { height: 2000 })).toThrow(/^Invalid chart: panels\[\d+\]\.axes have at least \d+ categories and ticks/);
+  });
+
+  it('counts the categories of parallel axes', () => {
+    expect(layingPanels([parallel])).toThrow(new InvalidChartError('panels[0].axes', 'have at least 12000 categories and ticks with those of the panels before it, more than 10000'));
+  });
+
+  // The words of each cloud take some 180 million steps to place.
+  it('has one budget for placing the words of all its panels', { timeout: 30_000 }, () => {
+    expect(layingPanels([slowCloud, { column: 1, ...slowCloud }], { width: 6000, height: 2000 })).toThrow('Drawing too complex (more than 200000000 steps placing words)');
   });
 
   // Each panel alone is within the limit.
