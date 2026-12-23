@@ -1,5 +1,14 @@
 # @borrowdale/geo
 
+## 0.18.0
+
+### Patch Changes
+
+- Updated dependencies [247f529]
+  - @borrowdale/charts@0.18.0
+  - @borrowdale/core@0.18.0
+  - @borrowdale/text@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes
