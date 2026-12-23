@@ -9,6 +9,23 @@ The five packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.18.0
+
+Published on 23 December 2026:
+
+- **`@borrowdale/charts`:** volume bars, horizontal histograms and a size for points. A `market` series with
+  `display: 'volume'` draws what was traded in each session as a hatched bar from 0. A `histogram` with
+  `orientation: 'horizontal'` puts its bins along y, with bars from 0 to the right. `symbolSize`, on `scatter`
+  and `polarScatter` series, sets how far across the points or images are, 2 to 60 units. The axes keep room
+  for larger points, and the labels around a polar chart move out to clear them. Points of more than 6 units
+  that carry values are hatched, so that the values can be read.
+- **`@borrowdale/core`, `@borrowdale/fills`, `@borrowdale/text` and `@borrowdale/geo`:** only the version
+  changes.
+
+Everything 0.17.0 drew is drawn as before. The website's playground has four new examples: the bills of two
+penguin species under each species' mean, shares traded, trip durations as a horizontal histogram, and wind
+speeds as labelled points on a polar chart.
+
 ## 0.17.0
 
 Published on 22 December 2026:
