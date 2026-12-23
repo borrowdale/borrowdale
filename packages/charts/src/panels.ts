@@ -8,7 +8,7 @@ import type { ColorScale } from './color-scale.js';
 import { checkPanels, labelCounter, sameSpan, TRACK_NAMES, type CheckedPanel, type CheckedPanels, type Place, type SharedAxis } from './check-panels.js';
 import { inPanel } from './panel-errors.js';
 import { Drawing } from './drawing.js';
-import { aChart, furthest, GAP, PAD, type Rect } from './frame.js';
+import { aChart, evenly, furthest, GAP, PAD, type Reach, type Rect } from './frame.js';
 import { lacksValues, LAYOUT_OPTIONS, layoutSystem, type PaintedEntry } from './layout.js';
 import { colorItem, placeEntries, type PlacedLegend } from './legend.js';
 import { drawTitle, finished } from './page.js';
@@ -176,6 +176,7 @@ function layGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect, ro
       asked: {
         least: { left: roomOn('left'), right: roomOn('right'), top: roomOn('top') - head, bottom: roomOn('bottom') },
         reach: { left: x?.reach.left ?? 0, right: x?.reach.right ?? 0, top: y?.reach.top ?? 0, bottom: y?.reach.bottom ?? 0 },
+        reaches: () => [x, y].flatMap((axis) => axis?.reachesBeside(i) ?? []),
         shared: { x: x && { scale: x.scale, bare: !x.labelled.get(i) }, y: y && { scale: y.scale, bare: !y.labelled.get(i) } },
       },
     };
@@ -209,13 +210,24 @@ interface MeasuredAxis {
   scale: Scale | undefined;
   /** The furthest that the marks of any of them reach: every plot keeps that room at the ends of the axis, so that equal values line up. */
   reach: Rect;
+  /** How far the marks of each of them but panel `i` reach at the ends of the axis. */
+  reachesBeside: (i: number) => Reach[];
   /** Whether each panel that shares it shows its labels: those with no other of them in the same columns below, for x, or in the same rows on the left, for y. */
-  labelled: Map<number, boolean>;
+  labelled: ReadonlyMap<number, boolean>;
+}
+
+/** The reach of a panel's marks at the ends of one axis. The option that sets it is named in its own panel, whichever has no room. */
+function atEndsOf(key: 'x' | 'y', { path }: CheckedPanel, { set, ...reach }: Reach): Reach {
+  const ends = ({ left, top, right, bottom }: Readonly<Rect>): Rect => ({ ...evenly(0), ...(key === 'x' ? { left, right } : { top, bottom }) });
+  return { ...ends(reach), set: set && { by: { ...set.by, path: `${path}.${set.by.path}` }, least: () => ends(set.least()) } };
 }
 
 function measureShared({ key, members }: SharedAxis, panels: readonly Panel[], boxes: readonly Rect[], tracks: Tracks): MeasuredAxis {
   // Only a chart with x and y axes, and so a plot, passes its checks with an axis called x or y.
-  const sharing = members.map((i) => ({ i, checked: panels[i]!.checked, plot: panels[i]!.plot! }));
+  const sharing = members.map((i) => {
+    const { checked, plot } = panels[i]!;
+    return { i, checked, plot: plot!, reaches: plot!.reaches(localBox(boxes[i]!)) };
+  });
   // Labels are read straight up or across, so only a panel whose axis is as long, in the same place, can show another's.
   const labelled = ({ at }: CheckedPanel): boolean => !sharing.some(({ checked: { at: other } }) =>
     sameSpan(other[key], at[key]) && (key === 'x' ? other.y.first > at.y.first : other.x.first < at.x.first));
@@ -232,7 +244,8 @@ function measureShared({ key, members }: SharedAxis, panels: readonly Panel[], b
     key,
     scale: axis.type === 'band' ? undefined
       : inPanel(sharing[0]!.checked, () => scaleOf(axis, extents.length > 0 ? [Math.min(...extents), Math.max(...extents)] : emptyExtent(axis), shortest)),
-    reach: furthest(sharing.flatMap(({ i, plot }) => plot.reaches(localBox(boxes[i]!)))),
+    reach: furthest(sharing.flatMap(({ reaches }) => reaches)),
+    reachesBeside: (i) => sharing.filter((other) => other.i !== i).flatMap(({ checked, reaches }) => reaches.map((reach) => atEndsOf(key, checked, reach))),
     labelled: new Map(sharing.map(({ i, checked }) => [i, labelled(checked)])),
   };
 }

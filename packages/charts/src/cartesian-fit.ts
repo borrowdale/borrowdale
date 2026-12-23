@@ -43,14 +43,16 @@ export interface FittedPlot {
 export interface Asked {
   /** The least room between the edges of its box and its plot. */
   least: Readonly<Rect>;
-  /** How far the marks of the panels it shares an axis with reach past their values. */
+  /** How far the marks of the panels it shares an axis with reach past their values, at the ends of that axis. */
   reach: Readonly<Rect>;
+  /** The reaches of the other panels one by one: worked out only for an error to name the option that leaves no room. */
+  reaches: () => readonly Reach[];
   /** Each axis it shares: its scale over the data of every panel that does, and whether another of them shows its labels. */
   shared: { readonly [K in AxisKey]?: { scale: Scale | undefined; bare: boolean } | undefined };
 }
 
 /** What a chart of its own is asked. */
-export const NOTHING_ASKED: Asked = { least: evenly(0), reach: evenly(0), shared: {} };
+export const NOTHING_ASKED: Asked = { least: evenly(0), reach: evenly(0), reaches: () => [], shared: {} };
 
 /** The plot a chart takes in a box, or would take, with its axes: one without room for it is not an error yet. */
 export function measurePlot(chart: FittableChart, rect: Rect, asked: Asked): Pick<FittedPlot, 'plot' | 'guides'> {
@@ -59,8 +61,11 @@ export function measurePlot(chart: FittableChart, rect: Rect, asked: Asked): Pic
 
 /** The plot a chart takes in a box, or an error where it has no room. */
 export function fitPlot(chart: FittableChart, rect: Rect, asked: Asked): FittedPlot {
+  const own = chart.reaches(rect);
+  const fitted = findPlot(chart, rect, asked, furthest([...own, asked.reach]));
+  if (fitted.lacks === undefined) return fitted;
   const { width, height } = chart.chart;
-  return fitReaches([...chart.reaches(rect), asked.reach], (reach) => {
+  return fitReaches([...own, ...asked.reaches()], (reach) => {
     const found = findPlot(chart, rect, asked, reach);
     return found.lacks ?? found;
   }, width, height);
