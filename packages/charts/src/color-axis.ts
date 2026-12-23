@@ -15,8 +15,8 @@ export interface Encoding {
   defaults: ColorDefaults;
   /** Whether a cell of it has no value, and so is drawn as one. */
   missing: boolean;
-  /** Whether the colours are those of lines, by their stroke, rather than of what is filled. */
-  lines?: boolean;
+  /** What the colours are of: what is filled, or lines, by their stroke. */
+  paints: 'fill' | 'stroke';
 }
 
 type Encoder<K extends SeriesType> = ((entry: Extract<CheckedSeries, { type: K }>) => Encoding | undefined) | undefined;
@@ -35,16 +35,19 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
     values: given(cellValues(entry.data)),
     defaults: entry.correlation ? { scale: 'diverging', domain: [-1, 1] } : { scale: 'sequential' },
     missing: cellValues(entry.data).includes(null),
+    paints: 'fill',
   }),
   polarHeatmap: (entry) => ({
     values: given(cellValues(entry.data)),
     defaults: { scale: 'sequential' },
     missing: cellValues(entry.data).includes(null),
+    paints: 'fill',
   }),
   calendar: (entry) => {
     const values = entry.data.map(([, value]) => value);
     // Every day of the range gets a cell, with a value or without.
-    return { values: given(values), defaults: { scale: 'sequential' }, missing: values.length < (entry.to - entry.from) / DAY + 1 || values.includes(null) };
+    const missing = values.length < (entry.to - entry.from) / DAY + 1 || values.includes(null);
+    return { values: given(values), defaults: { scale: 'sequential' }, missing, paints: 'fill' };
   },
   horizon: (entry) => {
     // Folded about 0, so its colour axis is made symmetric about it. A gap is a gap, not a cell with
@@ -53,14 +56,15 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
       values: entry.data.flatMap((point) => (point === null ? [] : [point[1]])),
       defaults: { scale: 'quantize', scheme: 'red-blue', classes: 2 * entry.layers, symmetric: true },
       missing: false,
+      paints: 'fill',
     };
   },
   // Lines with a color, and so levels, of their own are off the colour axis.
   contour: (entry) => (entry.levels === undefined
-    ? { values: fieldValues(entry.field), defaults: { scale: 'sequential' }, missing: false, lines: entry.display === 'lines' }
+    ? { values: fieldValues(entry.field), defaults: { scale: 'sequential' }, missing: false, paints: entry.display === 'lines' ? 'stroke' : 'fill' }
     : undefined),
   // A gap in a raster is a gap, not a cell with no value.
-  raster: (entry) => ({ values: fieldValues(entry.field), defaults: { scale: 'sequential' }, missing: false }),
+  raster: (entry) => ({ values: fieldValues(entry.field), defaults: { scale: 'sequential' }, missing: false, paints: 'fill' }),
   bar: undefined,
   line: undefined,
   area: undefined,
@@ -99,8 +103,10 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
   parallelSets: undefined,
 };
 
+// The types some of whose series are not coloured by value, with those that are, as an error names them.
+const PARTLY: Partial<Record<SeriesType, string>> = { contour: 'contour without a color' };
 const BY_VALUE = (Object.keys(ENCODINGS) as SeriesType[]).filter((type) => ENCODINGS[type] !== undefined)
-  .map((type) => (type === 'contour' ? 'contour without a color' : type));
+  .map((type) => PARTLY[type] ?? type);
 
 /** How a series is coloured by value, or `undefined` for one painted from the palette. */
 export function encodingOf(entry: CheckedSeries): Encoding | undefined {
@@ -147,12 +153,12 @@ export function withColorAxis(r: Fields, chart: CheckedChart): CheckedChart {
   if (chart.style.fill !== undefined) {
     fail('style.fill', `is not allowed: ${first.entry.path} is coloured by value, through the colour axis`);
   }
-  const drawnAsLines = encoded.find((encoding) => encoding.lines);
+  const drawnAsLines = encoded.find(({ paints }) => paints === 'stroke');
   if (drawnAsLines && chart.style.stroke !== undefined) {
     fail('style.stroke', `is not allowed: the lines of ${drawnAsLines.entry.path} are coloured by value, through the colour axis`);
   }
-  for (const { entry, lines } of encoded) {
-    for (const [key, own] of [['style.fill', entry.style.fill], ['style.stroke', lines ? entry.style.stroke : undefined], ['color', entry.color]] as const) {
+  for (const { entry, paints } of encoded) {
+    for (const [key, own] of [['style.fill', entry.style.fill], ['style.stroke', paints === 'stroke' ? entry.style.stroke : undefined], ['color', entry.color]] as const) {
       if (own !== undefined) fail(`${entry.path}.${key}`, 'is not allowed: the colour axis colours it by value');
     }
   }

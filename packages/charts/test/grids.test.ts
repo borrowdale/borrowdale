@@ -601,3 +601,19 @@ describe('horizons and polar heatmaps', () => {
     expect(laying(spec)).toThrow(message);
   });
 });
+
+/** The spec with every series outlined in red. */
+const outlined = (spec: ChartSpec) =>
+  ({ ...spec, series: spec.series.map((series) => ({ ...series, style: { stroke: '#ff0000' } })) } as ChartSpec);
+
+// The colour axis colours what is filled, so a stroke of the series' own does not hide it.
+describe('cells coloured by value', () => {
+  it.each([
+    ['heatmap', load, 'Load, Mon, AM: 5'],
+    ['polar heatmap', wind, 'Wind, N, Day: 3'],
+    ['calendar', leapYear, 'Visits, 2024-01-01: 1'],
+    ['horizon', rising, 'North, North'],
+  ] as const)('keep an outline of their own on a %s', (_, spec, title) => {
+    expect(strokesOf(layoutChart(outlined(spec)), title)).toContain('#ff0000');
+  });
+});
