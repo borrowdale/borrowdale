@@ -134,7 +134,7 @@ function assertApart(panels: readonly GivenPanel[]): void {
 }
 
 /** Whether two panels have a column, or a row, in common. */
-export function overlaps(a: Place, b: Place, from: 'column' | 'row', to: 'lastColumn' | 'lastRow'): boolean {
+function overlaps(a: Place, b: Place, from: 'column' | 'row', to: 'lastColumn' | 'lastRow'): boolean {
   return a[from] <= b[to] && b[from] <= a[to];
 }
 

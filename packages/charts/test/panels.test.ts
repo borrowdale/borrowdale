@@ -134,6 +134,20 @@ describe('a shared axis', () => {
     expect(textsOf(figure(panels, { share: { x: 'column' } })).map((texts) => texts.includes('8'))).toEqual([true, false]);
   });
 
+  // Its labels stand elsewhere than the values of the narrower panels above it.
+  it('is labelled above a panel that spans other columns', () => {
+    const layout = figure([linePanel('A'), { column: 1, ...linePanel('B') }, { row: 1, columnSpan: 2, ...linePanel('C') }], { share: { x: 'all' } });
+
+    expect(textsOf(layout).map((texts) => texts.includes('5'))).toEqual([true, true, true]);
+  });
+
+  it('is labelled beside a panel that spans other rows', () => {
+    const whole: PanelSpec = { rowSpan: 2, ...linePanel('A', { hidden: true }) };
+    const layout = figure([whole, { column: 1, ...linePanel('B', { hidden: true }) }, { column: 1, row: 1, ...linePanel('C', { hidden: true }) }], { share: { y: 'all' } });
+
+    expect(textsOf(layout).map((texts) => texts.includes('3.0'))).toEqual([true, true, true]);
+  });
+
   it('leaves a second y axis its own scale and labels in every panel', () => {
     const both = (name: string, second: number): PanelSpec => ({
       axes: { x: { type: 'band', categories: months }, y: linear(), y2: linear() },

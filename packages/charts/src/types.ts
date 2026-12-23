@@ -167,8 +167,10 @@ export interface PanelsSpec extends Pick<ChartSpec, 'width' | 'height' | 'title'
   /** The room between two panels, in user units, 0 to 1,000. Defaults to 12. */
   gap?: number | undefined;
   /**
-   * Which panels show one scale, over the data of all of them, labelled on the outer panels only: those of a
-   * `column` for `x`, those of a `row` for `y`, or `all`. Without it every panel has scales and labels of its own.
+   * Which panels show one scale, over the data of all of them: those that take the same columns for `x`
+   * (`column`) or the same rows for `y` (`row`), or `all`. Of the panels in the same columns only the lowest has the
+   * labels of `x`, and of those in the same rows only the first has those of `y`. Without it every panel has scales
+   * and labels of its own.
    */
   share?: { x?: 'column' | 'all' | undefined; y?: 'row' | 'all' | undefined } | undefined;
   panels: readonly PanelSpec[];

@@ -3,7 +3,7 @@
 import { ownOptions } from '@borrowdale/core/internal';
 import { excalifont } from '@borrowdale/text';
 import { cartesianPlot, type Asked, type CartesianPlot } from './cartesian.js';
-import { checkPanels, inPanel, labelCounter, overlaps, type CheckedPanel, type CheckedPanels, type SharedAxis } from './check-panels.js';
+import { checkPanels, inPanel, labelCounter, type CheckedPanel, type CheckedPanels, type SharedAxis } from './check-panels.js';
 import { Drawing } from './drawing.js';
 import { aChart, evenly, furthest, GAP, PAD, type Rect } from './frame.js';
 import { LAYOUT_OPTIONS, layoutSystem } from './layout.js';
@@ -171,7 +171,7 @@ interface MeasuredAxis {
   scale: Scale | undefined;
   /** The furthest that the marks of any of them reach: every plot keeps that room at the ends of the axis, so that equal values line up. */
   reach: Rect;
-  /** The panels that share it, and whether each shows its labels: those with no other of them below, for x, or on the left, for y. */
+  /** The panels that share it, and whether each shows its labels: those with no other of them in the same columns below, for x, or in the same rows on the left, for y. */
   members: Map<CheckedPanel, boolean>;
 }
 
@@ -179,9 +179,10 @@ function measureShared({ key, panels: sharing }: SharedAxis, panels: readonly Pa
   const members = panels.filter(({ checked }) => sharing.some((one) => one === checked));
   const length = ({ checked: { column, lastColumn, row, lastRow } }: Panel): number =>
     key === 'x' ? columns[lastColumn]!.plotEnd - columns[column]!.plotStart : rows[lastRow]!.plotEnd - rows[row]!.plotStart;
+  // Labels are read straight up or across, so only a panel whose axis is as long, in the same place, can show another's.
   const labelled = ({ checked }: Panel): boolean => !sharing.some((other) => (key === 'x'
-    ? other.row > checked.row && overlaps(other, checked, 'column', 'lastColumn')
-    : other.column < checked.column && overlaps(other, checked, 'row', 'lastRow')));
+    ? other.row > checked.row && other.column === checked.column && other.lastColumn === checked.lastColumn
+    : other.column < checked.column && other.row === checked.row && other.lastRow === checked.lastRow));
   const first = sharing[0]!;
   const axis = first.chart[key];
   const extents = members.flatMap(({ checked, plot }) => inPanel(checked, () => {
