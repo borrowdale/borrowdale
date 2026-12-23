@@ -1,7 +1,8 @@
 // A chart's colour axis: which series are coloured by value, what each puts on the axis, and the
 // axis read from the spec or defaulted from those series.
+import type { SketchStyle } from '@borrowdale/core';
 import { anyValue, checkContinuousAxis } from './check-axis.js';
-import { colorScaleOf, MAX_CLASSES, type CheckedColorAxis, type ColorDefaults } from './color-scale.js';
+import { colorScaleOf, MAX_CLASSES, type CheckedColorAxis, type ColorDefaults, type ColorScale } from './color-scale.js';
 import type { CheckedField } from './field-series.js';
 import { aSeries, fail, hexColor, integer, list, oneOf, rising, show, type Fields } from './read.js';
 import { DAY } from './time.js';
@@ -17,6 +18,14 @@ export interface Encoding {
   missing: boolean;
   /** What the colours are of: what is filled, or lines, by their stroke. */
   paints: 'fill' | 'stroke';
+}
+
+/** A series coloured by value: what it puts on the colour axis, and the paint of its own that would hide the colours. */
+export interface Colored extends Omit<Encoding, 'missing'> {
+  /** Where it is in the spec, as an error names it. */
+  path: string;
+  style: SketchStyle;
+  color: string | undefined;
 }
 
 type Encoder<K extends SeriesType> = ((entry: Extract<CheckedSeries, { type: K }>) => Encoding | undefined) | undefined;
@@ -143,32 +152,49 @@ export function withColorAxis(r: Fields, chart: CheckedChart): CheckedChart {
   const series: readonly CheckedSeries[] = chart.series;
   const encoded = series.flatMap((entry) => {
     const encoding = encodingOf(entry);
-    return encoding ? [{ entry, ...encoding }] : [];
+    return encoding ? [{ entry, path: entry.path, style: entry.style, color: entry.color, ...encoding }] : [];
   });
+  const color = sharedColors(r, chart.style, encoded, BY_VALUE, (axis) => checkHorizonColors(axis, encoded.map(({ entry }) => entry)));
+  return { ...chart, color };
+}
+
+/**
+ * The colours of `encoded`, the series of a drawing that are coloured by value. They share the `colorAxis` of its
+ * spec, or the default one where it gives none. Without such series there are no colours, and a `colorAxis` is
+ * refused, naming the `types` that would use one. Paint that would hide the colours is refused, in the drawing's
+ * `style` and in theirs. `checkAxis` checks the axis further before it is used.
+ */
+export function sharedColors(
+  r: Fields, style: SketchStyle, encoded: readonly Colored[], types: readonly string[], checkAxis?: (axis: CheckedColorAxis) => void,
+): ColorScale | undefined {
   const first = encoded[0];
   if (!first) {
-    if (r.has('colorAxis')) fail('colorAxis', `needs a series coloured by value: ${BY_VALUE.join(', ')}`);
-    return chart;
+    if (r.has('colorAxis')) fail('colorAxis', `needs a series coloured by value: ${types.join(', ')}`);
+    return undefined;
   }
-  if (chart.style.fill !== undefined) {
-    fail('style.fill', `is not allowed: ${first.entry.path} is coloured by value, through the colour axis`);
-  }
-  const drawnAsLines = encoded.find(({ paints }) => paints === 'stroke');
-  if (drawnAsLines && chart.style.stroke !== undefined) {
-    fail('style.stroke', `is not allowed: the lines of ${drawnAsLines.entry.path} are coloured by value, through the colour axis`);
-  }
-  for (const { entry, paints } of encoded) {
-    for (const [key, own] of [['style.fill', entry.style.fill], ['style.stroke', paints === 'stroke' ? entry.style.stroke : undefined], ['color', entry.color]] as const) {
-      if (own !== undefined) fail(`${entry.path}.${key}`, 'is not allowed: the colour axis colours it by value');
-    }
-  }
-  const axis: CheckedColorAxis = r.optional('colorAxis', checkColorAxis) ?? checkColorAxis('colorAxis', { type: 'linear' });
-  checkHorizonColors(axis, encoded.map(({ entry }) => entry));
+  refuseHiding(style, first, encoded);
+  const axis = r.optional('colorAxis', checkColorAxis) ?? checkColorAxis('colorAxis', { type: 'linear' });
+  checkAxis?.(axis);
   const other = encoded.find(({ defaults }) => !sameDefaults(defaults, first.defaults));
   if (other) {
-    fail(other.entry.path, `cannot share the colour axis of ${first.entry.path}: their values need different scales`);
+    fail(other.path, `cannot share the colour axis of ${first.path}: their values need different scales`);
   }
-  return { ...chart, color: colorScaleOf(axis, encoded.flatMap(({ values }) => values), first.defaults) };
+  return colorScaleOf(axis, encoded.flatMap(({ values }) => values), first.defaults);
+}
+
+function refuseHiding(style: SketchStyle, first: Colored, encoded: readonly Colored[]): void {
+  if (style.fill !== undefined) {
+    fail('style.fill', `is not allowed: ${first.path} is coloured by value, through the colour axis`);
+  }
+  const drawnAsLines = encoded.find(({ paints }) => paints === 'stroke');
+  if (drawnAsLines && style.stroke !== undefined) {
+    fail('style.stroke', `is not allowed: the lines of ${drawnAsLines.path} are coloured by value, through the colour axis`);
+  }
+  for (const { path, paints, style: own, color } of encoded) {
+    for (const [key, hiding] of [['style.fill', own.fill], ['style.stroke', paints === 'stroke' ? own.stroke : undefined], ['color', color]] as const) {
+      if (hiding !== undefined) fail(`${path}.${key}`, 'is not allowed: the colour axis colours it by value');
+    }
+  }
 }
 
 // Whether two series ask for the same colour axis, field by field.

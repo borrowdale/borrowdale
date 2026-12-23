@@ -4,7 +4,7 @@ import { excalifont } from '@borrowdale/text';
 import type { ColorScale } from '../src/color-scale.js';
 import { Drawing } from '../src/drawing.js';
 import type { Rect } from '../src/frame.js';
-import { colorItem, entryItem, noValueItem, placeLegend, type LegendEntry } from '../src/legend.js';
+import { colorItem, entryItem, noValueItem, placeLegend, swatchBox, type LegendEntry } from '../src/legend.js';
 
 // Legends of items alone, with no chart they belong to. Text is so small here that a row is as high as a swatch, 10 units.
 const newDrawing = (fontSize = 6) => new Drawing({ seed: '1', font: excalifont, fontSize, style: {} });
@@ -21,15 +21,15 @@ function placed(widths: readonly number[], position: LegendPosition, { given = t
   const items = widths.map((width, i) => ({
     what: `item ${i}`, width, height: heights[i] ?? 10, draw: (left: number, middle: number) => void places.push([left, middle]),
   }));
-  placeLegend(newDrawing(), rect, given ? position : undefined, position, () => items);
-  return { places, rect };
+  const { rest, draw } = placeLegend(newDrawing(), rect, given ? position : undefined, position, () => items);
+  draw();
+  return { places, rect: rest };
 }
 
 /** The height left under a legend of one item, above, with text of this size. */
 function roomBelow(fontSize: number): number {
-  const rect = newRect();
-  placeLegend(newDrawing(fontSize), rect, 'top', 'top', () => [{ what: 'an item', width: 30, height: 10, draw: () => {} }]);
-  return rect.bottom - rect.top;
+  const { rest } = placeLegend(newDrawing(fontSize), newRect(), 'top', 'top', () => [{ what: 'an item', width: 30, height: 10, draw: () => {} }]);
+  return rest.bottom - rest.top;
 }
 
 /** How wide a legend at `position` says that a row can be, of 200 units. */
@@ -130,10 +130,14 @@ const SCALE: ColorScale = {
 /** An entry, a colour axis and the "no value" swatch, for rows of `row` units. */
 const itemsOfAll = (drawing: Drawing, row: number) => [entryItem(drawing, ENTRY, row), colorItem(drawing, SCALE, row), noValueItem(drawing)];
 
+/** A swatch filled in one colour. */
+const blueSwatch = (drawing: Drawing) => (left: number, middle: number) =>
+  [drawing.shape(swatchBox(left, middle), { fill: '#123456', fillStyle: 'solid' }, ['s'])];
+
 /** The words of a legend of all three, in the order they are drawn. */
 function wordsOfAll(): string[] {
   const drawing = newDrawing();
-  placeLegend(drawing, { ...newRect(), right: 400 }, 'top', 'top', (row) => itemsOfAll(drawing, row));
+  placeLegend(drawing, { ...newRect(), right: 400 }, 'top', 'top', (row) => itemsOfAll(drawing, row)).draw();
   return drawing.labels;
 }
 
@@ -151,6 +155,22 @@ describe('the items of a legend', () => {
     ['symbol', { symbol: 'star' }],
   ] as const)('take the style of their series, as a %s', (_, shown) => {
     expect(strokesOf({ ...ENTRY, ...shown, style: { stroke: '#123456', fill: '#123456' } })).toEqual(['#123456']);
+  });
+
+  it('write nothing beside the swatch of an entry with an empty name', () => {
+    const drawing = newDrawing();
+    entryItem(drawing, { ...ENTRY, name: '' }, 100).draw(0, 0);
+
+    expect(drawing.nodes).toHaveLength(1);
+    expect(drawing.labels).toEqual([]);
+  });
+
+  it('draw the "no value" swatch as they are told to', () => {
+    const drawing = newDrawing();
+    noValueItem(drawing, blueSwatch(drawing)).draw(0, 0);
+
+    expect(drawing.nodes[0]).toMatchObject({ sketch: { paths: [{ fill: '#123456' }, {}] } });
+    expect(drawing.labels).toEqual(['no value']);
   });
 
   it('are drawn without a chart', () => {

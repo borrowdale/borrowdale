@@ -8,7 +8,7 @@ import { EMPTY_CELL, NO_VALUE, solid } from './marks.js';
 import { hatched, LINE_WIDTH, type Paint } from './palette.js';
 import { fail } from './read.js';
 import { markerNode } from './symbols.js';
-import type { LegendPosition, Marker } from './types.js';
+import type { ChartNode, LegendPosition, Marker } from './types.js';
 
 const SWATCH = 10;
 const SWATCH_GAP = 4;
@@ -39,7 +39,7 @@ export interface LegendItem {
   width: number;
   /** How high it is drawn, its text aside: every row is at least a line of text high, and as high as the highest item. */
   height: number;
-  /** Draws it from its left end, centred on the middle line of its row. It is called once, after the checks for room. */
+  /** Draws it from its left end, centred on the middle line of its row. It is called once at most, after the checks for room. */
   draw: (left: number, middle: number) => void;
 }
 
@@ -75,20 +75,31 @@ function words(drawing: Drawing, text: string): Piece {
   };
 }
 
-/** A box as high as a swatch, centred on `middle`. */
-function box(x: number, middle: number, width = SWATCH): Shape {
+/** The box of a swatch, centred on `middle`, or of a ramp as high as one. */
+export function swatchBox(x: number, middle: number, width = SWATCH): Shape {
   return { kind: 'rectangle', x, y: middle - SWATCH / 2, width, height: SWATCH };
+}
+
+/** Hatched as `hatched` is, closely enough for a swatch to show it. */
+export function swatchHatching(paint: Paint): SketchStyle {
+  return { ...hatched(paint), hachureGap: 2.5 };
+}
+
+/** What a swatch is drawn as from its left end, on its middle line: in its `swatchBox`, or as high and wide as that. */
+type Swatch = (left: number, middle: number) => readonly ChartNode[];
+
+function swatchPiece(drawing: Drawing, swatch: Swatch): Piece {
+  return { width: SWATCH, draw: (left, middle) => drawing.push(...swatch(left, middle)) };
+}
+
+/** A name, cut short to fit a row of `row` units, beside its swatch. */
+export function namedItem(drawing: Drawing, { name, path }: Pick<LegendEntry, 'name' | 'path'>, row: number, swatch: Swatch): LegendItem {
+  return pieces(path, [swatchPiece(drawing, swatch), words(drawing, drawing.fit(name, row - SWATCH - SWATCH_GAP, path))]);
 }
 
 /** An entry, its name cut short to fit a row of `row` units. */
 export function entryItem(drawing: Drawing, entry: LegendEntry, row: number): LegendItem {
-  const name = drawing.fit(entry.name, row - SWATCH - SWATCH_GAP, entry.path);
-  return {
-    what: entry.path,
-    width: SWATCH + SWATCH_GAP + drawing.width(name),
-    height: SWATCH,
-    draw: (left, middle) => drawEntry(drawing, entry, name, left, middle),
-  };
+  return namedItem(drawing, entry, row, (left, middle) => [entrySwatch(drawing, entry, left, middle)]);
 }
 
 /** The colour axis: its title, then a ramp between its end labels, or a swatch per class between boundaries. */
@@ -99,17 +110,15 @@ export function colorItem(drawing: Drawing, color: ColorScale, row: number): Leg
     const ramp: Piece = {
       width: RAMP,
       draw: (left, middle) => {
-        const { sketch } = drawing.shape(box(left, middle, RAMP), solid('#000000'), ['legend', 'colorAxis']);
+        const { sketch } = drawing.shape(swatchBox(left, middle, RAMP), solid('#000000'), ['legend', 'colorAxis']);
         drawing.push({ kind: 'gradient', sketch, from: [left, middle], to: [left + RAMP, middle], stops: legend.stops });
       },
     };
     parts.push(words(drawing, legend.labels[0]), ramp, words(drawing, legend.labels[1]));
   } else {
     legend.colors.forEach((fill, i) => {
-      parts.push(words(drawing, legend.labels[i]!), {
-        width: SWATCH,
-        draw: (left, middle) => drawing.push(drawing.shape(box(left, middle), solid(fill), ['legend', 'colorAxis', i])),
-      });
+      parts.push(words(drawing, legend.labels[i]!), swatchPiece(drawing, (left, middle) =>
+        [drawing.shape(swatchBox(left, middle), solid(fill), ['legend', 'colorAxis', i])]));
     });
     parts.push(words(drawing, legend.labels.at(-1)!));
   }
@@ -120,25 +129,31 @@ export function colorItem(drawing: Drawing, color: ColorScale, row: number): Leg
   return pieces('the colour axis', [words(drawing, drawing.fit(color.title, row - scale.width - SWATCH_GAP, 'colorAxis.title')), ...parts]);
 }
 
-/** An outlined, empty swatch: what a cell with no value is drawn as. */
-export function noValueItem(drawing: Drawing): LegendItem {
-  return pieces(`the "${NO_VALUE}" swatch`, [
-    { width: SWATCH, draw: (left, middle) => drawing.push(drawing.outline(box(left, middle), EMPTY_CELL, ['legend', NO_VALUE])) },
-    words(drawing, NO_VALUE),
-  ]);
+/** What is drawn with no value: a swatch as `swatch` draws it, or outlined and empty, as a cell with no value is. */
+export function noValueItem(
+  drawing: Drawing, swatch: Swatch = (left, middle) => [drawing.outline(swatchBox(left, middle), EMPTY_CELL, ['legend', NO_VALUE])],
+): LegendItem {
+  return pieces(`the "${NO_VALUE}" swatch`, [swatchPiece(drawing, swatch), words(drawing, NO_VALUE)]);
+}
+
+/** A legend with its place found: the room it leaves, and what draws it. */
+export interface PlacedLegend {
+  rest: Rect;
+  draw: () => void;
 }
 
 /**
- * Draws a legend inside `rect`, at the position the spec gives or else at `byDefault`, and shrinks `rect` to what
- * is left. A legend above or below can leave no height, which the caller checks. At `byDefault`, an error for lack
- * of room names the whole drawing, not `legend`, as the place. `itemsIn` gives what the legend shows, for rows at
- * most so many units wide.
+ * Places a legend inside `rect`, at the position the spec gives or else at `byDefault`, and draws nothing yet. A
+ * legend above or below can leave no height, which the caller checks. At `byDefault`, an error for lack of room names
+ * the whole drawing, not `legend`, as the place. `itemsIn` gives what the legend shows, for rows at most so many units
+ * wide.
  */
 export function placeLegend(
   drawing: Drawing, rect: Rect, given: LegendPosition | undefined, byDefault: LegendPosition, itemsIn: (row: number) => readonly LegendItem[],
-): void {
+): PlacedLegend {
   const position = given ?? byDefault;
-  if (position === 'none') return;
+  const nothing: PlacedLegend = { rest: rect, draw: () => {} };
+  if (position === 'none') return nothing;
   const lacks = (needs: string, said = ''): never =>
     (given === undefined ? fail('', `the legend, at the ${position} by default, ${needs}`) : fail('legend', `${said}${needs}`));
   const across = rect.right - rect.left;
@@ -150,7 +165,7 @@ export function placeLegend(
   }
   // A legend with no entries, as where every word, or every node of a graph in a group, has its own colour,
   // draws nothing and takes no room.
-  if (items.length === 0) return;
+  if (items.length === 0) return nothing;
   // One height for every row, that of a line of text or of the highest item.
   const rowHeight = items.reduce((most, { height }) => Math.max(most, height), drawing.lineHeight());
   // One column on the right, which must fit: unlike the rows of a legend above or below, it cannot wrap.
@@ -161,7 +176,7 @@ export function placeLegend(
   }
   const column = rect.right - items.reduce((most, { width }) => Math.max(most, width), 0);
   const top = position === 'bottom' ? rect.bottom - height : rect.top;
-  rows.forEach((row, r) => {
+  const draw = (): void => rows.forEach((row, r) => {
     const rowWidth = row.reduce((sum, { width }) => sum + width, 0) + (row.length - 1) * ENTRY_SPACING;
     let left = position === 'right' ? column : (rect.left + rect.right) / 2 - rowWidth / 2;
     for (const item of row) {
@@ -169,9 +184,9 @@ export function placeLegend(
       left += item.width + ENTRY_SPACING;
     }
   });
-  if (position === 'right') rect.right = column - GAP;
-  else if (position === 'top') rect.top += height + GAP;
-  else rect.bottom -= height + GAP;
+  if (position === 'right') return { rest: { ...rect, right: column - GAP }, draw };
+  if (position === 'top') return { rest: { ...rect, top: rect.top + (height + GAP) }, draw };
+  return { rest: { ...rect, bottom: rect.bottom - (height + GAP) }, draw };
 }
 
 /** The items in rows from left to right, each as many as fit `room`. */
@@ -186,23 +201,16 @@ function wrapped(items: readonly LegendItem[], room: number): LegendItem[][] {
   return rows;
 }
 
-function drawEntry(drawing: Drawing, entry: LegendEntry, name: string, left: number, middle: number): void {
+function entrySwatch(drawing: Drawing, entry: LegendEntry, left: number, middle: number): ChartNode {
   const key = ['legend', entry.name];
-  const swatch = entry.line
-    ? drawing.outline(
-        { kind: 'line', x1: left, y1: middle, x2: left + SWATCH, y2: middle },
-        { stroke: entry.paint.color, strokeWidth: LINE_WIDTH, ...(entry.dash ? { strokeLineDash: entry.dash } : {}) },
-        key,
-        entry.style,
-      )
-    : entry.symbol
-      ? markerNode(drawing, entry.symbol, [left + SWATCH / 2, middle], SWATCH,
-          { ...hatched(entry.paint), hachureGap: 2.5 }, key, entry.style)
-      : drawing.shape(
-        box(left, middle),
-        { ...hatched(entry.paint), hachureGap: 2.5 },
-        key,
-        entry.style,
-      );
-  drawing.push(swatch, drawing.text(name, { ...START, x: left + SWATCH + SWATCH_GAP, y: middle }));
+  if (entry.line) {
+    const dash = entry.dash ? { strokeLineDash: entry.dash } : {};
+    return drawing.outline(
+      { kind: 'line', x1: left, y1: middle, x2: left + SWATCH, y2: middle }, { stroke: entry.paint.color, strokeWidth: LINE_WIDTH, ...dash }, key, entry.style,
+    );
+  }
+  const filled = swatchHatching(entry.paint);
+  return entry.symbol
+    ? markerNode(drawing, entry.symbol, [left + SWATCH / 2, middle], SWATCH, filled, key, entry.style)
+    : drawing.shape(swatchBox(left, middle), filled, key, entry.style);
 }

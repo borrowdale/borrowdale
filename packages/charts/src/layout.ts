@@ -43,8 +43,7 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
   const drawing = new Drawing(chart);
   const entries = legendEntries(chart);
 
-  const rect = drawTitle(drawing, chart);
-  drawLegend(drawing, chart, entries, rect);
+  const rect = drawLegend(drawing, chart, entries, drawTitle(drawing, chart));
 
   const entryPaints = entries.map((entry) => entry.paint);
   // A system that lists names in its legend paints each named value by its name.
@@ -251,20 +250,22 @@ function unknownSystem(chart: never): never {
 }
 
 /**
- * Draws a chart's legend inside `rect`, and shrinks `rect` to what is left. It shows the entries, less those of
+ * Draws a chart's legend inside `rect`, and returns the room it leaves. It shows the entries, less those of
  * series coloured by value, then the colour axis, then a "no value" swatch where some cell has none. It stands at
  * the top by default with two or more items, or a colour axis, and is left out otherwise.
  */
-function drawLegend(drawing: Drawing, chart: CheckedChart, entries: readonly LegendEntry[], rect: Rect): void {
+function drawLegend(drawing: Drawing, chart: CheckedChart, entries: readonly LegendEntry[], rect: Rect): Rect {
   // Named entries are the series' data; other entries are series, less those coloured by value.
   const encodings = listsNames(chart) ? [] : chart.series.map(encodingOf);
   const shown = entries.filter((_, i) => encodings[i] === undefined);
   const missing = encodings.some((encoding) => encoding?.missing);
   const count = shown.length + (chart.color ? 1 : 0) + (missing ? 1 : 0);
   const byDefault = count >= 2 || chart.color ? 'top' : 'none';
-  placeLegend(drawing, rect, chart.legend, byDefault, (row) => [
+  const { rest, draw } = placeLegend(drawing, rect, chart.legend, byDefault, (row) => [
     ...shown.map((entry) => entryItem(drawing, entry, row)),
     ...(chart.color ? [colorItem(drawing, chart.color, row)] : []),
     ...(missing ? [noValueItem(drawing)] : []),
   ]);
+  draw();
+  return rest;
 }
