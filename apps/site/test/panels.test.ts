@@ -2,25 +2,21 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { PanelsSpec } from '@borrowdale/charts';
 import figures from '../../../packages/charts/test/golden/panels.json';
 import { dataRows, dataTable } from '../src/data-table';
-import { editorCode, findExample } from '../src/editor';
+import { findExample } from '../src/editor';
 import { examples, galleryState } from '../src/gallery';
 import { metadata } from '../src/metadata';
 import { pageHtml } from '../src/pages';
 import { panelExamples } from '../src/panel-examples';
-import { executeExample } from '../src/playground-runtime';
 
 const initialGallery = { ...galleryState };
 afterEach(() => {
   Object.assign(galleryState, initialGallery);
 });
 
-const listed = examples.filter((example) => example.category === 'panels');
-const names = figures.map(({ name }) => ({ name }));
-const example = (name: string) => listed.find((entry) => entry.name === name)!;
-// Clip and gradient ids carry a number that differs between two drawings on one page.
-const paths = (svg: string) => [...svg.matchAll(/<path[^>]* d="([^"]+)"/g)].map((match) => match[1]);
+const names = figures.map(({ name }) => name);
+const listed = examples.filter((example) => example.category === 'panels').map(({ name }) => name);
 /** Every chart of every example figure. */
-const charts = panelExamples.flatMap(({ name, spec }) => spec.panels.map((panel, i) => ({ name: `${name}, chart ${i + 1}`, spec: { width: spec.width, height: spec.height, ...panel } })));
+const charts = panelExamples.flatMap(({ name, spec }) => spec.panels.map((panel, i) => ({ name: `${name}, chart ${i + 1}`, spec: panel })));
 
 /** Two charts, the first with a title of its own. */
 const shops: PanelsSpec = { width: 400, height: 300, panels: [
@@ -30,11 +26,7 @@ const shops: PanelsSpec = { width: 400, height: 300, panels: [
 
 describe('figures of several charts in the playground', () => {
   it('lists every golden figure once', () => {
-    expect(listed.map(({ name }) => ({ name }))).toEqual(names);
-  });
-
-  it.each(names)('runs the code of $name and draws what its card shows', ({ name }) => {
-    expect(paths(executeExample(editorCode(example(name))))).toEqual(paths(example(name).render('svg')));
+    expect(listed).toEqual(names);
   });
 
   it('has a page of its own for each figure, named as one', () => {

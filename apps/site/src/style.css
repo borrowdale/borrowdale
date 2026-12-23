@@ -2288,7 +2288,6 @@ a.example-card:focus-visible {
 .example-index h2 {
   font-size: 18px;
   margin: 22px 0 10px;
-  text-transform: capitalize;
 }
 .example-index ul {
   display: grid;

@@ -19,18 +19,20 @@ type AxisFields = {
   ticks?: readonly (number | { value: number; label?: string })[];
   format?: { thousandsSeparator?: string };
 };
-const axisFields = (spec: ChartSpec) => (spec as unknown as { axes?: Record<string, AxisFields> }).axes ?? {};
-const axesOf = (spec: ChartSpec) => Object.values(axisFields(spec));
+// What the data views read of a chart, which a panel of a figure has as well.
+type Plotted = Pick<ChartSpec, 'axes' | 'series'>;
+const axisFields = (spec: Plotted) => (spec as unknown as { axes?: Record<string, AxisFields> }).axes ?? {};
+const axesOf = (spec: Plotted) => Object.values(axisFields(spec));
 /** One of a chart's axes by its key, such as `x`, whichever kind of axis it is. */
-export const axisOf = (spec: ChartSpec, key: string): AxisFields | undefined => axisFields(spec)[key];
+export const axisOf = (spec: Plotted, key: string): AxisFields | undefined => axisFields(spec)[key];
 // The dimensions of a parallel chart, read as the chart reads them, from `axes.dimensions`; none on
 // any other chart.
-function dimensionsOf(spec: ChartSpec): readonly ParallelDimension[] {
+function dimensionsOf(spec: Plotted): readonly ParallelDimension[] {
   const axes = spec.axes;
   return axes !== undefined && 'dimensions' in axes ? axes.dimensions : [];
 }
 // The categories a series of plain values is drawn against, from whichever axis is the band axis.
-function categoriesOf(spec: ChartSpec): readonly string[] {
+function categoriesOf(spec: Plotted): readonly string[] {
   return axesOf(spec).find((axis) => axis.type === 'band')?.categories ?? [];
 }
 // One row per bin, with the height the chart draws. The counting follows the rule in the
@@ -53,7 +55,7 @@ function histogramRows(
 // gets one row per bin instead of one per sample, a sample one row per observation, and a fitted
 // curve one row naming its fit, as the observations it was fitted to have their own rows. A chart
 // whose axes or series drop the thousands separator, as a year axis does, has none in its table either.
-export function dataRows(spec: ChartSpec) {
+export function dataRows(spec: Plotted) {
   const categories = categoriesOf(spec);
   // A parallel chart's dimensions are its axes.
   const useGrouping = [...axesOf(spec), ...dimensionsOf(spec), ...spec.series].every((given) =>
@@ -267,11 +269,10 @@ export function tableHtml(
 // A chart's numbers as a collapsed table beside it, or those of each chart of a figure, under its title.
 export function dataTable(title: string, spec: ChartSpec | PanelsSpec) {
   const columns = ['Series', 'Point', 'Value'];
-  const { width, height } = spec;
   const tables = 'panels' in spec
-    ? spec.panels.map(({ title: own, series, axes }, i) => {
-        const name = own ?? `Chart ${i + 1}`;
-        return `<h3>${escape(name)}</h3>${tableHtml(`${title}, ${name} data`, columns, dataRows({ width, height, series, axes }), 'visually-hidden')}`;
+    ? spec.panels.map((panel, i) => {
+        const name = panel.title ?? `Chart ${i + 1}`;
+        return `<h3>${escape(name)}</h3>${tableHtml(`${title}, ${name} data`, columns, dataRows(panel), 'visually-hidden')}`;
       })
     : [tableHtml(`${title} data`, columns, dataRows(spec), 'visually-hidden')];
   return `<details class="dashboard-code dashboard-data"><summary>View data</summary><div class="table-scroll">${tables.join('')}</div></details>`;

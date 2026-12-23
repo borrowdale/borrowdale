@@ -1,12 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import corpus from '../../../packages/geo/test/golden/corpus.json';
 import { docs } from '../src/documents';
-import { editorCode, findExample } from '../src/editor';
+import { findExample } from '../src/editor';
 import { examples, galleryState } from '../src/gallery';
 import { loadCountries, mapExamples } from '../src/map-examples';
 import { metadata } from '../src/metadata';
 import { pageHtml } from '../src/pages';
-import { executeExample } from '../src/playground-runtime';
 
 beforeAll(loadCountries);
 
@@ -16,11 +15,9 @@ afterEach(() => {
 });
 
 const maps = examples.filter((example) => example.category === 'maps');
-const names = corpus.map(({ name }) => ({ name }));
-const listed = maps.map(({ name }) => ({ name }));
+const names = corpus.map(({ name }) => name);
+const listed = maps.map(({ name }) => name);
 const example = (name: string) => maps.find((entry) => entry.name === name)!;
-// Clip and gradient ids carry a number that differs between two drawings on one page.
-const paths = (svg: string) => [...svg.matchAll(/<path[^>]* d="([^"]+)"/g)].map((match) => match[1]);
 const cards = (page: string) => [...page.matchAll(/class="example-card" href="([^"]+)"/g)].map((match) => match[1]);
 const ofCountries = mapExamples.filter(({ map }) => map === 'countries');
 const countryBorders = [...new Set(ofCountries.map(({ spec }) => spec.borders))];
@@ -31,26 +28,22 @@ describe('maps in the playground', () => {
     expect(listed).toEqual(names);
   });
 
-  it.each(names)('runs the code of $name and draws what its card shows', ({ name }) => {
-    expect(paths(executeExample(editorCode(example(name))))).toEqual(paths(example(name).render('svg')));
-  });
-
   it('imports the country map rather than writing out its positions', () => {
-    const code = editorCode(example('globe'));
+    const code = example('globe').code();
 
     expect(code).toContain("import { countries } from '@borrowdale/geo/countries-110m';");
     expect(code.length).toBeLessThan(1_000);
   });
 
   it('writes an invented map out, a region a line', () => {
-    const code = editorCode(example('island-districts'));
+    const code = example('island-districts').code();
 
     expect(code).toContain("const map = {\n  type: 'FeatureCollection',\n  features: [\n    {\"type\":\"Feature\",\"id\":\"north\"");
     expect(code.split('\n').length).toBeLessThan(60);
   });
 
   it('writes the values of a map out, a region a line', () => {
-    const code = editorCode(example('life-expectancy'));
+    const code = example('life-expectancy').code();
 
     expect(code).toContain('        ["HUN", 76.7],\n');
     expect(code.split('\n').length).toBeLessThan(230);

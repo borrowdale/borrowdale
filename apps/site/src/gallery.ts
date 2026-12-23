@@ -11,16 +11,40 @@ import type { LayoutTextOptions } from '@borrowdale/text';
 import type { PatternOptions } from '@borrowdale/fills';
 import { axisOf } from './data-table';
 import { examplePath } from './routing';
-import { mapExamples, mapSpec } from './map-examples';
+import { patternCode, recipeCode, shapeCode, specCode, textCode } from './example-code';
+import { mapCode, mapExamples, mapSpec } from './map-examples';
 import { panelExamples } from './panel-examples';
 import { chart, map, panels, shapeSvg, textSvg, patternSvg, scribble, escape, seed } from './drawing';
-export type Category = 'charts' | 'panels' | 'maps' | 'shapes' | 'text' | 'patterns' | 'components';
+type CategoryInfo = {
+  /** The heading of the group, on its tab and in the index. */
+  label: string;
+  /** What the title of an example's page calls the example. */
+  kind: string;
+  /** What the description of an example's page calls it: search engines show it, so it stays as it is. */
+  described: string;
+  /** Whether it is drawn by toSvgChart, and so on a canvas too. */
+  canvas: boolean;
+};
+/** The groups of the collection, in the order of their tabs. */
+export const categoryInfo = {
+  charts: { label: 'Charts', kind: 'Chart', described: 'charts', canvas: true },
+  panels: { label: 'Several panels', kind: 'Multi-panel', described: 'multi-panel', canvas: true },
+  maps: { label: 'Maps', kind: 'Map', described: 'maps', canvas: true },
+  shapes: { label: 'Shapes', kind: 'Shape', described: 'shapes', canvas: false },
+  text: { label: 'Text', kind: 'Text', described: 'text', canvas: false },
+  patterns: { label: 'Patterns', kind: 'Pattern', described: 'patterns', canvas: false },
+  components: { label: 'Components', kind: 'UI recipe', described: 'components', canvas: false },
+} satisfies Record<string, CategoryInfo>;
+export type Category = keyof typeof categoryInfo;
+export const categories = Object.keys(categoryInfo) as Category[];
 export type Example = {
   name: string;
   category: Category;
   tag: string;
   families?: string[];
   render: (renderer: 'svg' | 'canvas') => string;
+  /** Its code in the playground, which draws what `render` does. */
+  code: () => string;
 };
 const json = (x: unknown) => JSON.stringify(x, null, 2);
 export function codeBlock(code: string) {
@@ -34,6 +58,7 @@ const shapes: Example[] = coreCases.map((e) => ({
   category: 'shapes',
   tag: e.shape.kind,
   render: () => shapeSvg(e.shape as Shape, e.options as SketchOptions, 300, 180, true),
+  code: () => shapeCode(e.shape, e.options),
 }));
 export const chartExamples = [...chartCases, ...presentationExamples, ...statisticalCases, ...storyExamples] as ChartExample[];
 /**
@@ -186,6 +211,7 @@ const charts: Example[] = chartExamples.map((e) => ({
   tag: chartTag(e.spec),
   families: [...new Set(e.spec.series.map((s) => s.type))],
   render: (renderer) => chart(e.spec, renderer, e.images),
+  code: () => specCode('layoutChart', e.spec, e.images),
 }));
 const severalCharts: Example[] = panelExamples.map(({ name, spec }) => ({
   name,
@@ -193,6 +219,7 @@ const severalCharts: Example[] = panelExamples.map(({ name, spec }) => ({
   tag: `${spec.panels.length} charts`,
   families: [...new Set(spec.panels.flatMap((panel) => panel.series.map((s) => s.type)))],
   render: (renderer) => panels(spec, renderer),
+  code: () => specCode('layoutPanels', spec),
 }));
 const maps: Example[] = mapExamples.map((e) => ({
   name: e.name,
@@ -200,6 +227,7 @@ const maps: Example[] = mapExamples.map((e) => ({
   tag: e.spec.projection?.type ?? 'equalEarth',
   families: [e.spec.projection?.type ?? 'equalEarth', ...new Set((e.spec.series ?? []).map((s) => s.type))],
   render: (renderer) => map(mapSpec(e), renderer),
+  code: () => mapCode(e),
 }));
 const texts: Example[] = textCases.map((e) => ({
   name: e.name,
@@ -209,16 +237,18 @@ const texts: Example[] = textCases.map((e) => ({
     const t = textSvg(e.text, e.options as LayoutTextOptions);
     return `${t.svg}${t.missing.length ? `<span class="fallback-note">Fallback glyphs: ${escape(t.missing.join(' '))}</span>` : ''}`;
   },
+  code: () => textCode(e.text, e.options),
 }));
 const patterns: Example[] = fillCases.map((e) => ({
   name: e.name,
   category: 'patterns',
   tag: e.options.kind,
   render: () => patternSvg(e.options as PatternOptions),
+  code: () => patternCode(e.options),
 }));
 // Each UI recipe is written once, with ${frame(width,height,fill)} where a sketched frame goes: the
 // playground shows this markup as code, and the gallery draws the frames into it for its preview.
-export const recipes = [
+const recipes = [
   {
     name: 'Primary action',
     tag: 'button',
@@ -277,14 +307,9 @@ const components: Example[] = recipes.map((e) => ({
   tag: e.tag,
   category: 'components',
   render: () => recipeHtml(e.template),
+  code: () => recipeCode(e.template),
 }));
 export const examples: Example[] = [...charts, ...severalCharts, ...maps, ...shapes, ...texts, ...patterns, ...components];
-export const categories: Category[] = ['charts', 'panels', 'maps', 'shapes', 'text', 'patterns', 'components'];
-/** What the reader sees for a category: its name, but for `panels`. */
-export const categoryLabel = (category: Category): string =>
-  category === 'panels' ? 'Several panels' : `${category[0]!.toUpperCase()}${category.slice(1)}`;
-// The categories drawn by toSvgChart, which can be drawn on a canvas too.
-const onCanvas: readonly Category[] = ['charts', 'panels', 'maps'];
 export const galleryState = {
   category: 'charts' as Category,
   search: '',
@@ -296,7 +321,7 @@ function exampleIndex() {
   return `<details class="example-index"><summary>Browse all ${examples.length} playgrounds</summary>${categories
     .map(
       (category) =>
-        `<section><h2>${category === 'panels' ? 'several panels' : category}</h2><ul>${examples
+        `<section><h2>${categoryInfo[category].label}</h2><ul>${examples
           .filter((e) => e.category === category)
           .map((e) => `<li><a href="${examplePath(e)}">${escape(e.name.replaceAll('-', ' '))}</a></li>`)
           .join('')}</ul></section>`,
@@ -318,8 +343,8 @@ export function gallery() {
   state.page = Math.min(state.page, pages - 1);
   const visible = filtered.slice(state.page * 12, state.page * 12 + 12);
   return `<section class="page-heading"><p class="eyebrow">THE PLAYGROUND / ${examples.length} EXAMPLES</p><h1>A mark for every idea.</h1><p>Explore every reference example, then take the code and make it yours.<br>Real BorrowdaleJS output. No screenshot stand-ins.</p></section>
- <div class="gallery-tools"><div class="tabs" role="group" aria-label="Example category">${categories.map((c) => `<button data-category="${c}" class="${c === state.category ? 'selected' : ''}" aria-pressed="${c === state.category}">${categoryLabel(c)} <small>${examples.filter((e) => e.category === c).length}</small></button>`).join('')}</div>
- <div class="filter-row"><label class="search">⌕ <input id="gallery-search" type="search" placeholder="Find an example…" aria-label="Search examples" value="${escape(state.search)}"></label><label>Family <select id="gallery-family"><option value="all">All families</option>${tags.map((t) => `<option ${state.tag === t ? 'selected' : ''}>${escape(t)}</option>`).join('')}</select></label>${onCanvas.includes(state.category) ? `<label>Render <select id="gallery-renderer"><option value="svg" ${state.renderer === 'svg' ? 'selected' : ''}>SVG</option><option value="canvas" ${state.renderer === 'canvas' ? 'selected' : ''}>Canvas</option></select></label>` : ''}</div></div>
+ <div class="gallery-tools"><div class="tabs" role="group" aria-label="Example category">${categories.map((c) => `<button data-category="${c}" class="${c === state.category ? 'selected' : ''}" aria-pressed="${c === state.category}">${categoryInfo[c].label} <small>${examples.filter((e) => e.category === c).length}</small></button>`).join('')}</div>
+ <div class="filter-row"><label class="search">⌕ <input id="gallery-search" type="search" placeholder="Find an example…" aria-label="Search examples" value="${escape(state.search)}"></label><label>Family <select id="gallery-family"><option value="all">All families</option>${tags.map((t) => `<option ${state.tag === t ? 'selected' : ''}>${escape(t)}</option>`).join('')}</select></label>${categoryInfo[state.category].canvas ? `<label>Render <select id="gallery-renderer"><option value="svg" ${state.renderer === 'svg' ? 'selected' : ''}>SVG</option><option value="canvas" ${state.renderer === 'canvas' ? 'selected' : ''}>Canvas</option></select></label>` : ''}</div></div>
  <p class="gallery-note">${state.category === 'components' ? 'UI recipes built with BorrowdaleJS primitives and native HTML—not a separate component package.' : state.category === 'text' ? 'Includes anchors, baselines, rotation, character sets, normalization and explicit fallback cases.' : 'Reference fixtures cover supported families and edge cases. Numeric and style combinations are open-ended.'}</p>
  <div class="gallery-grid">${
    visible
