@@ -1,6 +1,7 @@
 // Reading a calendar series: a value per day over a range of days, each of which gets a cell.
 import type { CheckedChartBase } from './chart-base.js';
 import { anyValue } from './check-axis.js';
+import { readOrientation } from './orientation.js';
 import { fail, fields, list, MAX_POINTS, nullable, oneOf, show, text, uniqueBy, type Check, type Fields } from './read.js';
 import { DAY, ENGLISH_MONTHS, ENGLISH_WEEKDAYS, fieldsOf, formatTime, time, timeOf } from './time.js';
 import type { CheckedCalendarChart, SeriesOf } from './validate.js';
@@ -66,7 +67,7 @@ export function readCalendar(r: Fields, path: string, reserve: (count: number) =
     from,
     to,
     weekStart: r.optional('weekStart', oneOf(['monday', 'sunday'] as const)) ?? 'monday',
-    orientation: r.optional('orientation', oneOf(['horizontal', 'vertical'] as const)) ?? 'horizontal',
+    orientation: readOrientation(r, 'horizontal').orientation,
     months: format?.optional('months', list(12, 12, text(MAX_CALENDAR_NAME))) ?? ENGLISH_MONTHS,
     weekdays: format?.optional('weekdays', list(7, 7, text(MAX_CALENDAR_NAME))) ?? ENGLISH_WEEKDAYS,
   };

@@ -4,6 +4,7 @@ import { Budget } from '@borrowdale/core';
 import { fitPath } from '@borrowdale/core/internal';
 import type { CheckedChartBase } from './chart-base.js';
 import { checkNameColors, readNamedValues } from './named-values.js';
+import { checkOneWay, readOrientation, type Orientation } from './orientation.js';
 import { boolean, fail, oneOf, probe, shortText, show, type Fields } from './read.js';
 import { readDisplay, type Choices } from './statistics/types.js';
 import type { SeriesBase } from './types.js';
@@ -21,7 +22,7 @@ interface FunnelOptions {
    */
   shape?: 'trapezoid' | 'bar' | 'smooth' | undefined;
   /** Which way the stages run: `vertical`, from top to bottom (the default), or `horizontal`, from left to right. */
-  orientation?: 'vertical' | 'horizontal' | undefined;
+  orientation?: Orientation | undefined;
   /** Writes each stage's name and value on it. Labels can overlap on thin stages. */
   dataLabels?: boolean | undefined;
   /**
@@ -76,9 +77,7 @@ export function readFunnel(r: Fields, path: string, reserve: (count: number) => 
     display,
     data,
     shape: r.optional('shape', oneOf(['trapezoid', 'bar', 'smooth'] as const)) ?? 'trapezoid',
-    orientation: r.optional('orientation', oneOf(['vertical', 'horizontal'] as const)) ?? 'vertical',
-    // Whether the spec gave it: the check that funnels back to back run alike names only one given.
-    orientationGiven: r.has('orientation'),
+    ...readOrientation(r, 'vertical'),
     dataLabels: r.optional('dataLabels', boolean) ?? false,
     silhouette,
   };
@@ -94,11 +93,7 @@ export function checkFunnelChart(r: Fields, base: CheckedChartBase, series: Seri
     for (const entry of series) {
       if (entry.display !== 'funnel') fail(`${entry.path}.display`, `is ${entry.display}, but only funnel displays stand back to back`);
     }
-    if (second.orientation !== first.orientation) {
-      const [given, other] = second.orientationGiven ? [second, first] : [first, second];
-      const theirs = other.orientationGiven ? `${other.path}.orientation is ${other.orientation}` : `${other.path} has the default, ${other.orientation}`;
-      fail(`${given.path}.orientation`, `is ${given.orientation}, but ${theirs}: funnels back to back run the same way`);
-    }
+    checkOneWay(first, second, 'funnels back to back run the same way');
     if (second.data.length !== first.data.length) {
       fail(`${second.path}.data`, `has ${second.data.length} stages, but ${first.path}.data has ${first.data.length}: funnels back to back share their stages`);
     }

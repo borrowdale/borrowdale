@@ -1,6 +1,6 @@
 import { stackStatistics } from './statistics/stacks.js';
 import { stackWeights } from './stack-weights.js';
-import { checkHistogramEdges, readHistogram } from './statistics/histogram.js';
+import { checkHistograms, readHistogram } from './statistics/histogram.js';
 import { displayKeys, DISTRIBUTIONS, MARKET_DISPLAYS, RELATIONSHIPS, unhandled } from './statistics/types.js';
 import { readDistribution } from './statistics/distribution.js';
 import { readRelationship } from './statistics/relationship.js';
@@ -63,7 +63,7 @@ import { readVector, resolveVectors, shareVectorScales, VECTOR_KEYS } from './ve
 import { BASE_KEYS, checkStyle, readChartBase, type CheckedChartBase } from './chart-base.js';
 import { withColorAxis } from './color-axis.js';
 import { checkPieChart, checkPieSeries, type CheckedPieChart } from './pie-series.js';
-import { checkMarker } from './symbols.js';
+import { checkMarker, SYMBOL_SIZES } from './symbols.js';
 import { checkUnitsChart, readUnits, UNITS_DISPLAYS, type CheckedUnitsChart } from './units-series.js';
 import { checkFunnelChart, FUNNEL_DISPLAYS, readFunnel, type CheckedFunnelChart } from './funnel-series.js';
 import { checkLiquidChart, readLiquid, type CheckedLiquidChart } from './liquid-series.js';
@@ -109,6 +109,7 @@ const readAxis = (r: Fields) => r.optional('axis', valueAxis) ?? 'y';
 const readStack = (r: Fields) => r.optional('stack', text());
 const readCurve = (r: Fields) => r.optional('curve', curve) ?? 'linear';
 const readSymbol = (r: Fields) => r.optional('symbol', checkMarker) ?? 'circle';
+const readSymbolSize = (r: Fields) => r.optional('symbolSize', number(...SYMBOL_SIZES));
 
 /** A bar's shape, and the symbol a pictorial bar repeats, which only a pictorial bar takes. */
 function readBar(r: Fields, path: string, reserve: ReservePoints) {
@@ -265,7 +266,7 @@ const SERIES_RULES = {
   distribution: { system: 'cartesian', axes: 'linear', keys: displayKeys(DISTRIBUTIONS), read: readDistribution },
   relationship: { system: 'cartesian', axes: 'linear', keys: displayKeys(RELATIONSHIPS), read: readRelationship },
   market: { system: 'cartesian', axes: 'linear', keys: displayKeys(MARKET_DISPLAYS), read: readMarket },
-  histogram: { system: 'cartesian', axes: 'linear', keys: ['stack', 'edges', 'data', 'frequency', 'cumulative'], read: readHistogram },
+  histogram: { system: 'cartesian', axes: 'linear', keys: ['stack', 'edges', 'data', 'frequency', 'cumulative', 'orientation'], read: readHistogram },
   xyLine: {
     system: 'cartesian', axes: 'continuous',
     keys: ['dataLabels', 'data', 'symbol', 'dash', 'segments', 'widths', 'gradient'],
@@ -309,8 +310,10 @@ const SERIES_RULES = {
   scatter: {
     system: 'cartesian',
     axes: 'continuous',
-    keys: ['dataLabels', 'data', 'symbol'],
-    read: (r: Fields, _path: string, reserve: ReservePoints) => ({ symbol: readSymbol(r), data: readPoints(['x', 'y'])(r, reserve) }),
+    keys: ['dataLabels', 'data', 'symbol', 'symbolSize'],
+    read: (r: Fields, _path: string, reserve: ReservePoints) => ({
+      symbol: readSymbol(r), symbolSize: readSymbolSize(r), data: readPoints(['x', 'y'])(r, reserve),
+    }),
   },
   voronoi: {
     system: 'cartesian',
@@ -390,8 +393,10 @@ const SERIES_RULES = {
     system: 'polar',
     band: false,
     polar: { angle: 'linear', radius: 'linear', outward: 'never', polygon: false },
-    keys: ['dataLabels', 'data', 'symbol'],
-    read: (r: Fields, _path: string, reserve: ReservePoints) => ({ symbol: readSymbol(r), data: readPolarPoints(r, reserve) }),
+    keys: ['dataLabels', 'data', 'symbol', 'symbolSize'],
+    read: (r: Fields, _path: string, reserve: ReservePoints) => ({
+      symbol: readSymbol(r), symbolSize: readSymbolSize(r), data: readPolarPoints(r, reserve),
+    }),
   },
   heatmap: { system: 'cartesian', axes: 'any', keys: ['dataLabels', 'data', 'display', 'correlation'], read: readHeatmap },
   horizon: { system: 'cartesian', axes: 'rows', keys: ['row', 'data', 'layers', 'mode'], read: readHorizon },
@@ -777,7 +782,7 @@ function checkCartesianChart(
     roles.band.weights = stackWeights(series, roles.band, valueAxisOf(series[0]!, roles), path);
   }
   // Histograms need linear x and y, so they are only ever on a continuous chart.
-  if (roles.kind === 'continuous') checkHistogramEdges(series.filter((entry) => entry.type === 'histogram'), roles.x);
+  if (roles.kind === 'continuous') checkHistograms(series.filter((entry) => entry.type === 'histogram'), roles);
   stackStatistics(series, reserve);
   return { ...base, system: 'cartesian', x, y, y2, roles, series, annotations: checkAnnotations(r, { x, y, y2 }, color) };
 }

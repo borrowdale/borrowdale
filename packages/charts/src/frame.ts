@@ -57,9 +57,44 @@ export function assertRoom(rect: Rect, width: number, height: number): void {
   if (!hasRoom(rect)) failRoom(width, height);
 }
 
-/** Throws when titles, legends and labels have left no room for the plot itself. */
-export function failRoom(width: number, height: number): never {
-  return fail('', `${aChart(width, height)} leaves no room for the plot after its title, legend and labels`);
+export const NO_PLOT = 'the plot after its title, legend and labels';
+/** What a chart can have no room for, in the words of its error. */
+export type NoRoom = typeof NO_PLOT | 'the labels of axes.radius';
+
+/** As far to each side as the furthest of `reaches`: all of them that the room for a plot depends on. */
+function furthest(reaches: readonly Readonly<Rect>[]): Rect {
+  const to = (side: keyof Rect): number => Math.max(0, ...reaches.map((reach) => reach[side]));
+  return { left: to('left'), top: to('top'), right: to('right'), bottom: to('bottom') };
+}
+
+/**
+ * What `fit` makes of a plot whose marks reach as far as the furthest of `reaches`, or an error where it has no
+ * room. The error names an option only where a fit shows it to be a cause: the plot has room with that option alone
+ * at its least, or has room with every one at its least and none once that option is as given. So that many series
+ * cost few fits, only the first option and the first of those that reach furthest to each side are tried. Lowering
+ * another alone changes nothing. Another can still leave no room by itself with the rest at their least: that is not
+ * looked for, and the error may name none.
+ */
+export function fitReaches<T extends object>(
+  reaches: readonly Reach[], fit: (reach: Readonly<Rect>) => T | NoRoom, width: number, height: number,
+): T {
+  const reach = furthest(reaches);
+  const fitted = fit(reach);
+  if (typeof fitted !== 'string') return fitted;
+  const fitsLowering = (lowered: (option: ReachOption) => boolean): boolean =>
+    typeof fit(furthest(reaches.map((one) => (one.set && lowered(one.set.by) ? one.set.least() : one)))) !== 'string';
+  const set = reaches.filter((one) => one.set);
+  const longest = (['left', 'top', 'right', 'bottom'] as const).map((side) => set.find((one) => one[side] === reach[side]));
+  const tried = [...new Set([set[0], ...longest].flatMap((one) => one?.set?.by ?? []))];
+  const asked = tried.find((option) => fitsLowering((other) => other === option))
+    ?? (fitsLowering(() => true) ? tried.find((option) => !fitsLowering((other) => other !== option)) : undefined);
+  if (asked) fail(asked.path, `is ${asked.units}, which leaves no room for the plot in ${aChart(width, height)}`);
+  return failRoom(width, height, fitted);
+}
+
+/** Throws when titles, legends and labels have left no room for the plot itself, or for `what`. */
+function failRoom(width: number, height: number, what: NoRoom = NO_PLOT): never {
+  return fail('', `${aChart(width, height)} leaves no room for ${what}`);
 }
 
 /**

@@ -5,6 +5,7 @@
 import type { CheckedChartBase } from './chart-base.js';
 import { MAX_NAME } from './check-axis.js';
 import { DIRECTIONS, type Direction } from './direction.js';
+import { readOrientation, type Orientation } from './orientation.js';
 import { PALETTE_PAIRS } from './palette.js';
 import { color, fail, fields, list, MAX_VALUE, MIN_TOTAL, number, oneOf, show, text, unique, uniqueBy, type Check, type Fields } from './read.js';
 import { readDisplay, unhandled, type Choices } from './statistics/types.js';
@@ -36,9 +37,6 @@ export type SankeyAlign = (typeof ALIGNS)[number];
 /** How a chord diagram joins two nodes. */
 const CHORD_LINKS = ['ribbon', 'arrow', 'line'] as const;
 export type ChordLinks = (typeof CHORD_LINKS)[number];
-/** The way an arc diagram's line of nodes runs. */
-const ORIENTATIONS = ['horizontal', 'vertical'] as const;
-export type GraphOrientation = (typeof ORIENTATIONS)[number];
 /** How a network draws its edges. */
 const NETWORK_LINKS = ['line', 'arrow'] as const;
 export type NetworkLinks = (typeof NETWORK_LINKS)[number];
@@ -96,7 +94,7 @@ interface GraphOptions {
    */
   links?: ChordLinks | undefined;
   /** An arc diagram's line of nodes: `horizontal` (the default), arcs above it, or `vertical`, arcs to its right. */
-  orientation?: GraphOrientation | undefined;
+  orientation?: Orientation | undefined;
   /** Writes each node's value after its name, where it has one and the name is written. */
   dataLabels?: boolean | undefined;
 }
@@ -231,7 +229,7 @@ export function readGraph(r: Fields, path: string, reserve: (count: number) => v
         nodes: ends.nodes,
         edges,
         valued,
-        orientation: r.optional('orientation', oneOf(ORIENTATIONS)) ?? 'horizontal',
+        orientation: readOrientation(r, 'horizontal').orientation,
       };
     }
     case 'network': {

@@ -2,7 +2,7 @@ import { drawDistribution, drawGlyphs, glyphsReach, type ComputedSeries } from '
 import { drawBars, drawHistogram, drawIntervals, drawXRange, MILESTONE } from './cartesian-bars.js';
 import { drawArea, drawLine, drawXYLine, drawXYArea } from './cartesian-paths.js';
 import { extent, placeInBands, spansOf, type AxisOf, type BandPlace, type SeriesFacts } from './cartesian-placement.js';
-import { bubbleDiameter, drawPoints, largestBubble } from './cartesian-points.js';
+import { bubbleDiameter, drawBubbles, drawScatter, largestBubble } from './cartesian-points.js';
 import { drawContour, drawRaster, TracedCells } from './field-marks.js';
 import { fieldPlaces } from './field-series.js';
 import { drawPolygons } from './polygon-marks.js';
@@ -33,12 +33,13 @@ import {
 import type { CheckedAxis, CheckedLinearAxis } from './check-axis.js';
 import { areaPath, linePath, straightPoints } from './curves.js';
 import type { Drawing } from './drawing.js';
-import { aChart, evenly, failRoom, hasRoom, type Reach, type ReachOption, type Rect } from './frame.js';
+import { evenly, fitReaches, hasRoom, NO_PLOT, type Reach, type Rect } from './frame.js';
 import { LabelRoom } from './label-room.js';
-import { POINT_SIZE } from './marks.js';
+import { POINT_SIZE, pointsReach } from './marks.js';
 import { LINE_WIDTH, type Paint } from './palette.js';
 import { fail, MAX_VALUE, show } from './read.js';
 import type { Span } from './stack.js';
+import { histogramAxes } from './statistics/histogram.js';
 import { unhandled } from './statistics/types.js';
 import { emptyExtent, scaleOf, type BandScale, type PlacedScale } from './scale.js';
 import type { ChartValue, Curve, Marker } from './types.js';
@@ -142,7 +143,7 @@ const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = 
     // Both edges of the area count on y.
     points: ({ data }) => present(data).flatMap(([x, y, base]) => [[x, y], [x, base]] as const),
   },
-  scatter: { zero: false, slot: false, legend: marked(false), points: ({ data }) => data, reach: () => evenly(POINT_SIZE / 2), draw: drawPoints },
+  scatter: { zero: false, slot: false, legend: marked(false), points: ({ data }) => data, reach: (_size, entry) => pointsReach(entry), draw: drawScatter },
   // Filled cells show a box; edges and hulls a line, with the points' symbol.
   voronoi: {
     zero: false, slot: false, legend: (entry) => (entry.display === 'cells' ? BOX : marked(true)(entry)), points: ({ data }) => data,
@@ -160,7 +161,7 @@ const MARKS: { [K in MarkType]: Mark<Extract<CartesianSeries, { type: K }>> } = 
   polygon: { zero: false, slot: false, legend: boxed, points: ({ data }) => data.flatMap(({ rings }) => rings.flat()), reach: none, draw: drawPolygons },
   bubble: {
     zero: false, slot: false, legend: marked(false), points: ({ data }) => data,
-    reach: (size) => evenly(bubbleDiameter(size) / 2), draw: drawPoints,
+    reach: (size) => evenly(bubbleDiameter(size) / 2), draw: drawBubbles,
   },
   heatmap: {
     zero: false, slot: false, legend: boxed, reach: none, draw: drawHeatmap,
@@ -201,7 +202,7 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
       case 'band':
         return valueAxisOf(entry, roles);
       case 'continuous':
-        return roles.y;
+        return entry.type === 'histogram' ? roles[histogramAxes(entry).heights] : roles.y;
       case 'cells':
         return undefined;
       default:
@@ -235,18 +236,17 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     Math.min(rect.right - rect.left, rect.bottom - rect.top), entry, chart.style, drawing));
   // The plot is what is left once the axes have their room: below it the x axis' labels and title,
   // above and below its ends the y axes' end labels, and beside it the y axes' labels and titles.
-  // Undefined where marks of these reaches leave the plot no room.
-  const plotFor = (reserve: Reserve, kept: readonly Readonly<Rect>[]) => {
-    const reachTo = (side: keyof Rect): number => Math.max(0, ...kept.map((reach) => reach[side]));
+  // `NO_PLOT` where marks of these reaches leave it no room.
+  const plotFor = (reserve: Reserve, reach: Readonly<Rect>) => {
     const room: Record<keyof Rect, EndRoom> = {
-      left: endRoom(chart.x, 'min', reachTo('left')),
-      right: endRoom(chart.x, 'max', reachTo('right')),
-      bottom: endRoom(chart.y, 'min', reachTo('bottom')),
-      top: endRoom(chart.y, 'max', reachTo('top')),
+      left: endRoom(chart.x, 'min', reach.left),
+      right: endRoom(chart.x, 'max', reach.right),
+      bottom: endRoom(chart.y, 'min', reach.bottom),
+      top: endRoom(chart.y, 'max', reach.top),
     };
     const top = rect.top + Math.max(reserve.up, room.top.outside);
     const bottom = rect.bottom - Math.max(reserve.bottom, reserve.down, room.bottom.outside);
-    if (!hasRoom({ ...rect, top, bottom })) return undefined;
+    if (!hasRoom({ ...rect, top, bottom })) return NO_PLOT;
     const y = scaled('y', chart.y, bottom - top);
     const y2 = chart.y2 && scaledLinear('y2', chart.y2, bottom - top);
     const left = guide('left', 'y', y, drawing, line);
@@ -268,7 +268,7 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
       right: plot.right - room.right.inside,
       bottom: plot.bottom - room.bottom.inside,
     };
-    if (!hasRoom(data)) return undefined;
+    if (!hasRoom(data)) return NO_PLOT;
     const guides: Guides = [below, left, ...(right ? [right] : [])];
     return { plot, data, x, y, y2, guides };
   };
@@ -280,27 +280,18 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     guide('left', 'y', scaled('y', chart.y, rect.bottom - rect.top), drawing, line),
     ...(chart.y2 ? [guide('right', 'y2', scaledLinear('y2', chart.y2, rect.bottom - rect.top), drawing, line)] : []),
   ]);
-  const fitPlot = (kept: readonly Readonly<Rect>[]) => {
-    const fitted = plotFor(first, kept);
-    const needed = fitted && reserveFor(fitted.guides);
-    if (!needed || (needed.bottom <= first.bottom && needed.up <= first.up && needed.down <= first.down)) return fitted;
+  const fitPlot = (reach: Readonly<Rect>) => {
+    const fitted = plotFor(first, reach);
+    if (typeof fitted === 'string') return fitted;
+    const needed = reserveFor(fitted.guides);
+    if (needed.bottom <= first.bottom && needed.up <= first.up && needed.down <= first.down) return fitted;
     return plotFor({
       bottom: Math.max(first.bottom, needed.bottom),
       up: Math.max(first.up, needed.up),
       down: Math.max(first.down, needed.down),
-    }, kept);
+    }, reach);
   };
-  // An option is named only where the plot would fit with it at its least, or, the first of them, where it would
-  // only with all of them at theirs.
-  const failFit = (): never => {
-    const options = [...new Set(reaches.flatMap(({ set }) => set?.by ?? []))];
-    const fitsAtLeast = (lowered: readonly ReachOption[]): boolean =>
-      fitPlot(reaches.map((reach) => (reach.set && lowered.includes(reach.set.by) ? reach.set.least() : reach))) !== undefined;
-    const asked = options.find((option) => fitsAtLeast([option])) ?? (fitsAtLeast(options) ? options[0] : undefined);
-    if (asked) fail(asked.path, `is ${asked.units}, which leaves no room for the plot in ${aChart(chart.width, chart.height)}`);
-    return failRoom(chart.width, chart.height);
-  };
-  const fitted = fitPlot(reaches) ?? failFit();
+  const fitted = fitReaches(reaches, fitPlot, chart.width, chart.height);
   const { plot, data, guides: [below, left, right] } = fitted;
   const x = placeAxis(fitted.x, [plot.left, plot.right], [data.left, data.right]);
   const y = placeAxis(fitted.y, [plot.top, plot.bottom], [data.bottom, data.top]);
@@ -383,7 +374,7 @@ export interface Placed<S extends CartesianSeries = CartesianSeries> {
 
 /** A series on two continuous axes. */
 export interface PlacedOnXY<S extends CartesianSeries = CartesianSeries> extends Placed<S> {
-  /** Where each bin of a histogram starts and ends on y; empty for every other series. */
+  /** Where each bar of a histogram starts and ends on the axis of its heights; empty for every other series. */
   spans: Span[];
 }
 
