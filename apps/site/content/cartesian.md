@@ -40,7 +40,7 @@ Put categories on `y` for horizontal intervals. Use `axis: 'y2'` with a secondar
 
 ## Symbols, labels and annotations
 
-Choose `circle`, `square`, `diamond`, `triangle`, `cross`, `star`, `wye` or `tick` for eligible point markers. Bubble markers retain their size encoding. Endpoint symbols turn intervals into lollipop or dumbbell charts; tick markers make barcode-style plots.
+Choose `circle`, `square`, `diamond`, `triangle`, `cross`, `star`, `wye` or `tick` for eligible point markers. On scatter and polar scatter series, `symbolSize` sets how far across the points are, 2 to 60 units. Bubbles keep the sizes their data give. Endpoint symbols turn intervals into lollipop or dumbbell charts; tick markers make barcode-style plots.
 
 `dataLabels: true` adds values to bars, intervals, lines, numeric lines, scatter, bubbles, polar scatter and heatmap cells, and levels to contours. Pie labels show names and values. Labels use the relevant axis formatting, fit inside the plot and may overlap in crowded charts, except a contour's levels, which are moved or left out instead. Labels are off by default.
 
