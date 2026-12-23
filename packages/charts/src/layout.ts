@@ -45,6 +45,12 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
 
   const rect = drawLegend(drawing, chart, entries, drawTitle(drawing, chart));
 
+  layoutSystem(drawing, chart, rect, entries);
+  return finished(drawing, chart);
+}
+
+/** Lays out what a chart shows into `rect`, in its coordinate system, each series or name in the paint of its entry. */
+function layoutSystem(drawing: Drawing, chart: CheckedChart, rect: Rect, entries: readonly LegendEntry[]): void {
   const entryPaints = entries.map((entry) => entry.paint);
   // A system that lists names in its legend paints each named value by its name.
   const paintOf = new Map(entries.map((entry) => [entry.name, entry.paint]));
@@ -97,7 +103,6 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
     default:
       unknownSystem(chart);
   }
-  return finished(drawing, chart);
 }
 
 /**

@@ -194,9 +194,31 @@ export function legendOf(entry: CartesianSeries): LegendShape {
   return markOf(entry).legend(entry);
 }
 
+/** The axis each series' values are on, and where each value starts and ends there: worked out once, for the fit and the drawing. */
+interface Placing {
+  axisOf: AxisOf;
+  spans: ReadonlyMap<CartesianSeries, Span[]>;
+}
+
+/** A plot that leaves room in `rect` for its axes' labels and its marks, with its axes as they are along it. */
+interface FittedPlot {
+  rect: Rect;
+  plot: Rect;
+  /** Where the values of x and y are placed: the plot, less the room kept inside it. */
+  data: Rect;
+  x: ScaledAxis;
+  y: ScaledAxis;
+  y2: ScaledLinearAxis | undefined;
+  guides: Guides;
+}
+
 /** Lays out axes, gridlines and series of a chart with x and y axes into `rect`. */
 export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, rect: Rect, paints: Paint[]): void {
-  const { roles, series } = chart;
+  const placing = placingOf(chart);
+  drawPlot(drawing, chart, placing, fitPlotIn(rect, drawing, chart, placing), paints);
+}
+
+function placingOf({ roles, series }: CheckedCartesianChart): Placing {
   const axisOf: AxisOf = (entry) => {
     switch (roles.kind) {
       case 'band':
@@ -209,7 +231,12 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
         return unhandled(roles);
     }
   };
-  const spans = spansOf(series, axisOf);
+  return { axisOf, spans: spansOf(series, axisOf) };
+}
+
+/** Finds the plot of a chart in `rect`: measures its labels and marks, and draws nothing. */
+function fitPlotIn(rect: Rect, drawing: Drawing, chart: CheckedCartesianChart, { axisOf, spans }: Placing): FittedPlot {
+  const { series } = chart;
   // A linear axis with nothing drawn on it spans its listed ticks, or starts at its fixed end, at 0,
   // or at 1 on a log axis.
   const extentOf = (key: AxisKey, axis: CheckedLinearAxis): [number, number] => {
@@ -237,7 +264,7 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
   // The plot is what is left once the axes have their room: below it the x axis' labels and title,
   // above and below its ends the y axes' end labels, and beside it the y axes' labels and titles.
   // `NO_PLOT` where marks of these reaches leave it no room.
-  const plotFor = (reserve: Reserve, reach: Readonly<Rect>) => {
+  const plotFor = (reserve: Reserve, reach: Readonly<Rect>): FittedPlot | typeof NO_PLOT => {
     const room: Record<keyof Rect, EndRoom> = {
       left: endRoom(chart.x, 'min', reach.left),
       right: endRoom(chart.x, 'max', reach.right),
@@ -261,7 +288,6 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     // The band axis, if there is one, is x below the plot or y beside it.
     // Either axis may be a band axis, and with cells both are: each keeps its end labels on the chart.
     const plot = fitBandEnds(fitBandEnds({ left: plotLeft, top, right: plotRight, bottom }, below, rect, chart), left, rect, chart);
-    // Where the values of x and y are placed: the plot, less the room kept inside it.
     const data: Rect = {
       left: plot.left + room.left.inside,
       top: plot.top + room.top.inside,
@@ -270,7 +296,7 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     };
     if (!hasRoom(data)) return NO_PLOT;
     const guides: Guides = [below, left, ...(right ? [right] : [])];
-    return { plot, data, x, y, y2, guides };
+    return { rect, plot, data, x, y, y2, guides };
   };
   // A linear axis' labels are its ticks', and those depend on the plot's size. So room is reserved
   // for ticks over the whole chart first, then again, once, for the plot's own ticks should they
@@ -291,8 +317,14 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
       down: Math.max(first.down, needed.down),
     }, reach);
   };
-  const fitted = fitReaches(reaches, fitPlot, chart.width, chart.height);
-  const { plot, data, guides: [below, left, right] } = fitted;
+  return fitReaches(reaches, fitPlot, chart.width, chart.height);
+}
+
+/** Draws a chart on its fitted plot: gridlines, series, annotations and axes. */
+function drawPlot(drawing: Drawing, chart: CheckedCartesianChart, { axisOf, spans }: Placing, fitted: FittedPlot, paints: Paint[]): void {
+  const { series } = chart;
+  const line = drawing.lineHeight();
+  const { rect, plot, data, guides: [below, left, right] } = fitted;
   const x = placeAxis(fitted.x, [plot.left, plot.right], [data.left, data.right]);
   const y = placeAxis(fitted.y, [plot.top, plot.bottom], [data.bottom, data.top]);
   const y2 = fitted.y2 && placeLinear(fitted.y2, [data.bottom, data.top]);

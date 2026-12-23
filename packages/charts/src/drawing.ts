@@ -50,31 +50,37 @@ export type SeedKey = readonly (string | number)[];
 /** What a drawing needs of the chart it is for. */
 type Drawn = Pick<CheckedChartBase, 'seed' | 'font' | 'fontSize' | 'style'>;
 
+/** What a drawing has used of its limits, and the text it has laid out and measured. */
+class Tally {
+  readonly budget = new Budget(MAX_OPERATIONS);
+  placed = 0;
+  written = 0;
+  styled = 0;
+  readonly labels = new Set<string>();
+  readonly missing = new Set<string>();
+  // Measurements by their text and options: layout measures an axis' labels more than once as it
+  // fits the plot.
+  readonly widths = new Map<string, number>();
+  readonly extents = new Map<string, Extent>();
+}
+
 /** Draws shapes and text for one chart, with one budget, and keeps every label it laid out. */
 export class Drawing {
   readonly nodes: ChartNode[] = [];
   readonly #chart: Drawn;
-  readonly #budget = new Budget(MAX_OPERATIONS);
-  #placed = 0;
-  #written = 0;
-  #styled = 0;
-  readonly #labels = new Set<string>();
-  readonly #missing = new Set<string>();
-  // Measurements by their text and options: layout measures an axis' labels more than once as it
-  // fits the plot.
-  readonly #widths = new Map<string, number>();
-  readonly #extents = new Map<string, Extent>();
+  readonly #tally: Tally;
 
-  constructor(chart: Drawn) {
+  constructor(chart: Drawn, tally = new Tally()) {
     this.#chart = chart;
+    this.#tally = tally;
   }
 
   get labels(): string[] {
-    return [...this.#labels];
+    return [...this.#tally.labels];
   }
 
   get missing(): string[] {
-    return [...this.#missing];
+    return [...this.#tally.missing];
   }
 
   /** The chart's font size: text is written at it unless given another. */
@@ -91,7 +97,7 @@ export class Drawing {
   /** How wide `text` is drawn. */
   width(text: string, fontSize = this.#chart.fontSize): number {
     return remembered(
-      this.#widths,
+      this.#tally.widths,
       `${fontSize}|${text}`,
       () => measureText(text, { font: this.#chart.font, fontSize }).width,
     );
@@ -117,7 +123,7 @@ export class Drawing {
 
   #sketch(shape: Shape, style: SketchStyle, key: SeedKey): SketchNode {
     const seed = [this.#chart.seed, ...key].map((part) => `${String(part).length}:${part}`).join('');
-    const drawn = sketch(shape, { ...style, seed }, this.#budget);
+    const drawn = sketch(shape, { ...style, seed }, this.#tally.budget);
     for (const path of drawn.paths) {
       this.#style(path);
     }
@@ -125,8 +131,8 @@ export class Drawing {
   }
 
   #style(path: SketchPath): void {
-    this.#styled += escapedLength(path.stroke) + escapedLength(path.fill) + (path.strokeLineDash?.join(' ').length ?? 0);
-    if (this.#styled > MAX_STYLE) {
+    this.#tally.styled += escapedLength(path.stroke) + escapedLength(path.fill) + (path.strokeLineDash?.join(' ').length ?? 0);
+    if (this.#tally.styled > MAX_STYLE) {
       throw new Error(`Drawing too complex (more than ${MAX_STYLE} characters of colours and dashes)`);
     }
   }
@@ -154,7 +160,7 @@ export class Drawing {
    */
   extent(text: string, options: Omit<TextOptions, 'x' | 'y'>): Extent {
     const fontSize = options.fontSize ?? this.#chart.fontSize;
-    return remembered(this.#extents, JSON.stringify([{ ...options, fontSize }, text]), () => {
+    return remembered(this.#tally.extents, JSON.stringify([{ ...options, fontSize }, text]), () => {
       const { x, y, width, height } = textBounds(
         layoutText(text, { ...options, x: 0, y: 0, font: this.#chart.font, fontSize }),
       );
@@ -166,9 +172,9 @@ export class Drawing {
     const fontSize = options.fontSize ?? this.#chart.fontSize;
     const layout = layoutText(text, { ...options, font: this.#chart.font, fontSize });
     this.#write(layout.text);
-    this.#labels.add(layout.text);
+    this.#tally.labels.add(layout.text);
     for (const missing of layout.missing) {
-      this.#missing.add(missing);
+      this.#tally.missing.add(missing);
     }
     return { kind: 'text', text: layout, fill: INK };
   }
@@ -239,14 +245,14 @@ export class Drawing {
   }
 
   #place(): void {
-    if (++this.#placed > MAX_PLACED) {
+    if (++this.#tally.placed > MAX_PLACED) {
       throw new Error(`Drawing too complex (more than ${MAX_PLACED} data labels, text marks and images)`);
     }
   }
 
   #write(text: string): void {
-    this.#written += escapedLength(text);
-    if (this.#written > MAX_TEXT) {
+    this.#tally.written += escapedLength(text);
+    if (this.#tally.written > MAX_TEXT) {
       throw new Error(`Drawing too complex (more than ${MAX_TEXT} characters of labels and tooltips)`);
     }
   }
@@ -257,7 +263,7 @@ export class Drawing {
 
   /** Path data `d` scaled to fit, keeping its proportions, centred in the box; the work counts against this drawing. */
   fitPath(d: string, x: number, y: number, width: number, height: number): { d: string; box: FitBox } {
-    return fitPath(d, { x, y, width, height }, this.#budget);
+    return fitPath(d, { x, y, width, height }, this.#tally.budget);
   }
 
   /** `nodes`, cut to the box: the part of them outside it is not drawn. */
