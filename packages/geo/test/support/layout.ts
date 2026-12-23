@@ -48,11 +48,12 @@ export function strokesAcross({ paths }: SketchNode['sketch'], across: number): 
 export const written = (layout: ChartLayout) =>
   layout.nodes.flatMap((node) => (node.kind === 'mark' ? node.nodes : [])).flatMap((node) => (node.kind === 'text' ? [{ text: node.text.text, fill: node.fill, box: textBounds(node.text) }] : []));
 
-/** What a layout draws before its regions: its legend, on a map without a title and a graticule. */
+/** What a layout draws before its regions: its legend and what closes the seams, on a map without a title and a graticule. */
 const beforeRegions = (layout: ChartLayout): Node[] => layout.nodes.slice(0, layout.nodes.findIndex((node) => node.kind === 'mark'));
 
-/** The shapes of a legend, but for its colour ramp. */
-export const legendShapes = (layout: ChartLayout) => beforeRegions(layout).flatMap((node) => (node.kind === 'sketch' ? [node.sketch] : []));
+/** The shapes of a legend, but for its colour ramp. The lines under the seams between regions, one stroke each, are none of it. */
+export const legendShapes = (layout: ChartLayout) => beforeRegions(layout).flatMap((node) => (node.kind === 'sketch' ? [node.sketch] : []))
+  .filter(({ paths }) => paths.length > 1 || paths[0]!.fill !== 'none');
 
 /** How far up and down each text of a legend reaches. */
 export const legendTexts = (layout: ChartLayout) => beforeRegions(layout).flatMap((node) => (node.kind === 'text' ? [textBounds(node.text)] : []))

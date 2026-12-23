@@ -28,7 +28,7 @@ const reachOfMarks = (layout: ChartLayout) => layout.nodes.flatMap((node) => (no
 /** The colours of the strokes of some shapes, each once. */
 const inksOf = (found: ReturnType<typeof shapes>) => [...new Set(found.flatMap(({ paths }) => paths.map(({ stroke }) => stroke)))].filter((stroke) => stroke !== 'none');
 const everyValue = (extra: object) => byValue([['a', 0], [2, 5], ['c', 10]], extra);
-/** The colours of the lines drawn over seams, in order: those a unit wide that are no hatching. */
+/** The colours of the lines that close the seams, in order: those a unit wide that are no hatching. */
 const seams = (layout: ChartLayout) => shapes(layout).map(({ paths }) => paths[0]!)
   .filter(({ fill, stroke, strokeWidth }) => fill === 'none' && strokeWidth === 1 && stroke !== GREY).map(({ stroke }) => stroke);
 
@@ -256,6 +256,14 @@ describe('the seams between colours', () => {
     expect(seams(grouped([2]))).toEqual([LAND, TINT]);
     expect(lines(grouped([2], {}, { color: 'seagreen' }), LAND, 1)).toEqual([]);
     expect(lines(grouped(['c'], {}, { color: 'seagreen' }), LAND, 1)).toHaveLength(1);
+  });
+
+  // Antarctica is cut at the antimeridian in the file, and the cut would run through its name.
+  it('lie under the regions, their hatching and their names', () => {
+    const { nodes } = draw({ map: countries, labels: 'name', projection: { type: 'azimuthalEqualArea', rotate: [-140, 90] }, fit: { west: -180, east: 180, south: -90, north: -62 }, series: [{ type: 'regions', name: 'G', data: ['ATA'] }] });
+
+    expect(nodes.at(-1)!.kind).toBe('mark');
+    expect(nodes[0]).toMatchObject({ kind: 'sketch', sketch: { paths: [{ stroke: TINT, strokeWidth: 1 }] } });
   });
 
   it('draws none under a border', () => {

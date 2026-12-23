@@ -124,6 +124,18 @@ function placed(map: CheckedMap, given: Frame, added: Added): PlacedMap {
 
 function drawRegions(drawing: Drawing, map: CheckedMap, painted: MapPaint['regions'], { projected, areasOf }: PlacedMap): void {
   const edges = mapEdges(map.regions);
+  // Two flat fills side by side leave a hairline between them. Where no border covers it, a line in the colour of the
+  // first lies under both and shows through it. It crosses no hatching and no text that way. Under see-through fills it
+  // would show as a darker line.
+  const fillOf = (region: number): string | undefined => {
+    const { flat, ground } = painted[region]!;
+    const color = flat ?? ground;
+    return color !== undefined && opaque(color) ? color : undefined;
+  };
+  for (const { fill, line } of seamsOf(edges, map.borders === 'all' ? ['hidden'] : ['hidden', 'shared'], fillOf)) {
+    const seam: SketchStyle = { stroke: fill, strokeWidth: 1, roughness: 0, strokeLineDash: undefined };
+    drawPath(drawing, projected, line, FINE, seam, 'seam', seam);
+  }
   map.regions.forEach((region, i) => {
     const paint = painted[i]!;
     const drawn = areasOf(region);
@@ -138,17 +150,6 @@ function drawRegions(drawing: Drawing, map: CheckedMap, painted: MapPaint['regio
     // One at a time: a region can have more areas than a call takes arguments.
     else for (const node of nodes) drawing.push(node);
   });
-  // Two flat fills side by side leave a hairline between them, which a line in the colour of the first closes
-  // wherever no border is drawn over it. Over see-through fills it would show as a darker line instead.
-  const fillOf = (region: number): string | undefined => {
-    const { flat, ground } = painted[region]!;
-    const color = flat ?? ground;
-    return color !== undefined && opaque(color) ? color : undefined;
-  };
-  for (const { fill, line } of seamsOf(edges, map.borders === 'all' ? ['hidden'] : ['hidden', 'shared'], fillOf)) {
-    const seam: SketchStyle = { stroke: fill, strokeWidth: 1, roughness: 0, strokeLineDash: undefined };
-    drawPath(drawing, projected, line, FINE, seam, 'seam', seam);
-  }
   const ink: SketchStyle = { stroke: INK, strokeWidth: BORDER_WIDTH };
   if (map.borders === 'all') for (const line of pathsOf(edges, 'shared')) drawPath(drawing, projected, line, FINE, ink, 'border');
   if (map.borders !== 'none') for (const line of pathsOf(edges, 'coast')) drawPath(drawing, projected, line, FINE, ink, 'coast');
