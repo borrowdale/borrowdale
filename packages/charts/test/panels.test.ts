@@ -400,11 +400,15 @@ const arrowAndPoint: PanelSpec = {
 /** Cells coloured by value, in a panel with a fill of its own that would hide them. */
 const filledCells: PanelSpec = { row: 1, style: { fill: '#00f' }, axes: { x: { type: 'band', categories: ['a'] }, y: { type: 'band', categories: ['b'] } }, series: [{ type: 'heatmap', name: 'H', data: [['a', 'b', 1]] }] };
 
+/** A panel whose two series have one name. */
+const twice = (name: string): PanelSpec => ({ axes: { x: linear(), y: linear() }, series: [1, 2].map((y) => ({ type: 'xyLine' as const, name, data: [[0, 0], [1, y]] as const })) });
 /** A line from 1.3 to 1.7. */
 const near = (x: Omit<LinearAxis, 'type'>): PanelSpec => ({ axes: { x: linear(x), y: linear() }, series: [{ type: 'xyLine', name: 'N', data: [[1.3, 1], [1.7, 2]] }] });
 const halves: PanelSpec = { axes: { x: linear(), y: linear() }, series: [{ type: 'histogram', name: 'H', edges: [0, 0.55, 1], data: [0.1, 0.7] }] };
-const emptyStack = (x: { title?: string }): PanelSpec =>
+const emptyStack = (x: { title?: string; categories?: string[] }): PanelSpec =>
   ({ axes: { x: { type: 'band', categories: ['title', 'b'], weights: 'stacks', ...x }, y: linear({ percent: true }) }, series: [{ type: 'bar', name: 'P', stack: 's', data: [0, 1] }] });
+/** Categories of which the one without a stack has an option's name in quotes. */
+const inQuotes = { categories: ['a "title" b', 'b'] };
 
 /** Panels, and the error a figure of them throws. */
 const refused: [what: string, panels: unknown[], options: object, path: string, problem: string][] = [
@@ -448,6 +452,12 @@ const refused: [what: string, panels: unknown[], options: object, path: string, 
   ['an edge that its own format cannot write', [{ ...halves, axes: { x: linear({ format: { decimals: 1 } }), y: linear() } }, { row: 1, ...near({}) }], shareX, 'panels[0].series[0].edges[1]', 'is 0.55, which axes.x.format.decimals 1 writes as 0.6: give a value it writes exactly, or more decimals'],
   // A category called "title" is no option.
   ['a stack of nothing', [emptyStack({}), { row: 1, ...emptyStack({ title: 'Sales' }) }], shareX, 'panels[0].axes.x.weights', 'is "stacks", but the stack of "title" totals 0, less than a millionth of the largest, 1'],
+  ['a stack of nothing under a name in quotes', [emptyStack(inQuotes), { row: 1, ...emptyStack({ ...inQuotes, title: 'Sales' }) }], shareX, 'panels[0].axes.x.weights', 'is "stacks", but the stack of "a \\"title\\" b" totals 0, less than a millionth of the largest, 1'],
+  // Names that read as an option, or as the size of the figure, are quoted as they are, also in a message that is cut short.
+  ['a name twice that reads as an option', [linePanel('A', { min: 0 }), { row: 1, ...twice('the "axes.x.min" of B') }], shareX, 'panels[1].series[1].name', 'repeats "the \\"axes.x.min\\" of B"'],
+  ['a dash that reads as an option', [linePanel('A', { min: 0 }), { row: 1, ...linePanel('B'), series: [{ type: 'xyLine', name: 'B', style: { strokeLineDash: [`axes.x.min ${'z'.repeat(80)}`] }, data: [[0, 0]] }] }], shareX, 'panels[1].series[0].style',
+    `is not valid: Invalid style: strokeLineDash must be an array of 1 to 16 lengths from 0 to 1000000, adding up to at least 1, got ["axes.x.min ${'z'.repeat(73)}…`],
+  ['a name twice that reads as a size', [twice('a 600 × 400 chart')], {}, 'panels[0].series[1].name', 'repeats "a 600 × 400 chart"'],
   // Of three panels that share an axis, the first gives nothing: the two that do not suit each other are named.
   ['an end of the second panel past that of the third', [linePanel('A'), { row: 1, ...linePanel('B', { min: 10 }) }, { row: 2, ...linePanel('C', { max: 5 }) }], shareX, 'panels[2].axes.x.max', 'must be greater than min (10), got 5, with panels[1].axes.x.min'],
   ['an option of the third panel unlike that of the first', [linePanel('A', { max: 8 }), { row: 1, ...linePanel('B', { max: 8 }) }, { row: 2, ...linePanel('C', { max: 9 }) }], shareX, 'panels[2].axes.x.max', `is 9, but panels[0].axes.x.max is 8: ${ONE_SCALE}`],
