@@ -69,9 +69,10 @@ describe('a legend of items', () => {
     expect(placed([100, 88], 'top')).toEqual({ places: [[50, 5], [56, 19]], rect: { left: 0, top: 30, right: 200, bottom: 100 } });
   });
 
-  it('has rows as high as its highest item', () => {
+  it('has each row as high as its highest item', () => {
     expect(placed([30, 40], 'top', { heights: [10, 30] })).toEqual({ places: [[58, 15], [102, 15]], rect: { left: 0, top: 36, right: 200, bottom: 100 } });
-    expect(placed([30, 40], 'right', { heights: [30, 10] }).places).toEqual([[160, 15], [160, 49]]);
+    expect(placed([30, 40, 20], 'right', { heights: [30, 10, 12] }).places).toEqual([[160, 15], [160, 39], [160, 54]]);
+    expect(placed([200, 200], 'bottom', { heights: [10, 30] })).toEqual({ places: [[0, 61], [0, 85]], rect: { left: 0, top: 0, right: 200, bottom: 50 } });
   });
 
   it('has rows as high as its text where that is higher than a swatch', () => {
@@ -113,7 +114,7 @@ describe('a legend without the room it needs', () => {
   });
 
   it('refuses a column that one high item makes too high', () => {
-    expect(() => placed([9, 9], 'right', { heights: [60] })).toThrow('Invalid chart: legend "right" needs 124 units of height for 2 entries, but 100 are left');
+    expect(() => placed([9, 9], 'right', { heights: [90] })).toThrow('Invalid chart: legend "right" needs 104 units of height for 2 entries, but 100 are left');
   });
 });
 

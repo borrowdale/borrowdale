@@ -37,7 +37,7 @@ export interface LegendItem {
   what: string;
   /** How wide it is drawn. */
   width: number;
-  /** How high it is drawn, its text aside: every row is at least a line of text high, and as high as the highest item. */
+  /** How high it is drawn, its text aside: a row is at least a line of text high, and as high as its highest item. */
   height: number;
   /** Draws it from its left end, centred on the middle line of its row. It is called once at most, after the checks for room. */
   draw: (left: number, middle: number) => void;
@@ -166,11 +166,16 @@ export function placeLegend(
   // A legend with no entries, as where every word, or every node of a graph in a group, has its own colour,
   // draws nothing and takes no room.
   if (items.length === 0) return nothing;
-  // One height for every row, that of a line of text or of the highest item.
-  const rowHeight = items.reduce((most, { height }) => Math.max(most, height), drawing.lineHeight());
   // One column on the right, which must fit: unlike the rows of a legend above or below, it cannot wrap.
   const rows = position === 'right' ? items.map((item) => [item]) : wrapped(items, room);
-  const height = rows.length * rowHeight + (rows.length - 1) * ROW_GAP;
+  // Each row is as high as a line of text, or as its highest item. The lowest sets the step from row to row, and what the
+  // others have over it is added apart, so that rows of one height stand at whole steps.
+  const heights = rows.map((row) => row.reduce((most, item) => Math.max(most, item.height), drawing.lineHeight()));
+  const least = heights.reduce((low, high) => Math.min(low, high));
+  // What the rows above each one have over the lowest, added up. The last entry is for all rows.
+  const over = [0];
+  for (const high of heights) over.push(over.at(-1)! + (high - least));
+  const height = rows.length * least + (rows.length - 1) * ROW_GAP + over.at(-1)!;
   if (position === 'right' && height > rect.bottom - rect.top) {
     lacks(`needs ${Math.ceil(height)} units of height for ${items.length} entries, but ${Math.floor(rect.bottom - rect.top)} are left`, '"right" ');
   }
@@ -178,9 +183,10 @@ export function placeLegend(
   const top = position === 'bottom' ? rect.bottom - height : rect.top;
   const draw = (): void => rows.forEach((row, r) => {
     const rowWidth = row.reduce((sum, { width }) => sum + width, 0) + (row.length - 1) * ENTRY_SPACING;
+    const middle = top + r * (least + ROW_GAP) + over[r]! + heights[r]! / 2;
     let left = position === 'right' ? column : (rect.left + rect.right) / 2 - rowWidth / 2;
     for (const item of row) {
-      item.draw(left, top + r * (rowHeight + ROW_GAP) + rowHeight / 2);
+      item.draw(left, middle);
       left += item.width + ENTRY_SPACING;
     }
   });

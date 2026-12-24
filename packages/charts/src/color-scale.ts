@@ -242,7 +242,7 @@ function inverse(fraction: (value: number) => number, t: number, lo: number, hi:
 }
 
 /** The class of `value` among increasing `breaks`, counted from 0: a value at a break is in the class above it. */
-function classOf(breaks: readonly number[], value: number): number {
+export function classOf(breaks: readonly number[], value: number): number {
   return breaks.filter((at) => value >= at).length;
 }
 
