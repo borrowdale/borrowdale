@@ -2,7 +2,7 @@
 // depend on each other at exact versions, so each always gets the charts it was built with.
 export { openHead } from './arrow.js';
 export { BASE_KEYS, checkStyle, readChartBase, type CheckedChartBase } from './chart-base.js';
-export { MAX_NAME } from './check-axis.js';
+export { MAX_NAME, readNumberFormat } from './check-axis.js';
 export { checkColorAxis, sharedColors } from './color-axis.js';
 export { classOf, colorAxisOf, colorScaleOf, inkOn, interpolate, isHex, type CheckedColorAxis, type ColorScale } from './color-scale.js';
 export { ringsPath } from './curves.js';
@@ -17,4 +17,5 @@ export { polygonArea, polygonCentroid, polygonContains } from './polygon.js';
 export {
   aSeries, boolean, color, fail, fields, list, MAX_VALUE, nullable, number, oneOf, probe, rising, shortText, show, text, unique, uniqueBy, type Check, type Fields,
 } from './read.js';
+export { formatValue } from './scale.js';
 export type { ChartNode } from './types.js';
