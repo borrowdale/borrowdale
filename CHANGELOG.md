@@ -9,6 +9,30 @@ The five packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.19.0
+
+Published on 24 December 2026:
+
+- **`@borrowdale/charts`:** figures of several charts. `layoutPanels` lays out up to 100 charts in a grid,
+  with the plots of each column and each row lined up, whatever room their labels need. With `share`, panels
+  show one scale for `x`, for `y` or for their colours, so that their values can be compared, and the labels
+  of a shared axis are written once for each column or row. A name has one colour in every panel, and one
+  legend shows them all. An error names the panel it is in. Code that walks the `nodes` of such a layout has
+  to step into a new kind of node, `group`. An empty name in a legend no longer leaves an empty text in the
+  drawing.
+- **`@borrowdale/geo`:** maps coloured by value. `series` takes a `choropleth`, which colours regions
+  through the same colour axis as charts, and `regions`, which gives a group of them one colour. A map can
+  have a `legend`, and `labels` writes names or values on the regions where they fit. A region without a
+  value is hatched in grey. A row whose id no region has is an error, unless `unmatched: 'leave-out'` leaves
+  it out.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+Every chart 0.18.0 drew is drawn as before, but for that empty text. Maps look as before too: the lines that
+close the gaps between regions without a border now lie under the regions. The website's playground has
+eight new examples: prices over volume and an oscillator, a scatter with histograms along its edges, a
+scatterplot matrix, cities on one scale, an overview that marks its detail, a world map of life expectancy,
+and an invented island by rainfall and by who runs its ferries.
+
 ## 0.18.0
 
 Published on 23 December 2026:
