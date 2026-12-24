@@ -1,6 +1,6 @@
 {
   "name": "@borrowdale/geo",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Hand-drawn maps for SVG and canvas, projected the same way in Node and the browser.",
   "license": "MIT",
   "type": "module",
@@ -52,8 +52,8 @@
     "access": "public"
   },
   "dependencies": {
-    "@borrowdale/charts": "0.18.0",
-    "@borrowdale/core": "0.18.0",
-    "@borrowdale/text": "0.18.0"
+    "@borrowdale/charts": "0.19.0",
+    "@borrowdale/core": "0.19.0",
+    "@borrowdale/text": "0.19.0"
   }
 }
