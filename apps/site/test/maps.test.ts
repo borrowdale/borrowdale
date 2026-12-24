@@ -104,7 +104,14 @@ describe('maps in the playground', () => {
     expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/life-expectancy-and-gdp/', '/playground/maps/island-two-values/']);
   });
 
-  it.each(['SP.DYN.LE00.IN', 'NY.GDP.PCAP.CD'])('credits the values of a map under the datasets of the examples: %s', (indicator) => {
+  it('finds maps by size', () => {
+    galleryState.category = 'maps';
+    galleryState.search = 'cartogram';
+
+    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/europe-by-people/', '/playground/maps/island-by-size/']);
+  });
+
+  it.each(['SP.DYN.LE00.IN', 'NY.GDP.PCAP.CD', 'SP.POP.TOTL'])('credits the values of a map under the datasets of the examples: %s', (indicator) => {
     const page = pageHtml('/license/');
     const credit = page.indexOf(indicator);
 

@@ -27,6 +27,19 @@ const maps = {
       ],
     }],
   },
+  // People in 2025, and life expectancy at birth in years, 2024: from the same source.
+  'south-america-by-people': {
+    width: 480, height: 560, title: 'South America by people', borders: 'coast', graticule: false,
+    projection: { type: 'azimuthalEqualArea', rotate: [60, 20] }, fit: { west: -82, south: -56, east: -34, north: 13 },
+    colorAxis: { type: 'linear', title: 'Life expectancy', format: { suffix: ' years' } },
+    series: [{
+      type: 'cartogram', name: 'People', size: { title: 'People' },
+      data: [
+        ['ARG', 45851378, 77.5], ['BOL', 12581843, 68.7], ['BRA', 212812405, 76], ['CHL', 19859921, 81.4], ['COL', 53425635, 77.9], ['ECU', 18289896, 77.6],
+        ['GUY', 835986, 70.3], ['PER', 34576665, 77.9], ['PRY', 7013078, 74], ['SUR', 639850, 73.8], ['URY', 3384688, 78.3], ['VEN', 28516896, 72.7],
+      ],
+    }],
+  },
   globe: { width: 440, height: 480, title: 'A globe, turned to Europe', borders: 'coast', projection: { type: 'orthographic', rotate: [-19, -47] } },
   // An invented theatre, a plan rather than a globe.
   theatre: {
