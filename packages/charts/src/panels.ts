@@ -18,7 +18,7 @@ import { assertWithin, emptyExtent, scaleOf, type Scale } from './scale.js';
 import type { ChartLayout, LayoutChartOptions, PanelsSpec } from './types.js';
 
 // How often the room of the rows and columns is measured. It only ever grows, and in random figures it settled
-// within 5 rounds.
+// within 10 rounds.
 const MAX_ROUNDS = 20;
 
 /**

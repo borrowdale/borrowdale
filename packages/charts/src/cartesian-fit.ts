@@ -103,8 +103,9 @@ function findPlot({ drawing, chart, extents }: FittableChart, rect: Rect, { leas
       const axis = scaled('x', chart.x, rect.right - to - (rect.left + from));
       return [axis, measured('x', axis)];
     };
-    // The ticks of x are those that suit the room between the y axes. Only where another panel needs more room at a side
-    // than this one takes, its labels' reach past the end included, are they those that suit what is left.
+    // The ticks of x are those that suit the room between the y axes. Where the column has more room at a side than this
+    // panel takes, its labels' reach past the end included, they are those that suit what is left. The room is mostly
+    // another panel's, but can be this one's own from an earlier round, as it never shrinks.
     let [x, below] = xBetween(before, after);
     const [ownLeft, ownRight] = [Math.max(before, below.ends.left, outside.left), Math.max(after, below.ends.right, outside.right)];
     if (least.left > ownLeft + SAME_ROOM || least.right > ownRight + SAME_ROOM) [x, below] = xBetween(Math.max(before, least.left), Math.max(after, least.right));

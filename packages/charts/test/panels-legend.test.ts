@@ -134,6 +134,8 @@ const refused: [what: string, first: PanelSpec, second: PanelSpec, options: obje
     'must be 6, twice panels[1].series[0].layers, got 4'],
   ['a colour axis with nothing to colour', heat('N', [0, 1]), { ...linePanel('A'), colorAxis: { type: 'linear', max: 5 } }, shareColor, 'panels[1].colorAxis',
     'needs a series coloured by value: heatmap, polarHeatmap, calendar, horizon, contour without a color, raster'],
+  ['a break that the format of another panel cannot write', heat('N', [0.3, 0.7], { format: { decimals: 1 } }), heat('S', [0.3, 0.7], { scale: 'threshold', breaks: [0.55] }), shareColor, 'panels[1].colorAxis.breaks[0]',
+    'is 0.55, which panels[0].colorAxis.format.decimals 1 writes as 0.6: give a value it writes exactly, or more decimals'],
   ['a colour axis of null', heat('N', [0, 1]), { ...heat('S', [0, 2]), colorAxis: null as unknown as undefined }, shareColor, 'panels[1].colorAxis', 'must be an object, got null'],
   ['a mistake in one colour axis', heat('N', [0, 1]), heat('S', [0, 2], { classes: 1 }), shareColor, 'panels[1].colorAxis.classes', 'must be an integer from 2 to 12, got 1'],
   ['a title without room beside its scale', linePanel('A'), heat('N', [0, 1], { title: 'North' }), { width: 280, legend: 'right' }, 'panels[1].colorAxis.title', 'does not fit even cut short: there are 6 units for it'],

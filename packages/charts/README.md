@@ -1573,11 +1573,11 @@ a name of a word cloud that comes after the figure's first seven names without a
 ### Limits of a figure
 
 All panels of a figure together have these limits of one chart: 100,000 data points; the budgets of drawing work, of
-placing words, of dividing Voronoi treemaps, of filling in fields and of tracing contours; and the most data labels and
-text. About 5,000 dots of any size use up the drawing work. The axes of all panels list at most 10,000 categories and
-ticks together, as measuring their labels is work that no budget sees: 100 panels with 10,000 labels of 100 characters
-were laid out within 0.6 seconds of processor time in Node 24. The ticks that a `step` makes count too, on x and y axes
-that show their labels.
+placing words, of dividing Voronoi treemaps, of filling in fields and of tracing contours; and the most data labels,
+text, and colours and dashes. About 5,000 dots of any size use up the drawing work. The axes of all panels list at most
+10,000 categories and ticks together, as measuring their labels is work that no budget sees: 100 panels with 10,000
+labels of 100 characters were laid out within 0.6 seconds of processor time in Node 24. The ticks that a `step` makes
+count too, on x and y axes that show their labels.
 
 The other [limits of a chart](#errors-and-limits) hold for each panel, such as 100 series, 300 words, and 300 nodes of a
 network, whose layout no budget counts. So a figure can take longer than any one chart: the slowest found, 100 contours

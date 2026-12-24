@@ -445,6 +445,7 @@ const refused: [what: string, panels: unknown[], options: object, path: string, 
   // The shared minimum of the other axis has no part in it.
   ['ends of x beside a shared minimum of y', [linePanel('A', { min: 2 }, { min: 0 }), { row: 1, ...linePanel('B', { max: 1 }) }], { share: { x: 'all', y: 'all' } }, 'panels[1].axes.x.max', 'must be greater than min (2), got 1, with panels[0].axes.x.min'],
   ['an edge that the format of another panel cannot write', [halves, { row: 1, ...near({ format: { decimals: 1 } }) }], shareX, 'panels[0].series[0].edges[1]', 'is 0.55, which panels[1].axes.x.format.decimals 1 writes as 0.6: give a value it writes exactly, or more decimals'],
+  ['an edge that its own format cannot write', [{ ...halves, axes: { x: linear({ format: { decimals: 1 } }), y: linear() } }, { row: 1, ...near({}) }], shareX, 'panels[0].series[0].edges[1]', 'is 0.55, which axes.x.format.decimals 1 writes as 0.6: give a value it writes exactly, or more decimals'],
   // A category called "title" is no option.
   ['a stack of nothing', [emptyStack({}), { row: 1, ...emptyStack({ title: 'Sales' }) }], shareX, 'panels[0].axes.x.weights', 'is "stacks", but the stack of "title" totals 0, less than a millionth of the largest, 1'],
   // Of three panels that share an axis, the first gives nothing: the two that do not suit each other are named.
@@ -481,6 +482,16 @@ describe('a figure', () => {
 
 });
 
+const wideLabels = { format: { suffix: ' km' } };
+const twoPoints: PanelSpec['series'] = [{ type: 'scatter', name: 'P', data: [[0, 1], [100, 3]] }];
+const twoLargePoints: PanelSpec['series'] = [{ type: 'scatter', name: 'P', symbolSize: 60, data: [[0, 1], [100, 3]] }];
+/** Charts on x and y axes that take room beside their plot, in figures of these widths. */
+const lone: [what: string, width: number, x: Omit<LinearAxis, 'type'>, y: Omit<LinearAxis, 'type'>, series: PanelSpec['series']][] = [
+  ['a label past the right end', 250, {}, {}, linePanel('A').series],
+  ['a label past the left end', 220, wideLabels, none, twoPoints],
+  ['marks past a fixed left end', 220, { ...wideLabels, min: 0 }, none, twoLargePoints],
+  ['marks past a fixed right end', 220, { ...wideLabels, max: 100 }, none, twoLargePoints],
+];
 const longTitle = 'A title that is much longer than its plot is wide';
 /** A panel with rough strokes, and its chart on its own, 300 by 200. */
 const alone: PanelSpec = linePanel('A', { title: 'x' });
@@ -500,12 +511,13 @@ describe('a panel', () => {
     expect(layoutPanels({ width: 300, height: 200, panels: [alone] }).nodes).toEqual([{ kind: 'group', x: 0, y: 0, nodes: layoutChart(chart).nodes }]);
   });
 
-  // The last label reaches past the end of x, which is this panel's own need and takes no tick from it.
-  it('writes what its chart writes, also where a label takes room beside its plot', () => {
-    const { axes, series } = linePanel('A');
-    const [panel] = panelsOf(figure([{ axes, series }], { width: 250, height: 300, legend: 'none' }));
+  // In a figure of one panel, what it needs beside its plot takes no tick from it.
+  it.each(lone)('writes what its chart writes, also with %s', (_, width, x, y, series) => {
+    const size = { width, height: 300, legend: 'none' } as const;
+    const axes = { x: linear(x), y: linear(y) };
+    const [panel] = panelsOf(figure([{ axes, series }], size));
 
-    expect(texts(panel!)).toEqual(texts(layoutChart({ width: 250, height: 300, legend: 'none', style: EXACT, axes, series })));
+    expect(texts(panel!)).toEqual(texts(layoutChart({ ...size, style: EXACT, axes, series })));
   });
 
   it('has strokes of its own in every other cell', () => {

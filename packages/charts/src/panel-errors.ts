@@ -30,9 +30,10 @@ export function inPanel<T>({ path, origins, figure: { width, height } }: PanelSo
     // What panels share is named in its own panel already: a series on one colour scale, or an option whose marks leave no room.
     if (error.path.startsWith('panels[')) throw new InvalidChartError(error.path, sized);
     if (error.path === '') throw new InvalidChartError(path, `cannot be drawn: ${sized}`);
-    const problem = [...origins].filter(([, given]) => panelOf(given) !== path).reduce((text, [inChart, given]) => text.replaceAll(inChart, given), sized);
     const option = [...origins.keys()].find((inChart) => error.path === inChart || error.path.startsWith(`${inChart}.`) || error.path.startsWith(`${inChart}[`));
     const place = option === undefined ? `${path}.${error.path}` : `${origins.get(option)!}${error.path.slice(option.length)}`;
+    // A place without a panel is in that of `place`.
+    const problem = [...origins].filter(([, given]) => panelOf(given) !== panelOf(place)).reduce((text, [inChart, given]) => text.replaceAll(inChart, given), sized);
     const axis = /^(?:axes\.[xy]|colorAxis)\b/.exec(error.path)?.[0];
     const others = [...origins].filter(([inChart, given]) => axis !== undefined && inChart.startsWith(`${axis}.`)
       && panelOf(given) !== panelOf(place) && !problem.includes(given) && isAbout(problem, inChart.slice(axis.length + 1))).map(([, given]) => given);
