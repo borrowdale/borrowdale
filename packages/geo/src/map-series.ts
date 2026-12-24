@@ -1,8 +1,9 @@
 // Reading the series of a map: each gives its regions by their ids, and a region stands in one series at most.
 import {
-  checkStyle, color, fail, fields, list, MAX_NAME, MAX_VALUE, nullable, number, oneOf, shortText, show, text, unique, type Check, type Fields,
+  aSeries, checkStyle, color, fail, fields, list, MAX_NAME, MAX_VALUE, nullable, number, oneOf, shortText, show, text, unique, type Check, type Fields,
 } from '@borrowdale/charts/internal';
 import type { SketchStyle } from '@borrowdale/core';
+import { checkValueScale, PAIR_COLORS, PAIRS, type ValueScale } from './bivariate.js';
 import type { Region } from './shapes.js';
 import { UNMATCHED, type MapSeriesType } from './types.js';
 
@@ -26,6 +27,8 @@ interface CheckedSeriesBase {
 type Rows = {
   choropleth: { values: ReadonlyMap<number, number | null> };
   regions: { members: ReadonlySet<number> };
+  /** `null` for a region without one of its two values, or both. */
+  bivariate: { pairs: ReadonlyMap<number, readonly [x: number, y: number] | null>; x: ValueScale; y: ValueScale; colors: readonly string[] };
 };
 
 /** A series of type `K`, or of one of them. */
@@ -40,23 +43,67 @@ export function seriesOf<K extends MapSeriesType>(series: readonly CheckedMapSer
 /** Gives the index of the region whose id stands at `path`, or undefined for a row to leave out. */
 type Find = (path: string, id: unknown) => number | undefined;
 
+/** Reads `data`, whose rows are what `row` reads. */
+type ReadRows = <T>(row: Check<T>) => T[];
+
 const value = nullable(number(-MAX_VALUE, MAX_VALUE, 'or null'));
 
-/** How each type reads its rows. A `Record`, so a type added without its reader fails to compile. */
-const READERS: { [K in MapSeriesType]: (r: Fields, find: Find, reserve: (count: number) => void) => Rows[K] } = {
-  choropleth: (r, find, reserve) => {
-    const row: Check<[number | undefined, number | null]> = (path, raw) => {
-      if (!Array.isArray(raw) || raw.length !== 2) fail(path, `must be an [id, value] array, got ${show(raw)}`);
-      return [find(`${path}[0]`, raw[0]), value(`${path}[1]`, raw[1])];
-    };
-    const rows = r.required('data', list(0, MAX_ROWS, row, reserve));
-    return { values: new Map(rows.flatMap(([region, given]) => (region === undefined ? [] : [[region, given]]))) };
+/** What a map has to know of a type of series. */
+interface Kind<K extends MapSeriesType> {
+  /** The keys it has besides those of every series. */
+  keys: readonly string[];
+  /** The types that can stand beside it on a map. */
+  beside: readonly MapSeriesType[];
+  /** Whether it shows values, so that a region without one is drawn as such. */
+  valued: boolean;
+  read: (r: Fields, find: Find, rows: ReadRows) => Rows[K];
+}
+
+/** Every type. A `Record`, so one added without its entry fails to compile. */
+const KINDS: { [K in MapSeriesType]: Kind<K> } = {
+  choropleth: {
+    keys: [],
+    beside: ['choropleth', 'regions'],
+    valued: true,
+    read: (_, find, rows) => ({ values: new Map(rows(valuesOf(['value'], find)).flatMap(([region, [given]]) => (region === undefined ? [] : [[region, given!]]))) }),
   },
-  regions: (r, find, reserve) => ({
-    members: new Set(r.required('data', list(0, MAX_ROWS, find, reserve)).filter((region) => region !== undefined)),
-  }),
+  regions: {
+    keys: [],
+    beside: ['choropleth', 'regions', 'bivariate'],
+    valued: false,
+    read: (_, find, rows) => ({ members: new Set(rows(find).filter((region) => region !== undefined)) }),
+  },
+  bivariate: {
+    keys: ['x', 'y', 'colors'],
+    beside: ['regions'],
+    valued: true,
+    read: (r, find, rows) => {
+      const [x, y] = [r.required('x', checkValueScale), r.required('y', checkValueScale)];
+      const colors = r.optional('colors', list(PAIRS, PAIRS, color)) ?? PAIR_COLORS;
+      const pairs = new Map(rows(valuesOf(['x', 'y'], find)).flatMap(([region, given]) => {
+        const [across, up] = given as [number | null, number | null];
+        return region === undefined ? [] : [[region, across === null || up === null ? null : [across, up] as const] as const];
+      }));
+      const both = [...pairs.values()].filter((pair) => pair !== null);
+      return { pairs, x: x(both.map(([across]) => across)), y: y(both.map(([, up]) => up)), colors };
+    },
+  },
 };
-const TYPES = Object.keys(READERS) as MapSeriesType[];
+const TYPES = Object.keys(KINDS) as MapSeriesType[];
+
+/** A row of an id and a value for each of `names`, `null` for none: the region, or undefined for a row to leave out, and the values. */
+function valuesOf(names: readonly string[], find: Find): Check<[region: number | undefined, values: (number | null)[]]> {
+  return (path, raw) => {
+    if (!Array.isArray(raw) || raw.length !== 1 + names.length) fail(path, `must be an [id, ${names.join(', ')}] array, got ${show(raw)}`);
+    return [find(`${path}[0]`, raw[0]), names.map((_, i) => value(`${path}[${i + 1}]`, raw[i + 1]))];
+  };
+}
+
+/** The first of `series` that shows values, if one does: on its map, a region without a value is drawn as such. */
+export const valuedSeries = (series: readonly CheckedMapSeries[]): CheckedMapSeries | undefined => series.find(({ type }) => KINDS[type].valued);
+
+/** The types that show values, as an error names them. */
+export const VALUED_TYPES = TYPES.filter((type) => KINDS[type].valued).join(' or ');
 
 /** An id as text: a file that numbers its regions gives `1`, and a table of values may give `'1'`. */
 const id: Check<string> = (path, raw) => {
@@ -75,10 +122,15 @@ export function checkMapSeries(r: Fields, regions: readonly Region[]): CheckedMa
     rows += count;
     if (rows > MAX_ROWS) fail('series', `hold at least ${rows} rows in all, more than ${MAX_ROWS}`);
   };
+  const above: { path: string; type: MapSeriesType }[] = [];
   const series = r.optional('series', list(1, MAX_SERIES, (path, raw): CheckedMapSeries => {
     const s = fields(path, raw);
     const type = s.required('type', oneOf(TYPES));
-    s.allow(['type', 'name', 'data', 'unmatched', 'color', 'style']);
+    // Told before anything else about it: no other correction would let it stand there.
+    const other = above.find((entry) => !KINDS[type].beside.includes(entry.type));
+    if (other) fail(path, `is ${aSeries(type)}, which cannot share a map with ${other.path}, ${aSeries(other.type)}`);
+    above.push({ path, type });
+    s.allow(['type', 'name', 'data', 'unmatched', 'color', 'style', ...KINDS[type].keys]);
     const leaveOut = s.optional('unmatched', oneOf(UNMATCHED)) === 'leave-out';
     const find: Find = (at, given) => {
       const name = id(at, given);
@@ -98,7 +150,7 @@ export function checkMapSeries(r: Fields, regions: readonly Region[]): CheckedMa
     if (base.style.stroke !== undefined) fail(`${path}.style.stroke`, 'is not allowed: a border belongs to two regions, and is drawn in the style of the map');
     if (known.size === 0) fail('map', 'has no region with an id for its series to name: say in key which property holds it');
     // One cast: the reader of `type` gives the rows of that type, which TypeScript cannot follow through a lookup by a union key.
-    return { type, ...base, ...READERS[type](s, find, reserve) } as CheckedMapSeries;
+    return { type, ...base, ...KINDS[type].read(s, find, (row) => s.required('data', list(0, MAX_ROWS, row, reserve))) } as CheckedMapSeries;
   })) ?? [];
   unique(series.map(({ name }) => name), (i) => `series[${i}].name`);
   return series;

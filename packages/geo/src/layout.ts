@@ -12,6 +12,7 @@ import { excalifont } from '@borrowdale/text';
 import { Added } from './added.js';
 import { mapEdges, pathsOf, seamsOf } from './borders.js';
 import { graticule } from './graticule.js';
+import { seriesOf } from './map-series.js';
 import { checkMap, type CheckedMap } from './map-spec.js';
 import { projectInto, type Projected } from './projection.js';
 import { regionLabel, type DrawnArea } from './region-labels.js';
@@ -93,11 +94,13 @@ function placedWithLegend(drawing: Drawing, map: CheckedMap, painted: MapPaint, 
 }
 
 /**
- * A map's legend, placed inside `room`. It shows the groups of regions, then the colour axis, then, if one is
+ * A map's legend, placed inside `room`. It shows the groups of regions, then the colours of the values, then, if one is
  * `missing`, how a region with no value is drawn.
  */
 function mapLegend(drawing: Drawing, map: CheckedMap, { legend }: MapPaint, room: Frame, missing: boolean): PlacedLegend {
-  return placeLegend(drawing, room, map.legend, map.color || legend.length > 1 ? 'top' : 'none', (row) => [
+  // The square of two values is as high as several rows, and would take a map its height.
+  const byDefault = seriesOf(map.series, 'bivariate').length > 0 ? 'right' : map.color || legend.length > 1 ? 'top' : 'none';
+  return placeLegend(drawing, room, map.legend, byDefault, (row) => [
     ...legend.map((itemOf) => itemOf(drawing, row)),
     ...(map.color ? [colorItem(drawing, map.color, row)] : []),
     ...(missing ? [missingItem(drawing)] : []),

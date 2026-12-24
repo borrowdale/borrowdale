@@ -1,4 +1,4 @@
-import type { ColorAxis, LegendPosition } from '@borrowdale/charts';
+import type { ColorAxis, LegendPosition, NumberFormat } from '@borrowdale/charts';
 import type { SketchStyle, Seed } from '@borrowdale/core';
 import type { Font } from '@borrowdale/text';
 import type { ProjectionType } from './projections.js';
@@ -95,7 +95,8 @@ export type MapLabels = (typeof LABELS)[number];
 export interface MapSeriesBase {
   /**
    * Unique in the map, at most 100 characters. Names a `regions` series in the legend and in tooltips. The name of a
-   * `choropleth` is not shown, as the legend shows its colour axis: say what the values are in `colorAxis.title`.
+   * `choropleth` is not shown, as the legend shows its colour axis: say what the values are in `colorAxis.title`. Nor is
+   * that of a `bivariate` series, whose two values have a title each.
    */
   name: string;
   /**
@@ -105,7 +106,7 @@ export interface MapSeriesBase {
   unmatched?: UnmatchedRows | undefined;
   /**
    * Core style options for the series' regions, over the map's `style`. It takes no `stroke`, as a border belongs to
-   * two regions, nor, on a `choropleth`, a `fill`.
+   * two regions, nor, on a `choropleth` or a `bivariate` series, a `fill`.
    */
   style?: SketchStyle | undefined;
 }
@@ -132,11 +133,46 @@ export interface RegionsSeries extends MapSeriesBase {
   color?: string | undefined;
 }
 
+/** One of the two values of a `bivariate` series. */
+export interface BivariateValue {
+  /** What it is, for the legend and the tooltips, as in `Life expectancy`: at most 100 characters. */
+  title: string;
+  /**
+   * The two values that divide its three classes, the second above the first. One equal to a break is in the class
+   * above it. Left out, each class holds about a third of the regions that have both values.
+   */
+  breaks?: readonly number[] | undefined;
+  /** How it is written in tooltips, in labels and in the legend. */
+  format?: NumberFormat | undefined;
+}
+
+/**
+ * Regions coloured by two values each. Each value falls into one of three classes, and each pair of classes has one of
+ * nine colours, which the legend shows as a square. A map has at most one such series, and no `choropleth` beside it.
+ */
+export interface BivariateSeries extends MapSeriesBase {
+  type: 'bivariate';
+  /**
+   * Two values for each region, by its id; `null` where there is none. A region without both, or left out, is hatched
+   * in grey.
+   */
+  data: readonly (readonly [id: string | number, x: number | null, y: number | null])[];
+  /** The first value of a row, which grows to the right in the legend. */
+  x: BivariateValue;
+  /** The second value of a row, which grows upwards in the legend. */
+  y: BivariateValue;
+  /**
+   * Nine colours in place of the default ones: from low to high in `x`, and row by row from low to high in `y`, so that
+   * the first is low in both and the last high in both.
+   */
+  colors?: readonly string[] | undefined;
+}
+
 /**
  * A series of a map. A region stands in one series at most. Releases add types: code that switches over them needs a
  * default branch.
  */
-export type MapSeries = ChoroplethSeries | RegionsSeries;
+export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries;
 export type MapSeriesType = MapSeries['type'];
 
 /** A map: its regions on a globe laid flat, as outlines, coloured by value or in groups. */
@@ -152,7 +188,7 @@ export interface MapSpec {
   fontSize?: number | undefined;
   /**
    * Applies to everything the map draws, under each series' own `style`. Its `fill` replaces `color` and the colours
-   * of `regions` series, and is an error on a map with a `choropleth`. A `fillStyle` other than `solid` hatches the
+   * of `regions` series, and is an error on a map that shows values. A `fillStyle` other than `solid` hatches the
    * regions. It takes no `seed`.
    */
   style?: SketchStyle | undefined;
@@ -186,20 +222,21 @@ export interface MapSpec {
    * degrees of each, from 1 to 90. The equator and the meridians at 0°, ±90° and 180° are always among them.
    */
   graticule?: boolean | { step: readonly [longitude: number, latitude: number] } | undefined;
-  /** The colour of land in no series. Defaults to a pale green. It is an error on a map with a `choropleth`. */
+  /** The colour of land in no series. Defaults to a pale green. It is an error on a map that shows values. */
   color?: string | undefined;
   /** What the regions show: from 1 to 100 series, of at most 100,000 rows in all. Left out, a map shows its regions alone. */
   series?: readonly MapSeries[] | undefined;
   /** How values become colours. Needs a `choropleth`. */
   colorAxis?: ColorAxis | undefined;
   /**
-   * Where the legend stands: above the map, below it or on the right, or `none`. Defaults to `top` with a
-   * `choropleth` or two `regions` series, and to `none` otherwise. Anything but `none` needs `series`.
+   * Where the legend stands: above the map, below it or on the right, or `none`. Defaults to `right` with a
+   * `bivariate` series, to `top` with a `choropleth` or two `regions` series, and to `none` otherwise. Anything but
+   * `none` needs `series`.
    */
   legend?: LegendPosition | undefined;
   /**
    * What is written on each region, where it fits clear of its borders: its `name` (its id where it has none), or
-   * its `value`, which needs a `choropleth`. Defaults to `none`. A region too small for it keeps its tooltip. A
+   * its `value`, or both of its values, which needs a `choropleth` or a `bivariate` series. Defaults to `none`. A region too small for it keeps its tooltip. A
    * label looks at its own region alone, so a region drawn over it can cover it.
    */
   labels?: MapLabels | undefined;

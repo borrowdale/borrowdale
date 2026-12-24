@@ -30,7 +30,7 @@ const FOUR = mapOf(...['p', 'q', 'r', 's'].map((id, i) => square(id, undefined, 
 describe('the series of a map', () => {
   it.each([
     ['no series', [], {}, 'series must have 1 to 100 entries, got 0'],
-    ['a type no map has', [{ ...ONE, type: 'bar' }], {}, 'series[0].type must be one of choropleth, regions, got "bar"'],
+    ['a type no map has', [{ ...ONE, type: 'bar' }], {}, 'series[0].type must be one of choropleth, regions, bivariate, got "bar"'],
     ['a series without a name', [{ ...ONE, name: undefined }], {}, 'series[0].name is missing'],
     ['a name longer than one can be', [{ ...ONE, name: 'x'.repeat(101) }], {}, 'series[0].name must be a string of at most 100 characters'],
     ['a name with a character SVG cannot hold', [{ ...ONE, name: 'a\u0001b' }], {}, 'series[0].name is not valid'],
@@ -69,6 +69,7 @@ describe('the series of a map', () => {
   });
 
   it('names three ids of a map at most', () => {
+    expect(drawing([values([['x', 1]])], { map: mapOf(square('b', 'Bee', [10, 0, 20, 10])) })).toThrow(/the map's are such as "b"$/);
     expect(drawing([values([['x', 1]])], { map: PARTLY })).toThrow(/the map's are such as "b" and "c"$/);
     expect(drawing([values([['x', 1]])], { map: FOUR })).toThrow(/the map's are such as "p", "q" and "r"$/);
   });
@@ -125,7 +126,7 @@ describe('the colours of a map', () => {
     ['a fill of the series', [{ ...ONE, style: { fill: '#ff0000' } }], {}, 'series[0].style.fill is not allowed: the colour axis colours it by value'],
     ['a colour of the series', [{ ...ONE, color: '#ff0000' }], {}, 'series[0].color is not allowed: the colour axis colours it by value'],
     ['classes with no values to divide', [values([['a', null]])], { colorAxis: { type: 'linear', scale: 'quantile', classes: 3 } }, 'colorAxis.classes is 3, but there are no values'],
-    ['values as labels where no region has one', [group(['a'])], { labels: 'value' }, 'labels is value, which needs a choropleth: without one, no region has a value'],
+    ['values as labels where no region has one', [group(['a'])], { labels: 'value' }, 'labels is value, which needs a choropleth or bivariate: without one, no region has a value'],
   ])('refuse %s', (_, series, extra, problem) => {
     expect(drawing(series, extra)).toThrow(`Invalid chart: ${problem}`);
   });

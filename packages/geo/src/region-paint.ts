@@ -5,7 +5,8 @@ import {
   type Drawing, type LegendItem, type Paint, type SeedKey, type SketchNode,
 } from '@borrowdale/charts/internal';
 import type { Shape, SketchStyle } from '@borrowdale/core';
-import { seriesOf, type SeriesOf } from './map-series.js';
+import { pairColor, squareItem } from './bivariate.js';
+import { seriesOf, valuedSeries, type SeriesOf } from './map-series.js';
 import type { CheckedMap } from './map-spec.js';
 import type { MapSeriesType } from './types.js';
 
@@ -59,7 +60,7 @@ const PAINTERS: { [K in MapSeriesType]: (map: CheckedMap, series: readonly Serie
       if (value === null) return [];
       const color = colorAxisOf(map.color, path);
       const written = color.format(value);
-      return [[region, { ...filled(map, { fill: color.color(value), fillStyle: 'solid' }, style), ground: undefined, says: written, value: written }] as const];
+      return [[region, { ...colored(map, color.color(value), style), says: written, value: written }] as const];
     })),
     legend: [],
   }),
@@ -78,6 +79,16 @@ const PAINTERS: { [K in MapSeriesType]: (map: CheckedMap, series: readonly Serie
         namedItem(drawing, { name, path: `${path}.name` }, row, swatchOf(drawing, { style: swatch, ground }, name))),
     };
   },
+  bivariate: (map, series) => ({
+    regions: series.flatMap(({ pairs, x, y, colors, style }) => [...pairs].flatMap(([region, pair]) => {
+      if (pair === null) return [];
+      const [across, up] = [x.format(pair[0]), y.format(pair[1])];
+      const says = `${x.title} ${across}, ${y.title} ${up}`;
+      return [[region, { ...colored(map, pairColor(colors, x, y, pair), style), says, value: `${across}, ${up}` }] as const];
+    })),
+    legend: series.map(({ name, x, y, colors, style }): ItemOf => (drawing, row) =>
+      squareItem(drawing, name, { x, y }, row, (shape, pair) => paintedShape(drawing, shape, colored(map, colors[pair]!, style), ['legend', name, pair]))),
+  }),
 };
 
 /** The paint of each region of a map, in order, and what its legend shows besides the colour axis. */
@@ -85,9 +96,13 @@ export function paintedMap(map: CheckedMap): { regions: RegionPaint[]; legend: I
   const paint = <K extends MapSeriesType>(type: K): Painted => PAINTERS[type](map, seriesOf(map.series, type));
   const painted = (Object.keys(PAINTERS) as MapSeriesType[]).map((type) => paint(type));
   const own = new Map(painted.flatMap(({ regions }) => regions));
-  const rest = map.color ? MISSING : { ...filled(map, { fill: map.land, fillStyle: 'solid' }, {}), ground: undefined, says: undefined, value: undefined };
+  const rest = valuedSeries(map.series) ? MISSING : { ...colored(map, map.land, {}), says: undefined, value: undefined };
   return { regions: map.regions.map((_, region) => own.get(region) ?? rest), legend: painted.flatMap(({ legend }) => legend) };
 }
+
+/** A region filled in one colour, flat unless a style hatches it. */
+const colored = (map: CheckedMap, fill: string, own: SketchStyle): Pick<RegionPaint, 'style' | 'flat' | 'ground'> =>
+  ({ ...filled(map, { fill, fillStyle: 'solid' }, own), ground: undefined });
 
 /** The style of a region's fill, which has no outline, and its colour where it is flat. */
 function filled(map: CheckedMap, defaults: SketchStyle, own: SketchStyle): Pick<RegionPaint, 'style' | 'flat'> {
