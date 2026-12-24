@@ -1,4 +1,4 @@
-import type { GeoJson, MapSpec, Topology } from '@borrowdale/geo';
+import type { GeoJson, MapSpec, Plan, Topology } from '@borrowdale/geo';
 import mapCases from '../../../packages/geo/test/golden/corpus.json';
 import maps from '../../../packages/geo/test/golden/maps.json';
 import { seed } from './drawing';
@@ -8,13 +8,15 @@ export type MapExample = { name: string; map: string; spec: Omit<MapSpec, 'map'>
 
 export const mapExamples = mapCases as unknown as MapExample[];
 
-const INVENTED = maps as unknown as Record<string, GeoJson | Topology>;
+const INVENTED = maps as unknown as Record<string, GeoJson | Topology | Plan>;
 // The country map is as large as the dashboards and only a few examples draw it, so it loads when the maps
 // are shown: call loadCountries before rendering them.
 let countries: Topology | undefined;
 export async function loadCountries() {
   countries ??= (await import('@borrowdale/geo/countries-110m')).countries;
 }
+/** How a map lies flat: by its projection, or as a plan. */
+export const layingOf = ({ map, spec }: MapExample): string => (INVENTED[map]?.type === 'Plan' ? 'plan' : spec.projection?.type ?? 'equalEarth');
 // One spec for each map, the same every time: its layout is kept by it.
 const specs = new Map<string, MapSpec>();
 export function mapSpec({ name, map, spec }: MapExample): MapSpec {
@@ -28,11 +30,12 @@ export function mapSpec({ name, map, spec }: MapExample): MapSpec {
   return whole;
 }
 
-// A feature a line: indented like a spec, its coordinates would fill hundreds of lines.
-function written(map: GeoJson | Topology): string {
-  return map.type === 'FeatureCollection'
-    ? `{\n  type: 'FeatureCollection',\n  features: [\n${map.features.map((feature) => `    ${JSON.stringify(feature)},\n`).join('')}  ],\n}`
-    : JSON.stringify(map);
+// A region a line: indented like a spec, its coordinates would fill hundreds of lines.
+function written(map: GeoJson | Topology | Plan): string {
+  const [list, regions] = map.type === 'FeatureCollection' ? ['features', map.features] : map.type === 'Plan' ? ['regions', map.regions] : [];
+  return regions === undefined
+    ? JSON.stringify(map)
+    : `{\n  type: '${map.type}',\n  ${list}: [\n${regions.map((region) => `    ${JSON.stringify(region)},\n`).join('')}  ],\n}`;
 }
 // Two or three values on one line, such as a region's id and its value: indented like the rest, each would take a line.
 const rows = (json: string): string =>

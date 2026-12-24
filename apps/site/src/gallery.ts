@@ -12,7 +12,7 @@ import type { PatternOptions } from '@borrowdale/fills';
 import { axisOf } from './data-table';
 import { examplePath } from './routing';
 import { patternCode, recipeCode, shapeCode, specCode, textCode } from './example-code';
-import { mapCode, mapExamples, mapSpec } from './map-examples';
+import { layingOf, mapCode, mapExamples, mapSpec } from './map-examples';
 import { panelExamples } from './panel-examples';
 import { chart, map, panels, shapeSvg, textSvg, patternSvg, scribble, escape, seed } from './drawing';
 type CategoryInfo = {
@@ -224,8 +224,8 @@ const severalCharts: Example[] = panelExamples.map(({ name, spec }) => ({
 const maps: Example[] = mapExamples.map((e) => ({
   name: e.name,
   category: 'maps',
-  tag: e.spec.projection?.type ?? 'equalEarth',
-  families: [e.spec.projection?.type ?? 'equalEarth', ...new Set((e.spec.series ?? []).map((s) => s.type))],
+  tag: layingOf(e),
+  families: [layingOf(e), ...new Set((e.spec.series ?? []).map((s) => s.type))],
   render: (renderer) => map(mapSpec(e), renderer),
   code: () => mapCode(e),
 }));

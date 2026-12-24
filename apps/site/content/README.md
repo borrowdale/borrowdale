@@ -14,7 +14,7 @@ The latest release, 0.19.0, is on npm. Install the packages you need, then explo
 ## Package reference
 
 - [Charts](../../../packages/charts/README.md): chart families, data contracts, axes, legends, several charts in one figure, and renderers.
-- [Maps](../../../packages/geo/README.md): GeoJSON and TopoJSON outlines, regions by one value or two and in groups, projections, the globe and the country map.
+- [Maps](../../../packages/geo/README.md): GeoJSON and TopoJSON outlines, regions by one value or two and in groups, projections, the globe, the country map and plans from SVG paths.
 - [Shapes](../../../packages/core/README.md): geometry, styles, SVG and Canvas drawing.
 - [Text](../../../packages/text/README.md): measuring, layout, fallback glyphs and Excalifont.
 - [Fills](../../../packages/fills/README.md): repeatable background patterns.

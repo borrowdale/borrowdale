@@ -288,7 +288,7 @@ describe('gallery coverage and actual rendering', () => {
       'lines',
     ]);
     expect([...new Set(examples.filter((x) => x.category === 'maps').map((x) => x.tag))].sort()).toEqual(
-      ['azimuthalEqualArea', 'conicEqualArea', 'equalEarth', 'equirectangular', 'mercator', 'naturalEarth', 'orthographic'],
+      ['azimuthalEqualArea', 'conicEqualArea', 'equalEarth', 'equirectangular', 'mercator', 'naturalEarth', 'orthographic', 'plan'],
     );
     expect(categories.every((c) => examples.some((x) => x.category === c))).toBe(true);
   });

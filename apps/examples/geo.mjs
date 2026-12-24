@@ -1,4 +1,4 @@
-// Render maps of the bundled countries as standalone SVG documents with their font embedded.
+// Render maps of the bundled countries, and a plan, as standalone SVG documents with their font embedded.
 // Usage: npm run build && node apps/examples/geo.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { layoutMap, toSvgChart } from '@borrowdale/geo';
@@ -28,12 +28,30 @@ const maps = {
     }],
   },
   globe: { width: 440, height: 480, title: 'A globe, turned to Europe', borders: 'coast', projection: { type: 'orthographic', rotate: [-19, -47] } },
+  // An invented theatre, a plan rather than a globe.
+  theatre: {
+    width: 480, height: 360, title: 'Who sits where',
+    map: {
+      type: 'Plan',
+      regions: [
+        { id: 'stage', name: 'Stage', path: 'M40 0H240V40Q140 70 40 40Z' },
+        { id: 'left', name: 'Left', path: 'M0 70Q70 105 140 105V175Q40 175 0 130Z' },
+        { id: 'right', name: 'Right', path: 'M280 70Q210 105 140 105V175Q240 175 280 130Z' },
+        { id: 'balcony', name: 'Balcony', path: 'M0 150Q40 195 140 195T280 150V190Q240 235 140 235T0 190Z' },
+      ],
+    },
+    colorAxis: { type: 'linear', title: 'Price', format: { prefix: '€' } },
+    series: [
+      { type: 'choropleth', name: 'Price', data: [['left', 60], ['right', 60], ['balcony', 35]] },
+      { type: 'regions', name: 'Not for sale', data: ['stage'] },
+    ],
+  },
 };
 
 const directory = new URL('./out/', import.meta.url);
 mkdirSync(directory, { recursive: true });
 for (const [name, spec] of Object.entries(maps)) {
-  const svg = toSvgChart(layoutMap({ ...spec, map: countries }), { fontFiles: excalifontFiles });
+  const svg = toSvgChart(layoutMap({ map: countries, ...spec }), { fontFiles: excalifontFiles });
   writeFileSync(new URL(`${name}.svg`, directory), svg);
   console.log(name);
 }
