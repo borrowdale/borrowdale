@@ -32,10 +32,14 @@ const PARAMS: Record<string, number> = {
 const SEPARATOR = /^([ \t\r\n,]+)/;
 const COMMAND_LETTER = /^([aAcChHlLmMqQsStTvVzZ])/;
 const NUMBER_TEXT = /^(([-+]?[0-9]+(\.[0-9]*)?|[-+]?\.[0-9]+)([eE][-+]?[0-9]+)?)/;
+// The two flags of an arc, each a single 0 or 1, which may stand without a space round them: `a1 1 0 011 1`.
+const ARC_FLAGS = /^([01])[ \t\r\n,]*([01])/;
 
 // The original reads the legacy RegExp.$1 global; this reads the same capture from the match.
 function tokenize(d: string): PathToken[] {
   const tokens: PathToken[] = [];
+  // How many numbers have followed the last command letter, where that is an arc's.
+  let ofArc: number | undefined;
   while (d !== '') {
     charge();
     let match: RegExpExecArray | null;
@@ -44,9 +48,16 @@ function tokenize(d: string): PathToken[] {
     } else if ((match = COMMAND_LETTER.exec(d))) {
       tokens[tokens.length] = { type: COMMAND, text: match[1]! };
       d = d.slice(match[1]!.length);
+      ofArc = match[1] === 'A' || match[1] === 'a' ? 0 : undefined;
+    } else if (ofArc !== undefined && ofArc % PARAMS.A! === 3 && (match = ARC_FLAGS.exec(d))) {
+      // The original reads `011` as one number.
+      tokens.push({ type: NUMBER, text: match[1]! }, { type: NUMBER, text: match[2]! });
+      d = d.slice(match[0].length);
+      ofArc += 2;
     } else if ((match = NUMBER_TEXT.exec(d))) {
       tokens[tokens.length] = { type: NUMBER, text: `${parseFloat(match[1]!)}` };
       d = d.slice(match[1]!.length);
+      if (ofArc !== undefined) ofArc++;
     } else {
       throw new Error(`Invalid shape: path.d: unexpected ${show(d.slice(0, 20))}`);
     }
