@@ -426,7 +426,7 @@ closing prices directly. Volume takes one number a session.
 | `renko`, `pointFigure` | Close-based price boxes start at the first close. Supply positive `boxSize`. Renko reverses after two boxes. Point-and-figure starts a new column after `reversal` boxes, 1 to 100 (default 3). Up to 4,000 boxes per series. |
 | `sma`, `ema`, `bollinger` | Use a trailing `period` of 1 to 1,000 sessions (default 20). EMA starts at the first full-window mean. Bollinger bands show two population standard deviations around the rolling mean. |
 | `macd`, `rsi` | MACD uses 12- and 26-session EMAs with a dashed 9-session signal line and difference histogram. Wilder RSI uses `period` changes (default 14) and reports 50 when the smoothed gain and loss are both zero. |
-| `volume` | A hatched bar from 0 for what was traded in each session, 0 or more. A session without trades is a line on 0, which the x axis covers where it crosses there. Volumes and prices share no scale, so draw them on charts of their own. |
+| `volume` | A hatched bar from 0 for what was traded in each session, 0 or more. A session without trades is a line on 0, which the x axis covers where it crosses there. Volumes and prices share no scale, so draw them on charts of their own, which [one figure](#several-charts-in-one-figure) can line up over the same sessions. |
 | `control` | An individuals control chart shows measurements, with their mean and limits as dashed lines in the axis colour. The limits lie three times the mean moving range divided by 1.128 above and below the mean. It needs at least two measurements. |
 
 Every point a statistical series draws counts toward the chart-wide point budget, as its observations do.
