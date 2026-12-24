@@ -1559,7 +1559,8 @@ horizon and a plain heatmap, cannot share one.
 
 **Without `color: 'all'`, the same colour can stand for different values in two panels.** So where a figure with a legend has
 several colour scales, each `colorAxis` needs a `title`. Bubble sizes and the lengths of arrows and spikes always follow the
-values of their own panel, and cannot be compared between panels.
+values of their own panel, and cannot be compared between panels. The swatches of a colour scale are drawn in the figure's
+`style`, not in that of the panel.
 
 ### Names and colours
 
@@ -1571,16 +1572,17 @@ a name of a word cloud that comes after the figure's first seven names without a
 
 ### Limits of a figure
 
-All panels of a figure together have the 100,000 data points of one chart, its budgets of drawing work, of placing words and
-of tracing contours, and its limits on data labels and text. About 5,000 dots of any size use up the drawing work. The axes
-of all panels list at most 10,000 categories and ticks together, as measuring their labels is work that no budget sees: 100
-panels with 10,000 labels of 100 characters were laid out within 0.6 seconds of processor time in Node 24. The ticks that a
-`step` makes count too, on x and y axes that show their labels.
+All panels of a figure together have these limits of one chart: 100,000 data points; the budgets of drawing work, of
+placing words, of dividing Voronoi treemaps, of filling in fields and of tracing contours; and the most data labels and
+text. About 5,000 dots of any size use up the drawing work. The axes of all panels list at most 10,000 categories and
+ticks together, as measuring their labels is work that no budget sees: 100 panels with 10,000 labels of 100 characters
+were laid out within 0.6 seconds of processor time in Node 24. The ticks that a `step` makes count too, on x and y axes
+that show their labels.
 
-The other [limits of a chart](#errors-and-limits) hold for each panel, such as 100 series, 300 words and 2,000 nodes of
-a hierarchy, so a figure can take longer than any one chart. The slowest found, 16 Voronoi treemaps of 1,900 leaves
-each, took 12 seconds of processor time before the drawing budget stopped it, and one of them alone about 1. If you draw
-figures from people you do not trust, limit the number of panels too.
+The other [limits of a chart](#errors-and-limits) hold for each panel, such as 100 series, 300 words, and 300 nodes of a
+network, whose layout no budget counts. So a figure can take longer than any one chart: the slowest found, 100 contours
+beside a Voronoi treemap, a word cloud and 90 networks, took about three times as long as the contours alone, the
+slowest chart. If you draw figures from people you do not trust, limit the number of panels too.
 
 ## Rendering
 
@@ -1648,7 +1650,7 @@ Where a series' `maxLength` or `symbolSize` is what leaves the plot no room, the
 Otherwise it is the general error above, as can happen where only several together leave no room. The default length
 of vectors can take the room too, and is not named: give a smaller `maxLength`.
 
-The budgets below, of drawing, of placing words and of tracing contours, throw a plain `Error`.
+The budgets below throw a plain `Error`.
 
 A chart holds at most 100 series, 1,000 categories and 100,000 data points in all, and values
 within ±10¹⁵. Validation reserves each series' point count before copying its data and stops as
@@ -1696,6 +1698,9 @@ the slowest of 3 runs in Node 24, Chromium, Firefox and WebKit, 450 edges throug
 of 100 characters. A Voronoi treemap divides a parent among at most 100 children above 0, as each
 round clips every cell by every other. Its rounds run before the drawing budget below counts a stroke:
 20 branches of 98 leaves took 0.6 to 1.1 seconds in Node 24, measured at 800 × 600 and at 1600 × 1200.
+The rounds have a budget of their own, 20 million pairs of cells, which is what one chart can take: only a
+figure of several can pass it, and throws
+`Drawing too complex (more than 20000000 pairs of cells compared for Voronoi treemaps)`.
 Each node's values add up to 0 or to at least 1e-300, and a packed tree's largest value is at least
 1e-12, as circles are packed to within 1e-9: scale smaller values up, as only their proportions are
 drawn. The layouts work to d3-hierarchy's absolute tolerances, so values far below 1 are laid out less
@@ -1835,7 +1840,9 @@ of them 100 levels of random values. Samples are filled in, and levels traced, b
 a stroke. Filling in takes a time set by how many samples there are and how many places they fill, with
 either `interpolate`, hardly by how they lie. On a 1000 × 1000 chart, filled in to 300 columns and as
 many rows, a raster of 2,000 samples drew within 234 ms; the most a chart can fill in, 100 contour
-series of 999 samples each, drew within 7.2 seconds. Tracing has a budget of its own: for each band and
+series of 999 samples each, drew within 7.2 seconds. That is 9 million places, which only a figure of
+several charts can pass: it throws `Drawing too complex (more than 9000000 places filled in from samples)`.
+Tracing has a budget of its own: for each band and
 line it draws, and again for each level a filled contour writes, a series looks at every cell of its
 field, and a cell on the edge of the values, beside a gap too, counts as 20 looks. Past 100 million
 looks a chart throws `Drawing too complex (more than 100000000 cells traced for contours)`, reached

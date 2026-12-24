@@ -149,7 +149,7 @@ function drawerOf(drawing: Drawing, series: Hierarchy, rect: Rect, root: LaidNod
     }
     case 'voronoi': {
       const { left, top, right, bottom } = rect;
-      const cells = voronoiTreemap(root, [[left, top], [right, top], [right, bottom], [left, bottom]], series.padding);
+      const cells = voronoiTreemap(root, [[left, top], [right, top], [right, bottom], [left, bottom]], series.padding, drawing.dividing);
       // A label is a line of text, with INSET above and below it.
       const line = drawing.lineHeight() + 2 * INSET;
       return (node) => {

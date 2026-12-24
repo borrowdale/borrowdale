@@ -7,6 +7,7 @@ import type { Lattice } from './contour-geometry.js';
 import { roundingTo } from './decimals.js';
 import { apart, Delaunay } from './delaunay.js';
 import { MAX_COLUMNS, type CheckedField, type Interpolation } from './field-series.js';
+import type { Drawing } from './drawing.js';
 import type { Rect } from './frame.js';
 import { spanAt } from './polygon.js';
 import { fail } from './read.js';
@@ -23,9 +24,11 @@ export interface PlacedField {
 
 /**
  * The field on the plot. Samples are filled in over the box round them: to its edges, or for a field drawn
- * in cells to the middles of even cells that fill it.
+ * in cells to the middles of even cells that fill it. The places count toward what a drawing may fill in.
  */
-export function placeField(field: CheckedField, path: string, { x, y }: Record<'x' | 'y', { scale: Pick<PlacedScale, 'at'> }>): PlacedField {
+export function placeField(
+  field: CheckedField, path: string, { x, y, drawing }: Record<'x' | 'y', { scale: Pick<PlacedScale, 'at'> }> & { drawing: Pick<Drawing, 'filling'> },
+): PlacedField {
   if (field.kind === 'grid') {
     return {
       lattice: { columns: field.x.length, rows: field.y.length, values: Float64Array.from(field.values.flat(), (value) => value ?? NaN) },
@@ -42,6 +45,7 @@ export function placeField(field: CheckedField, path: string, { x, y }: Record<'
   const cells = field.drawn === 'in-cells';
   // As near to square as whole rows allow.
   const rows = Math.min(MAX_COLUMNS, Math.max(2, Math.round((field.columns * height) / width)));
+  drawing.filling.take(field.columns * rows);
   const along = (from: number, length: number, count: number): number[] =>
     Array.from({ length: count }, (_, i) => from + (length * (cells ? i + 0.5 : i)) / (cells ? count : count - 1));
   const [columnsAt, rowsAt] = [along(box.left, width, field.columns), along(box.top, height, rows)];

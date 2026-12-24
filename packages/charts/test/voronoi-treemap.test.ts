@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { layoutChart, type ChartSpec } from '@borrowdale/charts';
 import type { Point } from '@borrowdale/core';
+import { Steps } from '../src/drawing.js';
 import { cellLabel } from '../src/hierarchy.js';
 import { placed, type LaidOut } from '../src/hierarchy-geometry.js';
 import { voronoiTreemap } from '../src/voronoi-treemap.js';
@@ -28,7 +29,7 @@ interface Item { name: string; value: number; children: Item[] }
 const node = (name: string, value: number, children: Item[] = []): Item => ({ name, value, children });
 const RECT: Point[] = [[0, 0], [100, 0], [100, 60], [0, 60]];
 /** The cells of `root` in RECT, by name. */
-const cellsByName = (root: Item, padding = 0) => new Map([...voronoiTreemap(placed(root, false), RECT, padding)]
+const cellsByName = (root: Item, padding = 0) => new Map([...voronoiTreemap(placed(root, false), RECT, padding, new Steps(Infinity, 'pairs'))]
   .map(([laid, cell]: [LaidOut<Item>, readonly Point[]]) => [laid.item.name, cell]));
 /** The smallest box around a cell: left, top, right, bottom. */
 const boundsOf = (cell: readonly Point[] | undefined) => [

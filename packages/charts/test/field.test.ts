@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import '../../core/test/support/forbid-unportable-calls.js';
 import { layoutChart, type ChartLayout, type ChartSpec, type ContourSeries, type Interpolation, type RasterSeries, type ValueGrid } from '@borrowdale/charts';
 import type { Lattice } from '../src/contour-geometry.js';
+import { Steps } from '../src/drawing.js';
 import { placeField } from '../src/field.js';
 import { legendEntries } from '../src/layout.js';
 import { checkChart } from '../src/validate.js';
@@ -104,7 +105,7 @@ const RIDDLED = { ...INKED, levels: HUNDRED, data: { ...grid(300, 300), values: 
 const axisOf = (length: number) => ({ scale: { at: (value: number) => 40.25 + value * length } });
 /** The lattice samples are filled in to, on axes of 170 and 121 to a unit: at the middles of cells, or with places along the edges. */
 const filledIn = (points: readonly (readonly [number, number, number])[], interpolate: Interpolation, columns: number, drawn: 'at-places' | 'in-cells') =>
-  placeField({ kind: 'samples', drawn, points: [...points], interpolate, columns }, 'series[0]', { x: axisOf(170), y: axisOf(121) }).lattice;
+  placeField({ kind: 'samples', drawn, points: [...points], interpolate, columns }, 'series[0]', { x: axisOf(170), y: axisOf(121), drawing: { filling: new Steps(Infinity, 'places') } }).lattice;
 /** The places of a lattice with no value. */
 const gapsIn = ({ values }: Lattice) => [...values.keys()].filter((i) => Number.isNaN(values[i]!));
 /** The values of a lattice under `least`. */

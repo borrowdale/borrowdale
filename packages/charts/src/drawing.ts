@@ -41,6 +41,16 @@ const MAX_PLACING_STEPS = 200_000_000;
  * can cross few cells or none.
  */
 const MAX_TRACED = 100_000_000;
+/**
+ * The most places that contours and rasters fill in from samples: what the 100 series of one chart take on
+ * 300 columns and as many rows each. Two samples fill in as many places as a thousand.
+ */
+const MAX_FILLED = 9_000_000;
+/**
+ * The most pairs of cells that Voronoi treemaps compare as they divide their room, before a stroke is counted:
+ * what one chart can take, of 2,000 nodes with at most 100 to a parent, divided twice in each of 50 rounds.
+ */
+const MAX_COMPARED = 20_000_000;
 
 /** Distances from a point, in each direction. */
 export interface Extent {
@@ -92,6 +102,8 @@ class Tally {
   readonly budget = new Budget(MAX_OPERATIONS);
   readonly placing = new Steps(MAX_PLACING_STEPS, 'steps placing words');
   readonly tracing = new Steps(MAX_TRACED, 'cells traced for contours');
+  readonly filling = new Steps(MAX_FILLED, 'places filled in from samples');
+  readonly dividing = new Steps(MAX_COMPARED, 'pairs of cells compared for Voronoi treemaps');
   placed = 0;
   written = 0;
   styled = 0;
@@ -127,6 +139,16 @@ export class Drawing {
   /** The cells that tracing contours has looked at. */
   get tracing(): Steps {
     return this.#tally.tracing;
+  }
+
+  /** The places that contours and rasters have filled in from samples. */
+  get filling(): Steps {
+    return this.#tally.filling;
+  }
+
+  /** The pairs of cells that Voronoi treemaps have compared. */
+  get dividing(): Steps {
+    return this.#tally.dividing;
   }
 
   get labels(): string[] {
