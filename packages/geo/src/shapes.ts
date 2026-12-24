@@ -24,7 +24,7 @@ export interface Frame {
 export interface Region {
   /** The feature's id, as text, or `undefined` when the file gives none. */
   id: string | undefined;
-  /** Its name, for its tooltip, or `undefined` when the file gives none. */
+  /** Its name, for its tooltip and its label, or `undefined` when the file gives none. */
   name: string | undefined;
   areas: readonly Area[];
   /** Where it is in the spec, as an error names it: `map.features[3]`. */

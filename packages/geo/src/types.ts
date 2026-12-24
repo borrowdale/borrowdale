@@ -1,3 +1,4 @@
+import type { ColorAxis, LegendPosition } from '@borrowdale/charts';
 import type { SketchStyle, Seed } from '@borrowdale/core';
 import type { Font } from '@borrowdale/text';
 import type { ProjectionType } from './projections.js';
@@ -82,7 +83,63 @@ export const BORDERS = ['all', 'coast', 'none'] as const;
 /** Which outlines a map draws: `all`; the `coast` alone, where a region meets no other; or `none`. */
 export type MapBorders = (typeof BORDERS)[number];
 
-/** A map: the outlines of its regions, on a globe laid flat. */
+export const UNMATCHED = ['refuse', 'leave-out'] as const;
+/** What becomes of a row whose id no region of the map has: an error, or nothing. */
+export type UnmatchedRows = (typeof UNMATCHED)[number];
+
+export const LABELS = ['none', 'name', 'value'] as const;
+/** What a map writes on its regions: nothing, their names, or their values. */
+export type MapLabels = (typeof LABELS)[number];
+
+/** What every series of a map has. */
+export interface MapSeriesBase {
+  /**
+   * Unique in the map, at most 100 characters. Names a `regions` series in the legend and in tooltips. The name of a
+   * `choropleth` is not shown, as the legend shows its colour axis: say what the values are in `colorAxis.title`.
+   */
+  name: string;
+  /**
+   * What becomes of a row whose id no region has. Defaults to `refuse`, an error that names the row; `leave-out`
+   * is for a table that covers more than the map does.
+   */
+  unmatched?: UnmatchedRows | undefined;
+  /**
+   * Core style options for the series' regions, over the map's `style`. It takes no `stroke`, as a border belongs to
+   * two regions, nor, on a `choropleth`, a `fill`.
+   */
+  style?: SketchStyle | undefined;
+}
+
+/** Regions coloured by a value each, through the colour axis. */
+export interface ChoroplethSeries extends MapSeriesBase {
+  type: 'choropleth';
+  /**
+   * A value for each region, by its id; `null` where there is none. A region left out has none either: both are
+   * hatched in grey. The id `1` is the same as `'1'`.
+   */
+  data: readonly (readonly [id: string | number, value: number | null])[];
+}
+
+/** Regions that belong together, in one colour: the members of a treaty, the areas a team looks after. */
+export interface RegionsSeries extends MapSeriesBase {
+  type: 'regions';
+  /** The ids of its regions. */
+  data: readonly (string | number)[];
+  /**
+   * Overrides the colour picked from the palette, which has 28 pairs of colour and hatching. A `fill` in the map's
+   * `style` or the series' own replaces it in turn.
+   */
+  color?: string | undefined;
+}
+
+/**
+ * A series of a map. A region stands in one series at most. Releases add types: code that switches over them needs a
+ * default branch.
+ */
+export type MapSeries = ChoroplethSeries | RegionsSeries;
+export type MapSeriesType = MapSeries['type'];
+
+/** A map: its regions on a globe laid flat, as outlines, coloured by value or in groups. */
 export interface MapSpec {
   /** From 1 to 10,000. */
   width: number;
@@ -91,11 +148,12 @@ export interface MapSpec {
   title?: string | undefined;
   /** Varies the strokes. A finite number, or a string of at most 100 characters. Defaults to 1. */
   seed?: Seed | undefined;
-  /** In user units, from 1 to 200. The title is 4 units larger. Defaults to 12. */
+  /** For every label, in user units, from 1 to 200. The title is 4 units larger. Defaults to 12. */
   fontSize?: number | undefined;
   /**
-   * Applies to everything the map draws. Its `fill` replaces `color`, and a `fillStyle` other than `solid`
-   * hatches the land. It takes no `seed`.
+   * Applies to everything the map draws, under each series' own `style`. Its `fill` replaces `color` and the colours
+   * of `regions` series, and is an error on a map with a `choropleth`. A `fillStyle` other than `solid` hatches the
+   * regions. It takes no `seed`.
    */
   style?: SketchStyle | undefined;
   /** The regions: GeoJSON or TopoJSON, at most 100,000 positions and 5,000 regions. */
@@ -108,8 +166,8 @@ export interface MapSpec {
    */
   key?: string | undefined;
   /**
-   * The property that holds a region's name, which its tooltip shows, by a name of at most 100 characters. At
-   * least one region must have it. Defaults to `name`, then `NAME`.
+   * The property that holds a region's name, which its tooltip and `labels: 'name'` show, by a name of at most
+   * 100 characters. At least one region must have it. Defaults to `name`, then `NAME`.
    */
   nameKey?: string | undefined;
   /** Defaults to `{ type: 'equalEarth' }`. */
@@ -128,11 +186,26 @@ export interface MapSpec {
    * degrees of each, from 1 to 90. The equator and the meridians at 0°, ±90° and 180° are always among them.
    */
   graticule?: boolean | { step: readonly [longitude: number, latitude: number] } | undefined;
-  /** The land's colour. Defaults to a pale green. */
+  /** The colour of land in no series. Defaults to a pale green. It is an error on a map with a `choropleth`. */
   color?: string | undefined;
+  /** What the regions show: from 1 to 100 series, of at most 100,000 rows in all. Left out, a map shows its regions alone. */
+  series?: readonly MapSeries[] | undefined;
+  /** How values become colours. Needs a `choropleth`. */
+  colorAxis?: ColorAxis | undefined;
+  /**
+   * Where the legend stands: above the map, below it or on the right, or `none`. Defaults to `top` with a
+   * `choropleth` or two `regions` series, and to `none` otherwise. Anything but `none` needs `series`.
+   */
+  legend?: LegendPosition | undefined;
+  /**
+   * What is written on each region, where it fits clear of its borders: its `name` (its id where it has none), or
+   * its `value`, which needs a `choropleth`. Defaults to `none`. A region too small for it keeps its tooltip. A
+   * label looks at its own region alone, so a region drawn over it can cover it.
+   */
+  labels?: MapLabels | undefined;
 }
 
 export interface LayoutMapOptions {
-  /** The font the title is measured and drawn in. Defaults to Excalifont. */
+  /** The font every label is measured and drawn in, the title and the legend included. Defaults to Excalifont. */
   font?: Font | undefined;
 }

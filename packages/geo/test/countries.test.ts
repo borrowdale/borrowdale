@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countries } from '@borrowdale/geo/countries-110m';
-import { bordersOf } from '../src/borders.js';
+import { mapEdges, pathsOf } from '../src/borders.js';
 import { readMap } from '../src/map-source.js';
 import type { LonLat } from '../src/shapes.js';
 
@@ -9,7 +9,8 @@ const ids = regions.map(({ id }) => id);
 const malformed = ids.filter((id) => !/^[A-Z]{3}$/.test(id ?? ''));
 const names = new Map(regions.map(({ id, name }) => [id, name]));
 const areas = new Map(regions.map((region) => [region.id, region.areas]));
-const { coast, shared, hidden } = bordersOf(regions);
+const mapped = mapEdges(regions);
+const [coast, shared, hidden] = [pathsOf(mapped, 'coast'), pathsOf(mapped, 'shared'), pathsOf(mapped, 'hidden')];
 const edges = (paths: readonly (readonly LonLat[])[]) => paths.reduce((sum, path) => sum + path.length - 1, 0);
 
 /** Whether a place lies in the box round Crimea: its isthmus included, Taman across the strait not. */

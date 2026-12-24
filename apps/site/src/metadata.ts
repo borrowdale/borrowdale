@@ -20,7 +20,7 @@ const descriptions: Record<string, string> = {
   '/docs/charts/':
     'Chart API: cartesian, polar, statistical, financial, unit, Venn, hierarchy, contour, vector, graph and parallel charts, heatmaps and word clouds.',
   '/docs/geo/':
-    'BorrowdaleJS map API: hand-drawn maps from GeoJSON and TopoJSON in seven projections, a globe among them, with borders, a graticule and a country map.',
+    'BorrowdaleJS map API: hand-drawn maps from GeoJSON and TopoJSON in seven projections, a globe among them, coloured by value or in groups, with a country map.',
   '/docs/core/':
     'BorrowdaleJS drawing API: seeded shapes, sketch styles, SVG paths, Canvas rendering and geometry primitives.',
   '/docs/text/':

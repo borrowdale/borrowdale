@@ -318,6 +318,9 @@ export function interpolate(stops: readonly string[], t: number): string {
   return `#${(opaque ? mixed.slice(0, 3) : mixed).map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
+/** Whether a checked colour is written as a hex code, which alone can be mixed and told to be dark. */
+export const isHex = (color: string | undefined): color is `#${string}` => color?.startsWith('#') ?? false;
+
 /**
  * The ink a label on a cell of `color` is written in: the usual ink on a light colour, white on a
  * dark one, judged by the colour's weighted brightness, 0 to 255.

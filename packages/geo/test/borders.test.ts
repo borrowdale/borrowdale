@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { bordersOf } from '../src/borders.js';
+import { mapEdges, pathsOf, seamsOf } from '../src/borders.js';
 import type { Area, LonLat, Region, Ring } from '../src/shapes.js';
 
 /** A region of the areas `areas`, each given as its rings. */
 const region = (...areas: Area[]): Region => ({ id: undefined, name: undefined, areas, path: 'map' });
+/** The paths of each kind. */
+function bordersOf(regions: readonly Region[]) {
+  const edges = mapEdges(regions);
+  return { coast: pathsOf(edges, 'coast'), shared: pathsOf(edges, 'shared'), hidden: pathsOf(edges, 'hidden') };
+}
+/** The fill of each region, in order, `undefined` for one that is not flat. */
+const filled = (fills: readonly (string | undefined)[]) => (region: number) => fills[region];
+const ALL_RED = () => 'red';
 /** The regions as `bordersOf` takes them, one for each ring. */
 const alone = (...rings: Ring[]) => rings.map((ring) => region([ring]));
 const NONE = { coast: [], shared: [], hidden: [] };
@@ -184,5 +192,51 @@ describe('edges that are no border', () => {
     ['runs along another parallel', [[0, 80], [10, 80], [0, 70]]],
   ])('keeps an edge that %s', (_, ring) => {
     expect(bordersOf(alone(ring))).toEqual({ ...NONE, coast: [closed(ring)] });
+  });
+});
+
+describe('seamsOf', () => {
+  it.each<[string, (string | undefined)[], object[]]>([
+    ['each in the colour of the first region', ['red', 'blue', 'green'], [{ fill: 'red', line: [[10, 0], [10, 10]] }, { fill: 'blue', line: [[20, 0], [20, 10]] }]],
+    ['none where the region between two flat ones is not flat', ['red', undefined, 'green'], []],
+    ['none of a region that is not flat, on either side of it', [undefined, 'blue', 'green'], [{ fill: 'blue', line: [[20, 0], [20, 10]] }]],
+  ])('gives the edges between regions, %s', (_, fills, seams) => {
+    expect(seamsOf(mapEdges(alone(WEST, MIDDLE, EAST)), ['shared'], filled(fills))).toEqual(seams);
+  });
+
+  // Above a region as wide as both of them, two of one colour share one line with it, and two of different colours
+  // have one each.
+  it('joins edges of one colour into one path, and ends it where the colour changes', () => {
+    const below: Ring = [[0, -10], [20, -10], [20, 0], [10, 0], [0, 0]];
+    const [left, right]: [Ring, Ring] = [[[0, 0], [10, 0], [10, 10], [0, 10]], [[10, 0], [20, 0], [20, 10], [12, 10]]];
+
+    expect(seamsOf(mapEdges(alone(left, right, below)), ['shared'], filled(['red', 'red', 'blue']))).toEqual([{ fill: 'red', line: [[0, 0], [10, 0], [20, 0]] }]);
+    expect(seamsOf(mapEdges(alone(left, right, below)), ['shared'], filled(['red', 'green', 'blue']))).toEqual([
+      { fill: 'red', line: [[0, 0], [10, 0]] },
+      { fill: 'green', line: [[10, 0], [20, 0]] },
+    ]);
+  });
+
+  it('leaves an edge of three regions as it is where the second to use it is not flat', () => {
+    expect(seamsOf(mapEdges(alone(WEST, WEST, WEST)), ['shared'], filled(['red', undefined, 'blue']))).toEqual([]);
+  });
+
+  // Each of the two regions that meet there has an edge of its own, one at 180° and one at -180°.
+  it('gives those of regions that meet at the antimeridian between flat fills only', () => {
+    const edges = mapEdges(alone(AT_EAST_END, AT_WEST_END));
+
+    expect(seamsOf(edges, ['hidden', 'shared'], filled(['red', 'blue']))).toEqual([
+      { fill: 'blue', line: [[-180, 0], [-180, 10]] },
+      { fill: 'red', line: [[180, 0], [180, 10]] },
+    ]);
+    expect(seamsOf(edges, ['hidden', 'shared'], filled(['red', undefined]))).toEqual([]);
+    expect(seamsOf(edges, ['hidden', 'shared'], filled([undefined, 'blue']))).toEqual([]);
+  });
+
+  it('gives the edges inside a region only where they are asked for', () => {
+    const edges = mapEdges([region([WEST], [MIDDLE])]);
+
+    expect(seamsOf(edges, ['hidden', 'shared'], ALL_RED)).toEqual([{ fill: 'red', line: [[10, 0], [10, 10]] }]);
+    expect(seamsOf(edges, ['shared'], ALL_RED)).toEqual([]);
   });
 });

@@ -159,7 +159,8 @@ function boxRing({ west, south, east, north }: Fit & { kind: 'box' }): Area {
   return [[[west, south], [west, level], [west, north], [middle, north], [right, north], [right, level], [right, south], [middle, south]]];
 }
 
-function extentOf(rings: Lines): Frame {
+/** The box round every point of `rings`. */
+export function extentOf(rings: Lines): Frame {
   const extent: Frame = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
   for (const [x, y] of rings.flat()) {
     extent.left = Math.min(extent.left, x);

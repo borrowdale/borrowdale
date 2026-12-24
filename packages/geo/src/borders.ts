@@ -2,31 +2,33 @@
 import type { LonLat, Path, Region } from './shapes.js';
 
 /**
- * The edges of a map, joined into the longest paths: a path ends only where other than two edges of its
- * own kind meet, and a closed one repeats its first position at the end.
+ * What an edge is: `coast`, of one region alone; `shared`, of two or more, counted once; or `hidden`, which is no border.
+ * Hidden are the edges inside one region, which has them twice where a file cuts it into pieces, and those along the
+ * antimeridian, where a file cuts what runs across it. Where two regions meet there, one writing it as 180° and the
+ * other as -180°, the first of the two edges is shared and the other hidden.
  */
-export interface Borders {
-  /** The edges of one region alone. */
-  coast: Path[];
-  /** The edges two or more regions share, each once. */
-  shared: Path[];
-  /**
-   * The edges that are no border: those inside one region, which has them twice where a file cuts it into
-   * pieces, and those along the antimeridian, where a file cuts what runs across it. Where two regions meet
-   * there, one writing it as 180° and the other as -180°, the first of the two edges is shared and the other here.
-   */
-  hidden: Path[];
+type Kind = 'coast' | 'shared' | 'hidden';
+
+/** Where two flat fills meet, and the colour of one of them. */
+export interface Seam {
+  fill: string;
+  line: Path;
 }
 
-type Kind = keyof Borders;
+/** The edges of a map by the borders they belong to, and the places they run between. */
+export interface MapEdges {
+  byKind: Record<Kind, readonly Edge[]>;
+  places: readonly LonLat[];
+}
 
 /** An edge between two places, by their numbers, in the direction it is first used. */
 interface Edge {
   from: number;
   to: number;
-  /** The first region to use it, by its index, and whether any other does. */
+  /** The first region to use it, by its index. */
   region: number;
-  several: boolean;
+  /** The first other region to use it, or to meet it across the antimeridian. */
+  other: number | undefined;
   /** Whether a region uses it again. */
   again: boolean;
   /** Whether another region runs along it the other way, and so lies on its other side. */
@@ -34,12 +36,11 @@ interface Edge {
 }
 
 /**
- * The borders of `regions`, whose edges match where both positions are exactly equal, in either
- * direction. Their rings are turned, each with its area to its right. The paths of each kind are in the order the regions first use an edge of them, and start
- * out in its direction. An edge along a pole is in none of them: every longitude is one place there, so
+ * The edges of `regions`, which match where both positions are exactly equal, in either direction. Their rings are
+ * turned, each with its area to its right. An edge along a pole is left out: every longitude is one place there, so
  * the edge has no length. Takes time in proportion to the number of positions.
  */
-export function bordersOf(regions: readonly Region[]): Borders {
+export function mapEdges(regions: readonly Region[]): MapEdges {
   const { places, edges, edgeAt } = edgesOf(regions);
   const byKind: Record<Kind, Edge[]> = { coast: [], shared: [], hidden: [] };
   const met = new Set<Edge>();
@@ -49,18 +50,40 @@ export function bordersOf(regions: readonly Region[]): Borders {
     if (alongAntimeridian(from, to)) {
       // Another region on the other side: the edge used first is their border.
       const across = edgeAt([-from[0], from[1]], [-to[0], to[1]]);
-      if (across !== undefined && across.region !== edge.region && !met.has(across)) {
-        met.add(edge);
-        kind = 'shared';
+      if (across !== undefined && across.region !== edge.region) {
+        edge.other ??= across.region;
+        if (!met.has(across)) {
+          met.add(edge);
+          kind = 'shared';
+        }
       }
     }
     if (kind !== undefined) byKind[kind].push(edge);
   }
-  return {
-    coast: joined(byKind.coast, places),
-    shared: joined(byKind.shared, places),
-    hidden: joined(byKind.hidden, places),
-  };
+  return { byKind, places };
+}
+
+/**
+ * The edges of a kind, joined into the longest paths: one ends only where other than two edges of its kind meet, and
+ * a closed one repeats its first position at the end. They are in the order the regions first use an edge of them, and
+ * start out in its direction.
+ */
+export function pathsOf({ byKind, places }: MapEdges, kind: Kind): Path[] {
+  return joined(byKind[kind], places).map(({ path }) => path);
+}
+
+/**
+ * The edges of `kinds` between two flat fills, joined into paths of one colour each: that of the region that uses the
+ * edge first. `fillOf` gives a region's fill by its index, or `undefined` for one that is not flat.
+ */
+export function seamsOf({ byKind, places }: MapEdges, kinds: readonly ('hidden' | 'shared')[], fillOf: (region: number) => string | undefined): Seam[] {
+  return kinds.flatMap((kind) => {
+    const between = byKind[kind].flatMap(({ from, to, region, other }) => {
+      const fill = other !== undefined && fillOf(other) === undefined ? undefined : fillOf(region);
+      return fill === undefined ? [] : [{ from, to, fill }];
+    });
+    return joined(between, places).map(({ first, path }) => ({ fill: first.fill, line: path }));
+  });
 }
 
 /** What the regions are made of. */
@@ -92,10 +115,10 @@ function edgesOf(regions: readonly Region[]): Edges {
         const to = around[(i + 1) % around.length]!;
         const edge = edges.get(keyOf(from, to));
         if (edge === undefined) {
-          edges.set(keyOf(from, to), { from, to, region, several: false, again: false, between: false });
+          edges.set(keyOf(from, to), { from, to, region, other: undefined, again: false, between: false });
         } else {
           edge.again = true;
-          edge.several ||= edge.region !== region;
+          if (edge.region !== region) edge.other ??= region;
           edge.between ||= edge.region !== region && edge.from === to;
         }
       });
@@ -114,16 +137,19 @@ function edgesOf(regions: readonly Region[]): Edges {
 const alongAntimeridian = ([from]: LonLat, [to]: LonLat): boolean => from === to && Math.abs(from) === 180;
 
 /** Which borders an edge belongs to, if any. */
-function kindOf({ several, again, between }: Edge, from: LonLat, to: LonLat): Kind | undefined {
+function kindOf({ other, again, between }: Edge, from: LonLat, to: LonLat): Kind | undefined {
   if (from[1] === to[1] && Math.abs(from[1]) === 90) return undefined;
   // Two regions that overlap and are both cut there run along it the same way.
   if (alongAntimeridian(from, to)) return between ? 'shared' : 'hidden';
-  if (several) return 'shared';
+  if (other !== undefined) return 'shared';
   return again ? 'hidden' : 'coast';
 }
 
-/** Joins edges end to end into paths, each edge in one of them. */
-function joined(edges: readonly Edge[], places: readonly LonLat[]): Path[] {
+/**
+ * Joins edges end to end into paths, each edge in one of them, and gives each with the first of its edges. A path ends
+ * where other than two edges meet, or two of different fills.
+ */
+function joined<E extends { from: number; to: number; fill?: string }>(edges: readonly E[], places: readonly LonLat[]): { first: E; path: Path }[] {
   // How many edges meet at each place, and all their indexes in one number, by exclusive or: where two
   // meet, taking away the one a path comes in by leaves the one it goes on along.
   const meeting = new Int32Array(places.length);
@@ -140,9 +166,10 @@ function joined(edges: readonly Edge[], places: readonly LonLat[]): Path[] {
     const through = [place];
     let [edge, end] = [index, place];
     while (meeting[end] === 2) {
-      edge = indexes[end]! ^ edge;
+      const next: number = indexes[end]! ^ edge;
       // Back at the edge it set out along: the path is closed.
-      if (used[edge] === 1) break;
+      if (used[next] === 1 || edges[next]!.fill !== edges[edge]!.fill) break;
+      edge = next;
       used[edge] = 1;
       const { from, to } = edges[edge]!;
       end = from === end ? to : from;
@@ -150,13 +177,14 @@ function joined(edges: readonly Edge[], places: readonly LonLat[]): Path[] {
     }
     return through;
   };
-  const paths: Path[] = [];
-  edges.forEach(({ from, to }, i) => {
+  const paths: { first: E; path: Path }[] = [];
+  edges.forEach((first, i) => {
+    const { from, to } = first;
     if (used[i] === 1) return;
     used[i] = 1;
     const onwards = follow(i, to);
     const backwards = follow(i, from);
-    paths.push([...backwards.reverse(), ...onwards].map((place) => places[place]!));
+    paths.push({ first, path: [...backwards.reverse(), ...onwards].map((place) => places[place]!) });
   });
   return paths;
 }

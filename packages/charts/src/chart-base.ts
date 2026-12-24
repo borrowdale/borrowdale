@@ -1,5 +1,5 @@
 // The fields every drawing of this family has, whatever it shows: its size, title, seed, font size, legend
-// and style. A map is read with them too, all but the legend.
+// and style. A map is read with them too.
 import { sketch, type Seed, type SketchStyle } from '@borrowdale/core';
 import { ownDash } from '@borrowdale/core/internal';
 import type { Font } from '@borrowdale/text';
