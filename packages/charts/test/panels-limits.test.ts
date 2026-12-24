@@ -56,6 +56,15 @@ const leaves = (count: number) => Array.from({ length: count }, (_, i) => ({ nam
 const fullTree: PanelSpec = { series: [{ type: 'hierarchy', display: 'voronoi', name: 'T', padding: 50, data: { name: 'root', children: Array.from({ length: 100 }, (_, i) =>
   ({ name: `b${i}`, color: '#336699', ...(i < 19 ? { children: leaves(i < 18 ? 100 : 99) } : { value: 300 }) })) } }] };
 
+/** Graphs of 300 nodes, one to a row: a figure takes 7,500 nodes of networks, which are 25 of them. */
+const graphs = (count: number, display: 'network' | 'tangledTree') => Array.from({ length: count }, (_, row): PanelSpec => ({
+  row, series: [{ type: 'graph', display, name: 'G', nodes: Array.from({ length: 300 }, (_, i) => ({ name: `n${i}` })), data: [{ source: 'n0', target: 'n1' }] }],
+}));
+/** Two nodes that only its edge names, in a row of its own. */
+const oneEdge: PanelSpec = { row: 30, series: [{ type: 'graph', display: 'network', name: 'G', data: [{ source: 'a', target: 'b' }] }] };
+/** A mistake in a panel after the others, which is found once theirs are counted: what they hold is allowed. */
+const mistaken: PanelSpec = { row: 31, ...linePanel('A', { step: -1 }) };
+
 describe('the limits of a figure', () => {
   it('counts the data points of all its panels', () => {
     expect(layingPanels([longLine, { row: 1, ...longLine }])).toThrow(new InvalidChartError('panels[1].series', 'bring the figure to at least 120000 data points in all, more than 100000'));
@@ -72,6 +81,15 @@ describe('the limits of a figure', () => {
 
   it('counts the categories of parallel axes', () => {
     expect(layingPanels([parallel])).toThrow(new InvalidChartError('panels[0].axes', 'bring the figure to at least 12000 categories and ticks, more than the 10000 it may have'));
+  });
+
+  it('counts the nodes of all its networks', () => {
+    expect(layingPanels([...graphs(25, 'network'), oneEdge])).toThrow(new InvalidChartError('panels[25].series', 'bring the figure to at least 7502 nodes of networks, more than the 7500 it may have'));
+    expect(layingPanels([...graphs(25, 'network'), mistaken])).toThrow(/^Invalid chart: panels\[25\]\.axes\.x\.step/);
+  });
+
+  it('counts no nodes of other graphs', () => {
+    expect(layingPanels([...graphs(26, 'tangledTree'), mistaken])).toThrow(/^Invalid chart: panels\[26\]\.axes\.x\.step/);
   });
 
   // The words of each cloud take some 180 million steps to place.

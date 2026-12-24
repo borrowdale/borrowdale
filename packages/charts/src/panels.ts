@@ -149,7 +149,7 @@ function fitGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect): C
       if (!placed) return;
       const box = localBox(cells[i]!.box);
       const { plot, guides } = inPanel(checked, () => measurePlot(placed, box, cells[i]!.asked));
-      count(checked.path, guides.reduce((sum, { labels }) => sum + labels.length, 0));
+      count(`${checked.path}.axes`, guides.reduce((sum, { labels }) => sum + labels.length, 0));
       const needs: Rect = { left: plot.left - box.left, right: box.right - plot.right, top: plot.top - box.top + head, bottom: box.bottom - plot.bottom };
       for (const side of SIDES) {
         const track = TRACK_AT[side](checked.at);

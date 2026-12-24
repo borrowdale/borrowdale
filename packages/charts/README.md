@@ -1579,10 +1579,14 @@ text, and colours and dashes. About 5,000 dots of any size use up the drawing wo
 labels of 100 characters were laid out within 0.6 seconds of processor time in Node 24. The ticks that a `step` makes
 count too, on x and y axes that show their labels.
 
-The other [limits of a chart](#errors-and-limits) hold for each panel, such as 100 series, 300 words, and 300 nodes of a
-network, whose layout no budget counts. So a figure can take longer than any one chart: the slowest found, 100 contours
-beside a Voronoi treemap, a word cloud and 90 networks, took about three times as long as the contours alone, the
-slowest chart. If you draw figures from people you do not trust, limit the number of panels too.
+The networks of a figure have at most 7,500 nodes together, as many as 25 of the largest: how a network is laid out is
+work that no budget sees either, up to 0.7 milliseconds a node in Node 24, however the nodes are joined.
+
+The other [limits of a chart](#errors-and-limits) hold for each panel, such as 100 series, 300 words and 300 nodes of a
+network. A figure can use up several limits at once, and so take longer than any one chart: the slowest found, which
+fills in, traces and divides as much as it may beside a word cloud, 25 networks and 71 timelines of 1,000 ticks, took 14
+seconds of processor time in Node 24, where the slowest chart took 5 to 6. If you draw figures from people you do not
+trust, limit the number of panels too.
 
 ## Rendering
 
