@@ -26,14 +26,14 @@ export function inPanel<T>({ path, origins, figure: { width, height } }: PanelSo
     return step();
   } catch (error) {
     if (!(error instanceof InvalidChartError)) throw error;
-    const sized = error.problem.replace(aChart(width, height), aChart(width, height, 'figure'));
+    const sized = besideQuotes(error.problem, (words) => words.replace(aChart(width, height), aChart(width, height, 'figure')));
     // What panels share is named in its own panel already: a series on one colour scale, or an option whose marks leave no room.
     if (error.path.startsWith('panels[')) throw new InvalidChartError(error.path, sized);
     if (error.path === '') throw new InvalidChartError(path, `cannot be drawn: ${sized}`);
     const option = [...origins.keys()].find((inChart) => error.path === inChart || error.path.startsWith(`${inChart}.`) || error.path.startsWith(`${inChart}[`));
     const place = option === undefined ? `${path}.${error.path}` : `${origins.get(option)!}${error.path.slice(option.length)}`;
     // A place without a panel is in that of `place`.
-    const problem = [...origins].filter(([, given]) => panelOf(given) !== panelOf(place)).reduce((text, [inChart, given]) => text.replaceAll(inChart, given), sized);
+    const problem = [...origins].filter(([, given]) => panelOf(given) !== panelOf(place)).reduce((text, [inChart, given]) => besideQuotes(text, (words) => words.replaceAll(inChart, given)), sized);
     const axis = /^(?:axes\.[xy]|colorAxis)\b/.exec(error.path)?.[0];
     const others = [...origins].filter(([inChart, given]) => axis !== undefined && inChart.startsWith(`${axis}.`)
       && panelOf(given) !== panelOf(place) && !problem.includes(given) && isAbout(problem, inChart.slice(axis.length + 1))).map(([, given]) => given);
@@ -45,8 +45,15 @@ export function inPanel<T>({ path, origins, figure: { width, height } }: PanelSo
 /** The panel of a place in a figure's spec: `panels[2]` of `panels[2].axes.x.min`. */
 const panelOf = (place: string): string => place.slice(0, place.indexOf('.'));
 
+/** A text of the spec as a message quotes it, with the quotes inside it escaped, or its beginning where a long message is cut. */
+const QUOTED = /("(?:[^"\\]|\\.)*(?:"|\\?…$))/;
+
+/** Changes the words of a message, and leaves the texts of the spec that it quotes as they are. */
+const besideQuotes = (message: string, change: (words: string) => string): string =>
+  message.split(QUOTED).map((part, i) => (i % 2 === 0 ? change(part) : part)).join('');
+
 /** Whether a problem names an option of an axis, outside the texts of the spec that it quotes. `min` and `max` are also the ends it tells of. */
 function isAbout(problem: string, option: string): boolean {
-  return new RegExp(`\\b${option}\\b`).test(problem.replaceAll(/"[^"]*"/g, ''))
+  return new RegExp(`\\b${option}\\b`).test(problem.split(QUOTED).filter((_, i) => i % 2 === 0).join(''))
     || ((option === 'min' || option === 'max') && /fixed ends|no tick between|ticks from/.test(problem));
 }

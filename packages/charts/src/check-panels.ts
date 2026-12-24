@@ -18,6 +18,9 @@ const DEFAULT_GAP = 12;
 // no other limit sees: measured, 12,000 of 100 characters take about 0.8 s. A chart with x and y axes can have 3,000,
 // and one of parallel axes 12,000, more than a figure takes.
 const MAX_LABELS = 10_000;
+// The nodes that the networks of a figure may have in all. Their layout is work that no other limit sees: measured,
+// at most 0.7 ms a node however they are joined, so about 5 s for 7,500. A chart has one network, of at most 300.
+const MAX_NETWORK_NODES = 7_500;
 
 const PANEL_KEYS = ['column', 'row', 'columnSpan', 'rowSpan', 'title', 'legend', 'style'] as const;
 /** What a chart sets and a panel may not. */
@@ -86,7 +89,12 @@ export function checkPanels(spec: PanelsSpec, font: Font): CheckedPanels {
   // Again with the ticks that panels now have from each other, before each chart reads its own.
   assertFewLabels(given);
   const reserve = pointCounter('bring the figure to');
-  const alone = given.map((panel): CheckedPanel => ({ ...panel, chart: checkPanelChart(panel, base, reserve, share) }));
+  const countNodes = figureCounter(MAX_NETWORK_NODES, 'nodes of networks');
+  const alone = given.map((panel): CheckedPanel => {
+    const chart = checkPanelChart(panel, base, reserve, share);
+    countNodes(`${panel.path}.series`, networkNodesIn(chart));
+    return { ...panel, chart };
+  });
   const panels = share.color ? shareColors(given, alone) : alone;
   if (base.legend !== 'none') assertTitledScales(panels);
   shared.forEach(({ key, members }) => assertSameWeights(key, members.map((i) => panels[i]!)));
@@ -154,19 +162,27 @@ function seedOf({ x: { first: column }, y: { first: row } }: Place, seed: string
   return column === 0 && row === 0 ? seed : `${seed}|${column}|${row}`;
 }
 
-/** Counts the categories and ticks of the panels' axes, and fails past the most a figure may have. */
-export function labelCounter(): (path: string, count: number) => void {
-  let labels = 0;
+/** Counts something over the panels of a figure, and fails at the place that passes the most it may have. */
+function figureCounter(most: number, what: string): (path: string, count: number) => void {
+  let total = 0;
   return (path, count) => {
-    labels += count;
-    if (labels > MAX_LABELS) fail(`${path}.axes`, `bring the figure to at least ${labels} categories and ticks, more than the ${MAX_LABELS} it may have`);
+    total += count;
+    if (total > most) fail(path, `bring the figure to at least ${total} ${what}, more than the ${most} it may have`);
   };
+}
+
+/** Counts the categories and ticks of the panels' axes. */
+export const labelCounter = () => figureCounter(MAX_LABELS, 'categories and ticks');
+
+/** How many nodes the network of a chart has: none in a chart of another kind. */
+function networkNodesIn(chart: CheckedChart): number {
+  return chart.system === 'graph' ? chart.series.reduce((sum, { display, nodes }) => sum + (display === 'network' ? nodes.length : 0), 0) : 0;
 }
 
 /** Counts the categories and ticks that the spec lists, before they are read: to read one is to measure it. Those that a `step` makes on x and y axes are counted as they are laid out. */
 function assertFewLabels(panels: readonly GivenPanel[]): void {
   const count = labelCounter();
-  for (const { path, chart } of panels) count(path, listedOn(chart.axes));
+  for (const { path, chart } of panels) count(`${path}.axes`, listedOn(chart.axes));
 }
 
 /** How many categories and ticks the axes of a chart list, in any coordinate system. What is wrong with an axis is found as it is read. */
