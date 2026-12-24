@@ -48,7 +48,7 @@ The gallery's map of life expectancy colours the countries of the bundled map.
 
 Each data story's page names its source and method, and its source archive includes them.
 
-- **Palmer Station LTER:** penguin measurements by Kristen Gorman and Palmer Station LTER, distributed as palmerpenguins by Horst, Hill and Gorman, CC0. The gallery's parallel coordinates, density contours, and scatter and means examples draw them too. [Dataset source](https://allisonhorst.github.io/palmerpenguins/).
+- **Palmer Station LTER:** penguin measurements by Kristen Gorman and Palmer Station LTER, distributed as palmerpenguins by Horst, Hill and Gorman, CC0. The gallery's parallel coordinates, density contours, scatter and means, histograms along the edges and scatterplot matrix examples draw them too. The histograms and the scatter between them show every second bird of each species, and the matrix every eighth. [Dataset source](https://allisonhorst.github.io/palmerpenguins/).
 - **U.S. Energy Information Administration:** domestic crude oil first purchase prices and retail sales of electricity. EIA permits reuse with attribution. [Reuse policy](https://www.eia.gov/about/copyrights_reuse.php).
 - **SunCalc:** daylight estimates calculated with SunCalc 1.9.0, whose code has a BSD licence. The site contains calculated values, not SunCalc's code. [Source and licence](https://github.com/mourner/suncalc/tree/v1.9.0).
 - **IANA Time Zone Database:** civil time rules, in the public domain. [Time zone data](https://www.iana.org/time-zones).

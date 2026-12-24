@@ -3,6 +3,7 @@
 // its edges and each region in from its cell, so siblings and a parent's edge are `padding` apart.
 import { stableKey, toSeed, type Point } from '@borrowdale/core';
 import { Random } from '@borrowdale/core/internal';
+import type { Steps } from './drawing.js';
 import type { LaidOut } from './hierarchy-geometry.js';
 import { insetPolygon } from './polygon.js';
 import { voronoiMap } from './voronoi-map.js';
@@ -21,13 +22,13 @@ function generatorOf(names: readonly string[]): () => number {
  * The cell drawn for each node below `root` with a value above 0, in the convex `region`; a node whose
  * cell comes out empty, or which padding leaves no room, has none.
  */
-export function voronoiTreemap<T extends { name: string }>(root: LaidOut<T>, region: readonly Point[], padding: number): Map<LaidOut<T>, readonly Point[]> {
+export function voronoiTreemap<T extends { name: string }>(root: LaidOut<T>, region: readonly Point[], padding: number, dividing: Steps): Map<LaidOut<T>, readonly Point[]> {
   const cells = new Map<LaidOut<T>, readonly Point[]>();
   /** Divides `node`'s `room` among its children of value above 0, then each child's cell in turn. */
   const divide = (node: LaidOut<T>, room: readonly Point[] | undefined, names: readonly string[]): void => {
     const children = node.children.filter((child) => child.value > 0);
     if (room === undefined || children.length === 0) return;
-    const divided = voronoiMap(children.map((child) => child.value), room, generatorOf(names));
+    const divided = voronoiMap(children.map((child) => child.value), room, generatorOf(names), dividing);
     children.forEach((child, i) => {
       const part = divided[i];
       const cell = part && insetPolygon(part, padding / 2);

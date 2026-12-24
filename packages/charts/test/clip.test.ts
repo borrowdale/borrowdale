@@ -2,18 +2,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { appendChart, drawChart, toSvgChart, type ChartLayout } from '@borrowdale/charts';
 import type { ChartNode } from '../src/types.js';
+import { gradient, layoutOf, line, RecordingContext, RecordingPath2D } from './support/nodes.js';
 
 const raster = 'data:image/png;base64,iVBORw0KGgo=';
-const line = { kind: 'sketch' as const, sketch: { paths: [{ d: 'M0 0 L1 1', stroke: '#000', strokeWidth: 1, fill: 'none' }] } };
 const box = { x: 10, y: 20, width: 30, height: 40 };
-const gradient: ChartNode = { kind: 'gradient', from: [0, 0], to: [10, 0],
-  stops: [{ offset: 0, color: '#f00' }, { offset: 1, color: '#00f' }],
-  sketch: { paths: [{ d: 'M0 0 L10 0', fill: 'none', stroke: '#000', strokeWidth: 2 }] } };
 const image: ChartNode = { kind: 'image', asset: 'photo', x: 1, y: 2, width: 3, height: 4 };
-
-function layoutOf(nodes: ChartNode[]): ChartLayout {
-  return { width: 100, height: 100, family: 'test', labels: [], missing: [], nodes };
-}
 
 const clipped = layoutOf([{ kind: 'clip', box, nodes: [line] }]);
 const twice = layoutOf([{ kind: 'clip', box, nodes: [line] }, { kind: 'clip', box, nodes: [line] }]);
@@ -40,26 +33,8 @@ function clipIds(parent: Element) {
   };
 }
 
-// Records each canvas call by name, with the arguments of rect.
-class RecordingContext {
-  readonly calls: string[] = [];
-  save(): void { this.calls.push('save'); }
-  restore(): void { this.calls.push('restore'); }
-  beginPath(): void { this.calls.push('beginPath'); }
-  rect(x: number, y: number, width: number, height: number): void { this.calls.push(`rect ${x} ${y} ${width} ${height}`); }
-  clip(): void { this.calls.push('clip'); }
-  setLineDash(): void {}
-  fill(): void { this.calls.push('fill'); }
-  stroke(): void { this.calls.push('stroke'); }
-  drawImage(): void { this.calls.push('drawImage'); }
-}
-
 /** A Canvas source for the image, which the recording context never reads. */
 const photo = new Map([['photo', { dataUrl: raster, source: {} as CanvasImageSource }]]);
-
-class RecordingPath2D {
-  constructor(readonly d: string) {}
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();

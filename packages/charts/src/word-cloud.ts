@@ -9,7 +9,7 @@
 // value; a word of 0 is named only.
 import type { Point } from '@borrowdale/core';
 import { cos, sin } from '@borrowdale/core/math';
-import { CENTRED, type Drawing, type Extent } from './drawing.js';
+import { CENTRED, type Drawing, type Extent, type Steps } from './drawing.js';
 import { assertRoom, type Rect } from './frame.js';
 import { RADIANS } from './geometry.js';
 import { valueLabel } from './named-values.js';
@@ -48,33 +48,6 @@ const MIN_CELL = 32;
  * included, so a cell's column and row, either below 0, make one number.
  */
 const CELL_STRIDE = 1 << 16;
-/**
- * The most steps placing a word cloud's words may take, over every round of shrinking: each point of
- * the spiral a word tries, each cell and word a check looks at (every placed word, for a check that
- * falls back to testing them all), and each cell and point a placed word is filed in. Placing runs
- * before the drawing budget counts a stroke, so it has a budget of its own, past which the chart fails
- * as the drawing budget fails it. The slowest word clouds documented took 159 and 179 million steps, at
- * most 1.3 and 1.2 seconds in Node, Chromium and WebKit and 2.0 and 1.7 in Firefox, a step about 5 to
- * 13 ns. Other mixes of words, sizes and angles cost up to about twice that a step, though none of them
- * reached the budget; the slowest word cloud found that the budget stopped took about 1.5 times as long
- * as the first of those two, at most 3.2 seconds in Firefox. A much lower budget would stop the second
- * of them with its two angles the other way round, at 183 million steps.
- */
-const MAX_PLACING_STEPS = 200_000_000;
-
-/** The steps placing has taken, over every round. */
-class PlacingSteps {
-  #taken = 0;
-
-  /** Counts `steps` more, and fails the chart past MAX_PLACING_STEPS. */
-  take(steps: number): void {
-    this.#taken += steps;
-    if (this.#taken > MAX_PLACING_STEPS) {
-      throw new Error(`Drawing too complex (more than ${MAX_PLACING_STEPS} steps placing words)`);
-    }
-  }
-}
-
 /** A word to place: its index in `data`, its font size in units and its angle in degrees. */
 interface Sized {
   word: CheckedWord;
@@ -121,7 +94,7 @@ export function layoutWordCloud(drawing: Drawing, chart: CheckedWordCloudChart, 
     .sort((a, b) => b.word.value - a.word.value || a.index - b.index);
   const largest = Math.max(...shown.map(({ size }) => size));
   const spots = spiral(rect, series.shape, cellsOf(Math.max(MIN_CELL, 2 * largest)));
-  const steps = new PlacingSteps();
+  const steps = drawing.placing;
   let [scale, shrinks, sized] = [1, 0, shown];
   let placed = placeAll(drawing, sized, spots, rect, series.shape, steps);
   while ('failed' in placed && shrinks < MAX_SHRINKS) {
@@ -221,7 +194,7 @@ function placeAll(
   spots: Spots,
   rect: Rect,
   shape: WordCloudShape,
-  steps: PlacingSteps,
+  steps: Steps,
 ): { places: Place[] } | { failed: Sized } {
   const room = new WordRoom(spots, steps);
   const { covered } = room;
@@ -316,7 +289,7 @@ class WordRoom {
   /** Every word placed, for a check that would look at more entries in the cells than this holds. */
   readonly #placed: Filed[] = [];
   readonly #spots: Spots;
-  readonly #steps: PlacingSteps;
+  readonly #steps: Steps;
   /** How many times `clear` has been called: a word filed in many cells is tested once a call. */
   #calls = 0;
   /**
@@ -325,7 +298,7 @@ class WordRoom {
    */
   readonly covered = new Uint8Array(SPIRAL_POINTS);
 
-  constructor(spots: Spots, steps: PlacingSteps) {
+  constructor(spots: Spots, steps: Steps) {
     this.#spots = spots;
     this.#steps = steps;
   }

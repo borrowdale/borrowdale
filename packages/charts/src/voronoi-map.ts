@@ -5,6 +5,7 @@
 // this package clips the polygon by the half-plane each other site leaves a cell, which needs no
 // trigonometry. Positions come from the caller's seeded generator, so every engine draws the same map.
 import type { Point } from '@borrowdale/core';
+import type { Steps } from './drawing.js';
 import { polygonArea, polygonCentroid, polygonContains } from './polygon.js';
 import { powerDiagram, type PowerSite } from './power-diagram.js';
 
@@ -47,9 +48,10 @@ export interface Site extends PowerSite {
 
 /**
  * The cells of `values` in the convex `polygon`, in order: each a polygon, or none where a cell came
- * out empty. `random` gives numbers in [0, 1).
+ * out empty. `random` gives numbers in [0, 1). Each round divides the polygon twice, comparing every cell with
+ * every other, which counts toward `dividing`.
  */
-export function voronoiMap(values: readonly number[], polygon: readonly Point[], random: () => number): (readonly Point[] | undefined)[] {
+export function voronoiMap(values: readonly number[], polygon: readonly Point[], random: () => number, dividing: Steps): (readonly Point[] | undefined)[] {
   const n = values.length;
   if (n === 0) return [];
   if (n === 1) return [[...polygon]];
@@ -67,6 +69,7 @@ export function voronoiMap(values: readonly number[], polygon: readonly Point[],
   let cells = cellsOf(sites, polygon);
   const flickering = new Flickering(total);
   for (let round = 0; round < MAX_ROUNDS; round++) {
+    dividing.take(2 * n * n);
     cells = adapt(sites, cells, polygon, flickering.ratio());
     const error = sites.reduce((sum, site, i) => sum + Math.abs(site.target - areaOf(cells[i])), 0);
     flickering.add(error);

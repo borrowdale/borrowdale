@@ -58,20 +58,15 @@ export interface Paint {
  * look the same; an entry's own colour is the caller's choice and is not checked against the others.
  */
 export function paints(entries: readonly { color: string | undefined; path: string }[], palette: Palette = PALETTE): Paint[] {
-  const { colors, angles } = palette;
-  const pairs = colors.length * angles.length;
   let next = 0;
-  return entries.map(({ color, path }) => {
-    if (color !== undefined) {
-      return ownPaint(color);
-    }
-    if (next >= pairs) {
-      fail(path, `needs a color: the ${pairs} colour and hatching pairs of the palette are used up`);
-    }
-    const paint = { color: colors[next % colors.length]!, hachureAngle: angles[Math.floor(next / colors.length)]! };
-    next++;
-    return paint;
-  });
+  return entries.map(({ color, path }) => (color === undefined ? pairAt(next++, path, palette) : ownPaint(color)));
+}
+
+/** The colour and hachure angle at a place of `palette`, counted from 0. Past the last, the entry at `path` needs a colour of its own. */
+export function pairAt(place: number, path: string, { colors, angles }: Palette = PALETTE): Paint {
+  const pairs = colors.length * angles.length;
+  if (place >= pairs) fail(path, `needs a color: the ${pairs} colour and hatching pairs of the palette are used up`);
+  return { color: colors[place % colors.length]!, hachureAngle: angles[Math.floor(place / colors.length)]! };
 }
 
 /** The default gap between hachure lines: four widths of the default 1-unit stroke. */

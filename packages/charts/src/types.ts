@@ -134,6 +134,49 @@ export type Annotation = AnnotationStyle & (
   | { type: 'label'; at: ChartPosition; text: string; axis?: 'y' | 'y2' | undefined }
 );
 
+/**
+ * One chart of a figure: a chart's own fields, and its place in the grid. The figure sets the size, seed
+ * and font size of all of them.
+ */
+export interface PanelSpec extends Pick<ChartSpec, 'axes' | 'annotations' | 'colorAxis' | 'series'> {
+  /** The column it starts in, counted from 0. Defaults to 0. */
+  column?: number | undefined;
+  /** The row it starts in, counted from 0. Defaults to 0. */
+  row?: number | undefined;
+  /** How many columns it takes. Defaults to 1. */
+  columnSpan?: number | undefined;
+  /** How many rows it takes. Defaults to 1. */
+  rowSpan?: number | undefined;
+  /** Written above its plot, in the size of its labels, and cut short to its width. */
+  title?: string | undefined;
+  /** `none` keeps its names out of the figure's legend, unless another panel lists them; its colour scale stays in it. Its names are listed by default. */
+  legend?: 'none' | undefined;
+  /** As a chart's `style`, over the figure's. */
+  style?: SketchStyle | undefined;
+}
+
+/**
+ * A figure of 1 to 100 charts in a grid, as plain data that can come from JSON. The plots of a column start
+ * and end at the same x, and those of a row at the same y, whatever room their labels need.
+ */
+export interface PanelsSpec extends Pick<ChartSpec, 'width' | 'height' | 'title' | 'seed' | 'fontSize' | 'legend' | 'style'> {
+  /** How the width left for the plots is divided between the columns: 1 to 100 numbers, each 0.000001 to 1,000,000. Defaults to equal shares, for as many columns as the panels use. */
+  columns?: readonly number[] | undefined;
+  /** How the height left for the plots is divided between the rows, as `columns` divides the width. Defaults to equal shares, for as many rows as the panels use. */
+  rows?: readonly number[] | undefined;
+  /** The room between two panels, in user units, 0 to 1,000. Defaults to 12. */
+  gap?: number | undefined;
+  /**
+   * Which panels show one scale, over the data of all of them: those that take the same columns for `x`
+   * (`column`) or the same rows for `y` (`row`), or `all`. Of the panels that show an axis in the same columns only the
+   * lowest has the labels of `x`, and of those in the same rows only the leftmost has those of `y`. `color` gives all
+   * panels with series coloured by value one scale, shown once in the legend. Without `share` every panel has scales
+   * of its own.
+   */
+  share?: { x?: 'column' | 'all' | undefined; y?: 'row' | 'all' | undefined; color?: 'all' | undefined } | undefined;
+  panels: readonly PanelSpec[];
+}
+
 /** What the caller, not the spec, decides: trusted, so never taken from chart data. */
 export interface LayoutChartOptions {
   /** The font every label is measured and drawn in. Defaults to Excalifont. */
@@ -973,7 +1016,7 @@ export type Series =
 
 export type SeriesType = Series['type'];
 
-/** What `layoutChart` returns: everything placed, so the renderers only draw. */
+/** What `layoutChart` and `layoutPanels` return: everything placed, so the renderers only draw. */
 export interface ChartLayout {
   width: number;
   height: number;
@@ -1007,5 +1050,12 @@ export type ChartNode =
       kind: 'clip';
       /** The rectangle its nodes show through; anything outside it is cut away. */
       box: { x: number; y: number; width: number; height: number };
+      nodes: ChartNode[];
+    }
+  | {
+      kind: 'group';
+      /** How far its nodes are moved right and down from where they were laid out: a panel to its place in a figure. */
+      x: number;
+      y: number;
       nodes: ChartNode[];
     };

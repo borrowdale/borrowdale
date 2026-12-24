@@ -1,5 +1,5 @@
 import { sketch, toSvgSketch, type Shape, type SketchOptions } from '@borrowdale/core';
-import { layoutChart, toSvgChart, drawChart, type ChartLayout, type ChartSpec, type ChartImage } from '@borrowdale/charts';
+import { layoutChart, layoutPanels, toSvgChart, drawChart, type ChartLayout, type ChartSpec, type ChartImage, type PanelsSpec } from '@borrowdale/charts';
 import { pattern, type PatternOptions } from '@borrowdale/fills';
 import { layoutMap, type MapSpec } from '@borrowdale/geo';
 import { layoutText, textBounds, toSvgText, type LayoutTextOptions } from '@borrowdale/text';
@@ -57,6 +57,9 @@ let chartId = 0;
 export function chart(spec: ChartSpec, renderer: 'svg' | 'canvas' = 'svg', assets: Record<string, string> = {}) {
   const images = new Map(Object.entries(assets).map(([name, dataUrl]) => [name, { dataUrl }]));
   return drawn({ ...spec, seed }, 'Chart preview', layoutChart, renderer, images);
+}
+export function panels(spec: PanelsSpec, renderer: 'svg' | 'canvas' = 'svg') {
+  return drawn({ ...spec, seed }, 'Preview of several charts', layoutPanels, renderer);
 }
 // Every letter typed into the collection's search shows its maps again, and laying them all out takes a quarter of a
 // second: each is kept until the seed changes.

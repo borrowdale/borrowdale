@@ -3,7 +3,7 @@ import { drawBars, drawHistogram, drawIntervals, drawXRange, MILESTONE } from '.
 import { drawArea, drawLine, drawXYLine, drawXYArea } from './cartesian-paths.js';
 import { extent, placeInBands, spansOf, type AxisOf, type BandPlace, type SeriesFacts } from './cartesian-placement.js';
 import { bubbleDiameter, drawBubbles, drawScatter, largestBubble } from './cartesian-points.js';
-import { drawContour, drawRaster, TracedCells } from './field-marks.js';
+import { drawContour, drawRaster } from './field-marks.js';
 import { fieldPlaces } from './field-series.js';
 import { drawPolygons } from './polygon-marks.js';
 import { drawVectors, vectorsReach } from './vector-marks.js';
@@ -15,25 +15,19 @@ import type { Point, Shape, SketchStyle } from '@borrowdale/core';
 import {
   drawGrid,
   drawGuide,
-  fitBandEnds,
-  guide,
   placeAxis,
   placeLinear,
-  reserveFor,
   type AxisKey,
   type Guide,
-  type Guides,
   type PlacedAxis,
   type PlacedBandAxis,
   type PlacedLinearAxis,
-  type Reserve,
-  type ScaledAxis,
-  type ScaledLinearAxis,
 } from './cartesian-axes.js';
-import type { CheckedAxis, CheckedLinearAxis } from './check-axis.js';
+import { fitPlot, NOTHING_ASKED, type FittableChart, type FittedPlot } from './cartesian-fit.js';
+import type { CheckedLinearAxis } from './check-axis.js';
 import { areaPath, linePath, straightPoints } from './curves.js';
 import type { Drawing } from './drawing.js';
-import { evenly, fitReaches, hasRoom, NO_PLOT, type Reach, type Rect } from './frame.js';
+import { evenly, type Reach, type Rect } from './frame.js';
 import { LabelRoom } from './label-room.js';
 import { POINT_SIZE, pointsReach } from './marks.js';
 import { LINE_WIDTH, type Paint } from './palette.js';
@@ -41,7 +35,7 @@ import { fail, MAX_VALUE, show } from './read.js';
 import type { Span } from './stack.js';
 import { histogramAxes } from './statistics/histogram.js';
 import { unhandled } from './statistics/types.js';
-import { emptyExtent, scaleOf, type BandScale, type PlacedScale } from './scale.js';
+import type { BandScale, PlacedScale } from './scale.js';
 import type { ChartValue, Curve, Marker } from './types.js';
 import { valueAxisOf, type AxesOf, type CheckedCartesianChart, type SeriesOf } from './validate.js';
 
@@ -194,8 +188,20 @@ export function legendOf(entry: CartesianSeries): LegendShape {
   return markOf(entry).legend(entry);
 }
 
+/** A chart with its series placed: which axis each one's values are on, and where each value starts and ends there. */
+export interface PlacedChart extends FittableChart {
+  axisOf: AxisOf;
+  spans: ReadonlyMap<CartesianSeries, Span[]>;
+}
+
 /** Lays out axes, gridlines and series of a chart with x and y axes into `rect`. */
 export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, rect: Rect, paints: Paint[]): void {
+  const placed = placeChart(drawing, chart);
+  drawPlot(placed, fitPlot(placed, rect, NOTHING_ASKED), paints);
+}
+
+/** Works out once what both the fit and the drawing of a chart need. Fails for a stream that passes the most an axis shows. */
+export function placeChart(drawing: Drawing, chart: CheckedCartesianChart): PlacedChart {
   const { roles, series } = chart;
   const axisOf: AxisOf = (entry) => {
     switch (roles.kind) {
@@ -210,89 +216,43 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
     }
   };
   const spans = spansOf(series, axisOf);
-  // A linear axis with nothing drawn on it spans its listed ticks, or starts at its fixed end, at 0,
-  // or at 1 on a log axis.
-  const extentOf = (key: AxisKey, axis: CheckedLinearAxis): [number, number] => {
-    const data = extent(key, axis, series, spans, axisOf, markOf);
-    // A stream's baseline moves with its data, so its edges can pass the most an axis shows, though
-    // every value is within it.
-    if (axis.baseline !== 'zero' && data && (data[0] < -MAX_VALUE || data[1] > MAX_VALUE)) {
-      const reach = data[0] < -MAX_VALUE ? data[0] : data[1];
-      fail(`${axis.path}.baseline`, `is ${show(axis.baseline)}, but its streams reach ${reach}, past ±1e15`);
-    }
-    const values = chart.annotations.flatMap(annotationValues).filter((item) => item.axis === key && typeof item.value === 'number').map((item) => item.value as number);
-    if (values.length === 0) return data ?? emptyExtent(axis);
-    return [Math.min(data?.[0] ?? Infinity, ...values), Math.max(data?.[1] ?? -Infinity, ...values)];
+  const valuesOn = (key: AxisKey): [number, number] | undefined => {
+    const axis = chart[key];
+    return axis?.type === 'linear' ? valuesOnAxis(key, axis, chart, axisOf, spans) : undefined;
   };
-  const scaledLinear = (key: AxisKey, axis: CheckedLinearAxis, length: number): ScaledLinearAxis =>
-    ({ type: 'linear', axis, scale: scaleOf(axis, extentOf(key, axis), length) });
-  const scaled = (key: AxisKey, axis: CheckedAxis, length: number): ScaledAxis =>
-    (axis.type === 'band' ? { type: 'band', axis } : scaledLinear(key, axis, length));
+  return {
+    drawing, chart, axisOf, spans,
+    extents: { x: valuesOn('x'), y: valuesOn('y'), y2: valuesOn('y2') },
+    // Points, bubbles, vectors and the marks of statistical series reach past the point of their value: each
+    // end of x and y keeps the room its side needs.
+    reaches: (rect) => {
+      const size = Math.min(rect.right - rect.left, rect.bottom - rect.top);
+      return series.map((entry) => markOf(entry).reach(size, entry, chart.style, drawing));
+    },
+  };
+}
 
+/** The least and the largest value a continuous axis has to show, of its series and its annotations: none where nothing is on it. */
+function valuesOnAxis(
+  key: AxisKey, axis: CheckedLinearAxis, { series, annotations }: CheckedCartesianChart, axisOf: AxisOf, spans: ReadonlyMap<CartesianSeries, Span[]>,
+): [number, number] | undefined {
+  const data = extent(key, axis, series, spans, axisOf, markOf);
+  // A stream's baseline moves with its data, so its edges can pass the most an axis shows, though
+  // every value is within it.
+  if (axis.baseline !== 'zero' && data && (data[0] < -MAX_VALUE || data[1] > MAX_VALUE)) {
+    const reach = data[0] < -MAX_VALUE ? data[0] : data[1];
+    fail(`${axis.path}.baseline`, `is ${show(axis.baseline)}, but its streams reach ${reach}, past ±1e15`);
+  }
+  const values = annotations.flatMap(annotationValues).filter((item) => item.axis === key && typeof item.value === 'number').map((item) => item.value as number);
+  if (values.length === 0) return data;
+  return [Math.min(data?.[0] ?? Infinity, ...values), Math.max(data?.[1] ?? -Infinity, ...values)];
+}
+
+/** Draws a chart on its fitted plot: gridlines, series, annotations and axes. */
+export function drawPlot({ drawing, chart, axisOf, spans }: PlacedChart, fitted: FittedPlot, paints: Paint[]): void {
+  const { series } = chart;
   const line = drawing.lineHeight();
-  // Points, bubbles, vectors and the marks of statistical series reach past the point of their value: each
-  // end of x and y keeps the room its side needs.
-  const reaches = series.map((entry) => markOf(entry).reach(
-    Math.min(rect.right - rect.left, rect.bottom - rect.top), entry, chart.style, drawing));
-  // The plot is what is left once the axes have their room: below it the x axis' labels and title,
-  // above and below its ends the y axes' end labels, and beside it the y axes' labels and titles.
-  // `NO_PLOT` where marks of these reaches leave it no room.
-  const plotFor = (reserve: Reserve, reach: Readonly<Rect>) => {
-    const room: Record<keyof Rect, EndRoom> = {
-      left: endRoom(chart.x, 'min', reach.left),
-      right: endRoom(chart.x, 'max', reach.right),
-      bottom: endRoom(chart.y, 'min', reach.bottom),
-      top: endRoom(chart.y, 'max', reach.top),
-    };
-    const top = rect.top + Math.max(reserve.up, room.top.outside);
-    const bottom = rect.bottom - Math.max(reserve.bottom, reserve.down, room.bottom.outside);
-    if (!hasRoom({ ...rect, top, bottom })) return NO_PLOT;
-    const y = scaled('y', chart.y, bottom - top);
-    const y2 = chart.y2 && scaledLinear('y2', chart.y2, bottom - top);
-    const left = guide('left', 'y', y, drawing, line);
-    const right = y2 && guide('right', 'y2', y2, drawing, line);
-    let plotLeft = rect.left + (left.axis.hidden ? 0 : left.depth);
-    let plotRight = rect.right - (!right || right.axis.hidden ? 0 : right.depth);
-    const x = scaled('x', chart.x, plotRight - plotLeft);
-    const below = guide('bottom', 'x', x, drawing, line);
-    // The first and last x labels reach past the ends of the axis.
-    plotLeft = Math.max(plotLeft, rect.left + below.ends.left, rect.left + room.left.outside);
-    plotRight = Math.min(plotRight, rect.right - below.ends.right, rect.right - room.right.outside);
-    // The band axis, if there is one, is x below the plot or y beside it.
-    // Either axis may be a band axis, and with cells both are: each keeps its end labels on the chart.
-    const plot = fitBandEnds(fitBandEnds({ left: plotLeft, top, right: plotRight, bottom }, below, rect, chart), left, rect, chart);
-    // Where the values of x and y are placed: the plot, less the room kept inside it.
-    const data: Rect = {
-      left: plot.left + room.left.inside,
-      top: plot.top + room.top.inside,
-      right: plot.right - room.right.inside,
-      bottom: plot.bottom - room.bottom.inside,
-    };
-    if (!hasRoom(data)) return NO_PLOT;
-    const guides: Guides = [below, left, ...(right ? [right] : [])];
-    return { plot, data, x, y, y2, guides };
-  };
-  // A linear axis' labels are its ticks', and those depend on the plot's size. So room is reserved
-  // for ticks over the whole chart first, then again, once, for the plot's own ticks should they
-  // reach further, which only rotated labels can.
-  const first = reserveFor([
-    guide('bottom', 'x', scaled('x', chart.x, rect.right - rect.left), drawing, line),
-    guide('left', 'y', scaled('y', chart.y, rect.bottom - rect.top), drawing, line),
-    ...(chart.y2 ? [guide('right', 'y2', scaledLinear('y2', chart.y2, rect.bottom - rect.top), drawing, line)] : []),
-  ]);
-  const fitPlot = (reach: Readonly<Rect>) => {
-    const fitted = plotFor(first, reach);
-    if (typeof fitted === 'string') return fitted;
-    const needed = reserveFor(fitted.guides);
-    if (needed.bottom <= first.bottom && needed.up <= first.up && needed.down <= first.down) return fitted;
-    return plotFor({
-      bottom: Math.max(first.bottom, needed.bottom),
-      up: Math.max(first.up, needed.up),
-      down: Math.max(first.down, needed.down),
-    }, reach);
-  };
-  const fitted = fitReaches(reaches, fitPlot, chart.width, chart.height);
-  const { plot, data, guides: [below, left, right] } = fitted;
+  const { rect, plot, data, guides: [below, left, right] } = fitted;
   const x = placeAxis(fitted.x, [plot.left, plot.right], [data.left, data.right]);
   const y = placeAxis(fitted.y, [plot.top, plot.bottom], [data.bottom, data.top]);
   const y2 = fitted.y2 && placeLinear(fitted.y2, [data.bottom, data.top]);
@@ -320,7 +280,7 @@ export function layoutCartesian(drawing: Drawing, chart: CheckedCartesianChart, 
   } else if (x.type === 'linear' && y.type === 'band') {
     drawOnBands(y, x, true);
   } else if (x.type === 'linear' && y.type === 'linear') {
-    const context: XYContext = { ...base, x, y, largestBubble: largestBubble(series), levelRoom: new LabelRoom(line), levelLabels: [], traced: new TracedCells() };
+    const context: XYContext = { ...base, x, y, largestBubble: largestBubble(series), levelRoom: new LabelRoom(line), levelLabels: [] };
     const writeLevels = (): void => context.levelLabels.splice(0).forEach((write) => write());
     const lastContour = series.map((entry) => entry.type).lastIndexOf('contour');
     series.forEach((entry, i) => {
@@ -346,25 +306,6 @@ function positionOn(placed: PlacedAxis, value: ChartValue): number {
   }
   // Read by the axis it is on, so a number, times included.
   return placed.scale.at(value as number);
-}
-
-/** Room kept at one end of an axis, outside the plot or inside it. */
-interface EndRoom {
-  outside: number;
-  inside: number;
-}
-
-/**
- * The room marks reaching `reach` past their values need at an end of an axis: none on a band axis. A
- * free end of a linear axis is widened, inside the plot, keeping its ticks; at an end fixed with `min`
- * or `max` the plot keeps the room outside it instead, from the edge of the chart, so a mark there
- * stays on the chart.
- */
-function endRoom(axis: CheckedAxis, end: 'min' | 'max', reach: number): EndRoom {
-  if (axis.type === 'band') {
-    return { outside: 0, inside: 0 };
-  }
-  return axis[end] === undefined ? { outside: 0, inside: reach } : { outside: reach, inside: 0 };
 }
 
 /** A series to draw. Everything about where it is drawn is resolved once, before it is drawn. */
@@ -418,8 +359,6 @@ export interface XYContext extends MarkContext {
   levelRoom: LabelRoom;
   /** Writes the levels of each contour series held back so far, over the lines of later ones up to the next fill. */
   levelLabels: (() => void)[];
-  /** What tracing contours has cost so far, in every series. */
-  traced: TracedCells;
 }
 
 /**

@@ -4,7 +4,7 @@ import { layoutCalendar } from './calendar.js';
 import { layoutCartesian, legendOf, legendSymbol, type LegendShape } from './cartesian.js';
 import { Drawing } from './drawing.js';
 import type { Rect } from './frame.js';
-import { colorItem, entryItem, noValueItem, placeLegend, type LegendEntry } from './legend.js';
+import { colorItem, placeEntries, type LegendEntry } from './legend.js';
 import { drawTitle, finished } from './page.js';
 import { INK, paints, TEXT_PALETTE, type Palette, type Paint } from './palette.js';
 import { layoutGauge } from './gauge.js';
@@ -24,13 +24,13 @@ import { layoutWordCloud } from './word-cloud.js';
 import { wordCloudLegendItems } from './word-cloud-series.js';
 import type { ChartLayout, ChartSpec, LayoutChartOptions, Marker } from './types.js';
 import { encodingOf } from './color-axis.js';
-import { checkChart, type CheckedChart, type System } from './validate.js';
+import { checkChart, type CheckedChart, type CheckedSeries, type System } from './validate.js';
 
 // The paint of a series coloured by value: never drawn, as its cells take the colour axis' colours
 // and the legend shows the axis in place of an entry for it.
-const BY_VALUE_PAINT: Paint = { color: INK, hachureAngle: 0 };
+export const BY_VALUE_PAINT: Paint = { color: INK, hachureAngle: 0 };
 
-const LAYOUT_OPTIONS: Record<keyof LayoutChartOptions, true> = { font: true };
+export const LAYOUT_OPTIONS: Record<keyof LayoutChartOptions, true> = { font: true };
 
 /**
  * Validates a chart and places every part of it: measures all text, picks scales and ticks, and
@@ -45,6 +45,12 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
 
   const rect = drawLegend(drawing, chart, entries, drawTitle(drawing, chart));
 
+  layoutSystem(drawing, chart, rect, entries);
+  return finished(drawing, chart);
+}
+
+/** Lays out what a chart shows into `rect`, in its coordinate system, each series or name in the paint of its entry. */
+export function layoutSystem(drawing: Drawing, chart: CheckedChart, rect: Rect, entries: readonly LegendEntry[]): void {
   const entryPaints = entries.map((entry) => entry.paint);
   // A system that lists names in its legend paints each named value by its name.
   const paintOf = new Map(entries.map((entry) => [entry.name, entry.paint]));
@@ -97,7 +103,6 @@ export function layoutChart(spec: ChartSpec, options: LayoutChartOptions = {}): 
     default:
       unknownSystem(chart);
   }
-  return finished(drawing, chart);
 }
 
 /**
@@ -128,7 +133,7 @@ type NamedSystem = { [S in System]: (typeof LEGENDS)[S] extends 'names' ? S : ne
  * The palette a system's legend entries take where it is not the marks': a word cloud's words are
  * text.
  */
-const LEGEND_PALETTES: Partial<Record<System, Palette>> = { wordCloud: TEXT_PALETTE };
+export const LEGEND_PALETTES: Partial<Record<System, Palette>> = { wordCloud: TEXT_PALETTE };
 
 /** A chart whose legend lists names. */
 type NamedChart = Extract<CheckedChart, { system: NamedSystem }>;
@@ -183,11 +188,32 @@ interface NamedItem {
   symbol: Marker | undefined;
 }
 
+/** An entry before it has its colour and hatching: a figure of several charts lists the names of all of them first. */
+export interface ListedEntry extends Omit<LegendEntry, 'paint'> {
+  /** Its own colour, if the spec gives one, and where one would go. */
+  color: string | undefined;
+  colorPath: string;
+  /** Whether the colour axis colours it instead. */
+  byValue: boolean;
+}
+
+/** An entry with its colour and hatching: one of a series coloured by value is never shown. */
+export type PaintedEntry = ListedEntry & LegendEntry;
+
+/** The entries of a chart, each with its colour and hatching. */
+export function legendEntries(chart: CheckedChart): PaintedEntry[] {
+  const listed = listedEntries(chart);
+  // A series coloured by value takes its colours from the colour axis, so it takes no palette pair.
+  const painted = paints(listed.filter((entry) => !entry.byValue).map(({ color, colorPath }) => ({ color, path: colorPath })), LEGEND_PALETTES[chart.system]);
+  let next = 0;
+  return listed.map((entry) => ({ ...entry, paint: entry.byValue ? BY_VALUE_PAINT : painted[next++]! }));
+}
+
 /**
  * One entry per name in the series' data, in the order they first appear, where the system lists
- * names, else one per series, each with its colour and hatching.
+ * names, else one per series.
  */
-export function legendEntries(chart: CheckedChart): LegendEntry[] {
+export function listedEntries(chart: CheckedChart): ListedEntry[] {
   if (listsNames(chart)) {
     const first = new Map<string, NamedItem & { style: SketchStyle }>();
     for (const entry of chart.series) {
@@ -197,27 +223,18 @@ export function legendEntries(chart: CheckedChart): LegendEntry[] {
         }
       }
     }
-    const named = [...first.values()];
-    return paints(named, LEGEND_PALETTES[chart.system]).map((paint, i) => ({
-      name: named[i]!.name,
-      path: named[i]!.namePath,
-      paint,
-      line: false,
-      dash: undefined,
-      style: named[i]!.style,
-      symbol: named[i]!.symbol,
-    }));
+    return [...first.values()].map(({ name, namePath, color, path, style, symbol }) =>
+      ({ name, path: namePath, color, colorPath: path, byValue: false, line: false, dash: undefined, style, symbol }));
   }
   const shapes = legendShapes(chart);
   const series: readonly CheckedChart['series'][number][] = chart.series;
-  // A series coloured by value takes its colours from the colour axis, so it takes no palette pair.
-  const painted = paints(series.filter((entry) => encodingOf(entry) === undefined));
-  let next = 0;
   return series.map((entry, i) => {
-    const paint = encodingOf(entry) === undefined ? painted[next++]! : BY_VALUE_PAINT;
     const dash = 'dash' in entry ? entry.dash : undefined;
     const { line, symbol } = shapes[i]!;
-    return { name: entry.name, path: `${entry.path}.name`, paint, line, dash, style: entry.style, symbol };
+    return {
+      name: entry.name, path: `${entry.path}.name`, color: entry.color, colorPath: entry.path, byValue: encodingOf(entry) !== undefined,
+      line, dash, style: entry.style, symbol,
+    };
   });
 }
 
@@ -249,23 +266,17 @@ function unknownSystem(chart: never): never {
   throw new Error(`Unknown chart system: ${String((chart as { system?: unknown }).system)}`);
 }
 
-/**
- * Draws a chart's legend inside `rect`, and returns the room it leaves. It shows the entries, less those of
- * series coloured by value, then the colour axis, then a "no value" swatch where some cell has none. It stands at
- * the top by default with two or more items, or a colour axis, and is left out otherwise.
- */
-function drawLegend(drawing: Drawing, chart: CheckedChart, entries: readonly LegendEntry[], rect: Rect): Rect {
-  // Named entries are the series' data; other entries are series, less those coloured by value.
-  const encodings = listsNames(chart) ? [] : chart.series.map(encodingOf);
-  const shown = entries.filter((_, i) => encodings[i] === undefined);
-  const missing = encodings.some((encoding) => encoding?.missing);
-  const count = shown.length + (chart.color ? 1 : 0) + (missing ? 1 : 0);
-  const byDefault = count >= 2 || chart.color ? 'top' : 'none';
-  const { rest, draw } = placeLegend(drawing, rect, chart.legend, byDefault, (row) => [
-    ...shown.map((entry) => entryItem(drawing, entry, row)),
-    ...(chart.color ? [colorItem(drawing, chart.color, row)] : []),
-    ...(missing ? [noValueItem(drawing)] : []),
-  ]);
+/** Draws a chart's legend inside `rect`, and returns the room it leaves. */
+function drawLegend(drawing: Drawing, chart: CheckedChart, entries: readonly PaintedEntry[], rect: Rect): Rect {
+  const { color } = chart;
+  const { rest, draw } = placeEntries(
+    drawing, rect, chart.legend, entries.filter(({ byValue }) => !byValue), color ? [(row) => colorItem(drawing, color, row)] : [], lacksValues(chart),
+  );
   draw();
   return rest;
+}
+
+/** Whether some cell of a chart coloured by value has no value, which the legend then explains. */
+export function lacksValues({ series }: CheckedChart): boolean {
+  return (series as readonly CheckedSeries[]).some((entry) => encodingOf(entry)?.missing);
 }

@@ -11,7 +11,7 @@ import type { SeriesOf } from './validate.js';
 /**
  * The most words a word cloud places, set by time: laid out and written, 300 words took at most 317 ms
  * on an 800 × 600 chart in Node, Chromium, Firefox and WebKit. However long their names, placing them
- * is bounded besides by MAX_PLACING_STEPS (word-cloud.ts).
+ * is bounded besides by MAX_PLACING_STEPS (drawing.ts).
  */
 const MAX_WORDS = 300;
 /**

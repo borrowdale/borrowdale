@@ -5,9 +5,8 @@ import { cos, sin } from '@borrowdale/core/math';
 import type { TextAnchor, TextBaseline } from '@borrowdale/text';
 import type { CheckedAxis, CheckedBandAxis, CheckedLinearAxis } from './check-axis.js';
 import type { Drawing, Extent } from './drawing.js';
-import { aChart, assertRoom, BAND_PADDING, GAP, TICK, type Rect } from './frame.js';
+import { BAND_PADDING, GAP, hasRoom, NO_PLOT, TICK, type NoRoom, type Rect } from './frame.js';
 import { GRID, GRID_WIDTH, INK } from './palette.js';
-import { fail } from './read.js';
 import { bandScale, place, type BandScale, type PlacedScale, type Scale } from './scale.js';
 
 /** A cartesian chart's axes: the x axis, the y axis and the second y axis. */
@@ -57,12 +56,15 @@ export function placeAxis(scaled: ScaledAxis, plot: [number, number], data: [num
 }
 
 type Side = 'bottom' | 'left' | 'right';
+const SIDE_OF: Record<AxisKey, Side> = { x: 'bottom', y: 'left', y2: 'right' };
 
 /** An axis as drawn at one side of the plot: its labels, measured once. */
 export interface Guide {
   side: Side;
   key: AxisKey;
   axis: CheckedAxis;
+  /** Drawn as its line alone: another panel of the figure shows the labels, ticks and title of the scale they share. */
+  bare: boolean;
   /** Tick labels of a linear axis, or the categories of a band axis. */
   labels: readonly string[];
   /** How far its labels reach out from the axis, beyond the tick and the gap. */
@@ -90,11 +92,10 @@ export interface Reserve {
 }
 
 export function reserveFor([below, ...sides]: Guides): Reserve {
-  const shown = sides.filter((side) => !side.axis.hidden);
   return {
-    bottom: below.axis.hidden ? 0 : below.depth,
-    up: Math.max(0, ...shown.map((side) => side.ends.up)),
-    down: Math.max(0, ...shown.map((side) => side.ends.down)),
+    bottom: below.depth,
+    up: Math.max(0, ...sides.map((side) => side.ends.up)),
+    down: Math.max(0, ...sides.map((side) => side.ends.down)),
   };
 }
 
@@ -106,20 +107,21 @@ const NO_ENDS: Extent = { left: 0, right: 0, up: 0, down: 0 };
  * half their width past the ends below the plot, and half a line beside it, while a band axis' sit
  * inside. Rotated labels take their rotated bounds. Every label's tick is within the plot, so the
  * plot leaves room past its ends for the furthest any label reaches either way: the most a label may
- * need, which leaves room to spare for all but the end ones.
+ * need, which leaves room to spare for all but the end ones. A `bare` axis has no labels and takes no room.
  */
 export function guide(
-  side: Side,
   key: AxisKey,
   scaled: ScaledAxis,
   drawing: Drawing,
   line: number,
+  bare: boolean,
 ): Guide {
   const axis: CheckedAxis = scaled.axis;
+  const side = SIDE_OF[key];
+  if (axis.hidden || bare) return { side, key, axis, bare, labels: [], reach: 0, room: 0, ends: NO_ENDS, halves: [], style: {}, depth: 0 };
   const labels = scaled.type === 'band' ? scaled.axis.categories : scaled.scale.labels;
   const angle = axis.labelAngle;
   const [first, last] = [labels[0] ?? '', labels.at(-1) ?? ''];
-  const shown = (ends: Extent): Extent => (axis.hidden ? NO_ENDS : ends);
   if (angle === 0) {
     const widest = Math.max(0, ...labels.map((label) => drawing.width(label)));
     const reach = side === 'bottom' ? line : widest;
@@ -132,7 +134,7 @@ export function guide(
     const room = SIDES[side].room(widest, line);
     const halves = labels.map((label) => (side === 'bottom' ? drawing.width(label) / 2 : line / 2));
     const depth = depthOf(reach, axis, line);
-    return { side, key, axis, labels, reach, room, ends: shown(ends), halves, style: {}, depth };
+    return { side, key, axis, bare, labels, reach, room, ends, halves, style: {}, depth };
   }
   const style = labelStyle(side, angle);
   const extents = labels.map((label) => drawing.extent(label, style));
@@ -159,7 +161,7 @@ export function guide(
   const halves = extents.map((extent) =>
     side === 'bottom' ? Math.max(extent.left, extent.right) : Math.max(extent.up, extent.down),
   );
-  return { side, key, axis, labels, reach, room, ends: shown(ends), halves, style, depth: depthOf(reach, axis, line) };
+  return { side, key, axis, bare, labels, reach, room, ends, halves, style, depth: depthOf(reach, axis, line) };
 }
 
 /** How a rotated label is anchored at its tick: ending there on the left of it, starting there on the right. */
@@ -270,6 +272,7 @@ export function drawGuide(
   const ink = { stroke: INK, strokeWidth: 1 };
   const label = (at: number) => ({ ...rules.label(plot, at), ...guide.style });
   drawing.push(drawing.outline(lineShape(rules.edge(plot)), ink, ['axis', key]));
+  if (guide.bare) return;
   if (placed.type === 'linear') {
     const { scale, axis: { ticks } } = placed;
     const shown = new Set(scale.labelled(room, scale.at));
@@ -314,30 +317,30 @@ const LABEL_ROUNDING = 0.005;
  * The plot narrowed so that the end labels of `guide`, a flat band axis, stay inside `rect`. Band labels are
  * centred on their bands, so the first and last shown can reach past the ends of the axis. Each time
  * the plot is narrowed by what they still reach out, which narrows the bands and moves the labels out
- * again, but by less, until they fit. Labels that never fit throw; a lone label wider than the chart
- * leaves no room for the plot first, which throws that instead.
+ * again, but by less, until they fit. `lacks` says what there is no room for: the labels, where they never
+ * fit, or the plot, where a lone label wider than the chart uses up its room before that.
  */
-export function fitBandEnds(plot: Rect, guide: Guide, rect: Rect, chart: { width: number; height: number }): Rect {
+export function fitBandEnds(plot: Rect, guide: Guide, rect: Rect): { plot: Rect; lacks: NoRoom | undefined } {
   const { axis, labels, halves, room, side } = guide;
   // Rotated labels already reserve their whole reach past the ends, as `ends`.
-  if (axis.type !== 'band' || axis.hidden || axis.labelAngle !== 0) {
-    return plot;
+  if (axis.type !== 'band' || labels.length === 0 || axis.labelAngle !== 0) {
+    return { plot, lacks: undefined };
   }
   const [start, end] = side === 'bottom' ? (['left', 'right'] as const) : (['top', 'bottom'] as const);
   let fitted = plot;
   for (let refit = 0; refit <= MAX_REFITS; refit++) {
-    assertRoom(fitted, chart.width, chart.height);
+    if (!hasRoom(fitted)) return { plot: fitted, lacks: NO_PLOT };
     const bands = bandScale(labels.length, [fitted[start], fitted[end]], BAND_PADDING, axis.weights);
     const last = shownBands(bands, labels.length, room, axis.weights !== undefined).at(-1)!;
     const center = (i: number): number => bands.start(i) + bands.width(i) / 2;
     const before = rect[start] - (center(0) - halves[0]!);
     const after = center(last) + halves[last]! - rect[end];
     if (before <= LABEL_ROUNDING && after <= LABEL_ROUNDING) {
-      return fitted;
+      return { plot: fitted, lacks: undefined };
     }
     fitted = { ...fitted, [start]: fitted[start] + Math.max(0, before), [end]: fitted[end] - Math.max(0, after) };
   }
-  return fail('', `${aChart(chart.width, chart.height)} leaves no room for the end labels of ${axis.path}`);
+  return { plot: fitted, lacks: `the end labels of ${axis.path}` };
 }
 
 /**

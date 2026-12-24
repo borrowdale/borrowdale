@@ -3,6 +3,7 @@
 Hand-drawn charts for SVG and canvas. A chart is plain data, so it can come straight from JSON;
 `layoutChart` measures every label, picks scales and ticks and draws every stroke with no DOM, and
 the result is the same on the server and in the browser, down to the byte.
+[`layoutPanels`](#several-charts-in-one-figure) draws several charts as one figure, with their plots lined up.
 
 ```sh
 npm install @borrowdale/charts @borrowdale/text
@@ -425,7 +426,7 @@ closing prices directly. Volume takes one number a session.
 | `renko`, `pointFigure` | Close-based price boxes start at the first close. Supply positive `boxSize`. Renko reverses after two boxes. Point-and-figure starts a new column after `reversal` boxes, 1 to 100 (default 3). Up to 4,000 boxes per series. |
 | `sma`, `ema`, `bollinger` | Use a trailing `period` of 1 to 1,000 sessions (default 20). EMA starts at the first full-window mean. Bollinger bands show two population standard deviations around the rolling mean. |
 | `macd`, `rsi` | MACD uses 12- and 26-session EMAs with a dashed 9-session signal line and difference histogram. Wilder RSI uses `period` changes (default 14) and reports 50 when the smoothed gain and loss are both zero. |
-| `volume` | A hatched bar from 0 for what was traded in each session, 0 or more. A session without trades is a line on 0, which the x axis covers where it crosses there. Volumes and prices share no scale, so draw them on charts of their own. |
+| `volume` | A hatched bar from 0 for what was traded in each session, 0 or more. A session without trades is a line on 0, which the x axis covers where it crosses there. Volumes and prices share no scale, so draw them on charts of their own, which [one figure](#several-charts-in-one-figure) can line up over the same sessions. |
 | `control` | An individuals control chart shows measurements, with their mean and limits as dashed lines in the axis colour. The limits lie three times the mean moving range divided by 1.128 above and below the mean. It needs at least two measurements. |
 
 Every point a statistical series draws counts toward the chart-wide point budget, as its observations do.
@@ -1469,6 +1470,120 @@ its strokes when other data change.
 What `@borrowdale/geo` draws its maps with is in `@borrowdale/charts/internal`. It is not public API and can
 change in any release.
 
+## Several charts in one figure
+
+`layoutPanels` lays out a figure: 1 to 100 charts in a grid, each in a panel of its own. The plots of the panels in a
+column, the areas inside their axes, start and end at the same x, and those in a row at the same y, whatever room their
+labels take. It takes the same `{ font }` as `layoutChart`, and returns a layout for the same three renderers.
+
+```js
+import { layoutPanels, toSvgChart } from '@borrowdale/charts';
+import { excalifontFiles } from '@borrowdale/text/excalifont-files';
+
+const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const figure = layoutPanels({
+  width: 640,
+  height: 420,
+  title: 'A week in two shops',
+  rows: [2, 1],
+  share: { x: 'column' },
+  panels: [
+    {
+      axes: { x: { type: 'band', categories: days }, y: { type: 'linear', title: 'Visits' } },
+      series: [
+        { type: 'line', name: 'North', data: [120, 132, 101, 134, 190] },
+        { type: 'line', name: 'South', data: [220, 182, 191, 234, 290] },
+      ],
+    },
+    {
+      row: 1,
+      axes: { x: { type: 'band', categories: days }, y: { type: 'linear', title: 'Sales', format: { suffix: 'k' } } },
+      series: [
+        { type: 'bar', name: 'North', data: [1.2, 1.4, 0.9, 1.5, 2.2] },
+        { type: 'bar', name: 'South', data: [2.1, 1.7, 1.8, 2.4, 3.1] },
+      ],
+    },
+  ],
+});
+
+const svg = toSvgChart(figure, { fontFiles: excalifontFiles });
+```
+
+This draws lines over bars for the same days. The days are written once, under the bars, and each shop has one colour
+and one entry in the legend.
+
+| Option | Default | |
+|---|---|---|
+| `width`, `height`, `title`, `legend`, `seed`, `fontSize`, `style` | as for a chart | for the whole figure: a panel takes no `width`, `height`, `seed` or `fontSize` of its own |
+| `panels` | required | 1 to 100 panels, as below |
+| `columns`, `rows` | equal shares, for as many as the panels use | how the room left for the plots is divided between the columns, or the rows: 1 to 100 numbers, each 0.000001 to 1,000,000. With `rows: [3, 1]` the plots above are three times as high. A panel past the last one is an error |
+| `gap` | 12 | the room between two panels, 0 to 1,000 units |
+| `share` | none | `x`: `column` or `all`; `y`: `row` or `all`; `color`: `all`; see [shared scales](#shared-scales) |
+
+A panel is a chart's `axes`, `annotations`, `colorAxis`, `series` and `style`, with these options of its own. Its `style`
+lies over the figure's. Any chart can be a panel; one without x and y axes, such as a pie, fills its cells.
+
+| Option of a panel | Default | |
+|---|---|---|
+| `column`, `row` | 0 | where it starts, counted from 0 |
+| `columnSpan`, `rowSpan` | 1 | how many columns and rows it takes |
+| `title` | none | written above its plot, in the size of its labels, and cut short to the width of the plot |
+| `legend` | its names are listed | only `none`: keeps its names out of the figure's legend, unless another panel lists them; its colour scale stays in it |
+
+Two panels in one cell are an error, and an empty cell is not. A panel's strokes also depend on its place, so that
+similar panels do not wobble alike; the panel at column 0, row 0 has the figure's `seed`.
+
+### Shared scales
+
+Without `share` every panel has scales and labels of its own. Panels that share an axis show one scale over the data of all
+of them, so equal values stand at the same place in plots of the same length:
+
+- `x: 'column'` for the panels that take exactly the same columns, and `y: 'row'` for those that take exactly the same rows;
+- `all` for every panel with x and y axes. The ticks then suit the shortest of the plots.
+
+A panel leaves out the labels, the tick marks and the title of a shared x axis if a panel below it shows them for the same
+columns, and those of a shared y axis if a panel on its left shows them for the same rows. It keeps the line and the
+gridlines. A `y2` axis is never shared: it has its own scale and labels in every panel.
+
+`min`, `max`, `step`, `ticks`, `title`, `format` and `labelAngle` can be given in one of the panels, and then hold for all of
+them. Given in several, they must be the same. `type`, `categories`, `weights`, `percent` and `baseline` must be the same in
+every panel. `grid` and `hidden` are each panel's own. An error names both places:
+
+```
+Invalid chart: panels[1].axes.x.min is -5, but panels[0].axes.x.min is 0: they share one scale
+```
+
+`color: 'all'` gives all panels with series coloured by value one scale. An option of `colorAxis` can be given in one of
+them, and then holds for all; given in several, it must be the same. Series whose values need different scales, such as a
+horizon and a plain heatmap, cannot share one.
+
+**Without `color: 'all'`, the same colour can stand for different values in two panels.** So where a figure with a legend has
+several colour scales, each `colorAxis` needs a `title`. Bubble sizes and the lengths of arrows and spikes always follow the
+values of their own panel, and cannot be compared between panels. The swatches of a colour scale are drawn in the figure's
+`style`, not in that of the panel.
+
+### Names and colours
+
+A name, of a series or of anything else the legend lists, such as a slice, has one colour and hatching in every panel. It
+stands in the legend once, drawn as in the first panel that lists it. A `color` given in one panel holds in all of them. Two
+different ones are an error, as is a `style` whose `stroke` or `fill` for a name differs between panels. The palette's 28
+pairs are for the whole figure. A word cloud writes a name in the text colour of the same hue, and there are seven of those:
+a name of a word cloud that comes after the figure's first seven names without a `color` needs one.
+
+### Limits of a figure
+
+All panels of a figure together have these limits of one chart: 100,000 data points; the budgets of drawing work, of
+placing words, of dividing Voronoi treemaps, of filling in fields and of tracing contours; and the most data labels,
+text, and colours and dashes. About 5,000 dots of any size use up the drawing work. The axes of all panels list at most
+10,000 categories and ticks together, as measuring their labels is work that no budget sees: 100 panels with 10,000
+labels of 100 characters were laid out within 0.6 seconds of processor time in Node 24. The ticks that a `step` makes
+count too, on x and y axes that show their labels.
+
+The other [limits of a chart](#errors-and-limits) hold for each panel, such as 100 series, 300 words, and 300 nodes of a
+network, whose layout no budget counts. So a figure can take longer than any one chart: the slowest found, 100 contours
+beside a Voronoi treemap, a word cloud and 90 networks, took about three times as long as the contours alone, the
+slowest chart. If you draw figures from people you do not trust, limit the number of panels too.
+
 ## Rendering
 
 | Function | Output | Needs |
@@ -1479,12 +1594,13 @@ change in any release.
 
 A layout's `width`, `height`, `title`, `family`, `labels` and `missing` are as described here; its
 `nodes`, what the renderers draw, can change in any release, so draw a layout with the same version
-of `@borrowdale/charts` that made it. The renderers draw it as it is and do not check it again, so
-draw only layouts that `layoutChart` returned. The type declarations refer to DOM types (`Element`,
+of `@borrowdale/charts` that made it. Code of your own that walks the nodes has to step into those that hold others:
+`mark`, `clip` and `group`, which moves the nodes of a panel by its `x` and `y`. The renderers draw a layout as it is and
+do not check it again, so draw only layouts that `layoutChart` or `layoutPanels` returned. The type declarations refer to DOM types (`Element`,
 `SVGSVGElement`, `CanvasRenderingContext2D`), so TypeScript projects need `"dom"` in
 `compilerOptions.lib`, even when they only render on the server.
 
-The options of `layoutChart` and of the three renderers reject a name they do not take
+The options of `layoutChart`, of `layoutPanels` and of the three renderers reject a name they do not take
 (`Unknown option: "fontfiles"`), as `@borrowdale/core` and `@borrowdale/text` do; an option set to
 `undefined` counts as not set.
 
@@ -1517,10 +1633,13 @@ Unknown keys are errors too, so a misspelled option never goes unnoticed. Errors
 passed on with the same prefix.
 
 Each of these is an `InvalidChartError`, exported by the package, with the place as `path`
-(`series[2].data[5]`) and the rest of the message as `problem`. The class and `path` are stable;
-the wording of `problem`, and of every other message, is for people and can change in any release,
-so do not match on it in code. A chart too small for its parts has no single place in the spec, so
-its `path` is `''`, as is a legend too wide for its row where the spec leaves `legend` out:
+(`series[2].data[5]`) and the rest of the message as `problem`. The class and `path` are stable; the
+wording of `problem`, and of every other message, is for people and can change in any release, so do
+not match on it in code. In a figure of several charts, the place of anything in a panel starts with
+the panel (`panels[1].series[2].data[5]`), and a panel too small for its parts is itself the place
+(`panels[1]`). A second place in the message that names no panel, such as `axes.x.categories`, is in
+that same panel. A chart too small for its parts has no single place in the spec, so its `path` is
+`''`, as is a legend too wide for its row where the spec leaves `legend` out:
 
 ```
 Invalid chart: a 20 × 20 chart leaves no room for the plot after its title, legend and labels
@@ -1531,7 +1650,7 @@ Where a series' `maxLength` or `symbolSize` is what leaves the plot no room, the
 Otherwise it is the general error above, as can happen where only several together leave no room. The default length
 of vectors can take the room too, and is not named: give a smaller `maxLength`.
 
-The budgets below, of drawing, of placing words and of tracing contours, throw a plain `Error`.
+The budgets below throw a plain `Error`.
 
 A chart holds at most 100 series, 1,000 categories and 100,000 data points in all, and values
 within ±10¹⁵. Validation reserves each series' point count before copying its data and stops as
@@ -1579,6 +1698,9 @@ the slowest of 3 runs in Node 24, Chromium, Firefox and WebKit, 450 edges throug
 of 100 characters. A Voronoi treemap divides a parent among at most 100 children above 0, as each
 round clips every cell by every other. Its rounds run before the drawing budget below counts a stroke:
 20 branches of 98 leaves took 0.6 to 1.1 seconds in Node 24, measured at 800 × 600 and at 1600 × 1200.
+The rounds have a budget of their own, 20 million pairs of cells, which is what one chart can take: only a
+figure of several can pass it, and throws
+`Drawing too complex (more than 20000000 pairs of cells compared for Voronoi treemaps)`.
 Each node's values add up to 0 or to at least 1e-300, and a packed tree's largest value is at least
 1e-12, as circles are packed to within 1e-9: scale smaller values up, as only their proportions are
 drawn. The layouts work to d3-hierarchy's absolute tolerances, so values far below 1 are laid out less
@@ -1718,7 +1840,9 @@ of them 100 levels of random values. Samples are filled in, and levels traced, b
 a stroke. Filling in takes a time set by how many samples there are and how many places they fill, with
 either `interpolate`, hardly by how they lie. On a 1000 × 1000 chart, filled in to 300 columns and as
 many rows, a raster of 2,000 samples drew within 234 ms; the most a chart can fill in, 100 contour
-series of 999 samples each, drew within 7.2 seconds. Tracing has a budget of its own: for each band and
+series of 999 samples each, drew within 7.2 seconds. That is 9 million places, which only a figure of
+several charts can pass: it throws `Drawing too complex (more than 9000000 places filled in from samples)`.
+Tracing has a budget of its own: for each band and
 line it draws, and again for each level a filled contour writes, a series looks at every cell of its
 field, and a cell on the edge of the values, beside a gap too, counts as 20 looks. Past 100 million
 looks a chart throws `Drawing too complex (more than 100000000 cells traced for contours)`, reached
@@ -1922,6 +2046,9 @@ contour map of the fells around Borrowdale, isobars over a temperature raster, c
 of the nearest value from the same 70 samples, the density of the Palmer penguins by species, arrows
 showing how a pendulum's angle and speed change, the same fells as spikes, wind barbs along the pressure
 as a low passes Boston, and a garden plan with a hole for its pond.
+`packages/charts/test/golden/panels.json` holds 5 figures of several charts, rendered by
+`node apps/examples/panels.mjs`: prices over volume and an oscillator, a scatter with histograms along its
+edges, a scatterplot matrix, cities on one scale, and an overview that marks its detail.
 
 | Chart | Preparation and composition |
 |---|---|

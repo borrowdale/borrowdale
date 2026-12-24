@@ -36,24 +36,6 @@ const PLATE_PAD = 2;
 const MIN_LABEL_LENGTHS = 3;
 /** Where along its line a level's label is tried, in turn. */
 const LABEL_SPOTS = [1 / 2, 1 / 4, 3 / 4, 1 / 8, 3 / 8, 5 / 8, 7 / 8];
-/**
- * The most cells a chart's contours look at while they are traced, each counted again for every level, and one
- * on the edge of the values as several. Tracing runs before the drawing budget counts a stroke, and a level
- * can cross few cells or none.
- */
-const MAX_TRACED = 100_000_000;
-
-/** The cells a chart's contours have looked at, over all its series and their levels. */
-export class TracedCells {
-  #traced = 0;
-
-  /** Counts `cells` more, and fails the chart past MAX_TRACED. */
-  add(cells: number): void {
-    this.#traced += cells;
-    if (this.#traced > MAX_TRACED) throw new Error(`Drawing too complex (more than ${MAX_TRACED} cells traced for contours)`);
-  }
-}
-
 /** The levels a contour series draws, how each is written, and the colour of its line. */
 interface Levels {
   levels: readonly number[];
@@ -91,9 +73,9 @@ export function drawContour(context: XYContext, { entry }: PlacedOnXY<Contour>, 
   if (entry.dataLabels) context.levelLabels.push(() => drawLabels(context, entry, levels, longest));
 }
 
-/** The rings at a level, counted toward what the chart's contours may trace. */
-function ringsAt({ traced }: XYContext, contours: Contours, level: number): Corner[][] {
-  traced.add(contours.looks);
+/** The rings at a level, counted toward what contours may trace. */
+function ringsAt({ drawing }: XYContext, contours: Contours, level: number): Corner[][] {
+  drawing.tracing.take(contours.looks);
   return contours.rings(level);
 }
 

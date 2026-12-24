@@ -189,6 +189,21 @@ export function placeLegend(
   return { rest: { ...rect, bottom: rect.bottom - (height + GAP) }, draw };
 }
 
+/**
+ * Places the legend of a chart or a figure: its entries, then each colour scale, then a "no value" swatch where some
+ * cell has none. It stands at the top by default with two or more items, or a colour scale, and is left out otherwise.
+ */
+export function placeEntries(
+  drawing: Drawing, rect: Rect, given: LegendPosition | undefined, entries: readonly LegendEntry[], scales: readonly ((row: number) => LegendItem)[], missing: boolean,
+): PlacedLegend {
+  const count = entries.length + scales.length + (missing ? 1 : 0);
+  return placeLegend(drawing, rect, given, count >= 2 || scales.length > 0 ? 'top' : 'none', (row) => [
+    ...entries.map((entry) => entryItem(drawing, entry, row)),
+    ...scales.map((scale) => scale(row)),
+    ...(missing ? [noValueItem(drawing)] : []),
+  ]);
+}
+
 /** The items in rows from left to right, each as many as fit `room`. */
 function wrapped(items: readonly LegendItem[], room: number): LegendItem[][] {
   const rows: LegendItem[][] = [];

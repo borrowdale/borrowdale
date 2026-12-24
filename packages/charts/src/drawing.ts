@@ -7,7 +7,7 @@ import { fail } from './read.js';
 import type { ChartNode } from './types.js';
 import { rectangle, type Rect } from './frame.js';
 
-// Bounds the stroke engine's work for the whole chart: twice what one `sketch` call may do. Measured,
+// Bounds the stroke engine's work for a whole chart or figure: twice what one `sketch` call may do. Measured,
 // a work unit takes 0.4 to 2.3 µs depending on the fill, so this stays under about a second; 200
 // hachure-filled bars use about 130,000 units and 1,000 scatter points about 76,000.
 const MAX_OPERATIONS = 400_000;
@@ -22,6 +22,35 @@ const MAX_TEXT = 8_000_000;
 // a long colour and dash, would otherwise grow the output far past what its spec takes up. A gradient's
 // url(#…) replaces a path's colour only when the chart is rendered, so it is not counted here.
 const MAX_STYLE = 8_000_000;
+/**
+ * The most steps placing the words of word clouds may take, over every round of shrinking: each point of
+ * the spiral a word tries, each cell and word a check looks at (every placed word, for a check that
+ * falls back to testing them all), and each cell and point a placed word is filed in. Placing runs
+ * before the drawing budget counts a stroke, so it has a budget of its own, past which the chart fails
+ * as the drawing budget fails it. The slowest word clouds documented took 159 and 179 million steps, at
+ * most 1.3 and 1.2 seconds in Node, Chromium and WebKit and 2.0 and 1.7 in Firefox, a step about 5 to
+ * 13 ns. Other mixes of words, sizes and angles cost up to about twice that a step, though none of them
+ * reached the budget; the slowest word cloud found that the budget stopped took about 1.5 times as long
+ * as the first of those two, at most 3.2 seconds in Firefox. A much lower budget would stop the second
+ * of them with its two angles the other way round, at 183 million steps.
+ */
+const MAX_PLACING_STEPS = 200_000_000;
+/**
+ * The most cells that contours look at while they are traced, each counted again for every level, and one
+ * on the edge of the values as several. Tracing runs before the drawing budget counts a stroke, and a level
+ * can cross few cells or none.
+ */
+const MAX_TRACED = 100_000_000;
+/**
+ * The most places that contours and rasters fill in from samples: what the 100 series of one chart take on
+ * 300 columns and as many rows each. Two samples fill in as many places as a thousand.
+ */
+const MAX_FILLED = 9_000_000;
+/**
+ * The most pairs of cells that Voronoi treemaps compare as they divide their room, before a stroke is counted:
+ * what one chart can take, of 2,000 nodes with at most 100 to a parent, divided twice in each of 50 rounds.
+ */
+const MAX_COMPARED = 20_000_000;
 
 /** Distances from a point, in each direction. */
 export interface Extent {
@@ -50,31 +79,84 @@ export type SeedKey = readonly (string | number)[];
 /** What a drawing needs of the chart it is for. */
 type Drawn = Pick<CheckedChartBase, 'seed' | 'font' | 'fontSize' | 'style'>;
 
-/** Draws shapes and text for one chart, with one budget, and keeps every label it laid out. */
+/** The steps taken by work that the drawing budget does not see, and the most it may take. */
+export class Steps {
+  readonly #most: number;
+  readonly #what: string;
+  #taken = 0;
+
+  constructor(most: number, what: string) {
+    this.#most = most;
+    this.#what = what;
+  }
+
+  /** Counts `steps` more, and fails the drawing past the most. */
+  take(steps: number): void {
+    this.#taken += steps;
+    if (this.#taken > this.#most) throw new Error(`Drawing too complex (more than ${this.#most} ${this.#what})`);
+  }
+}
+
+/** What a drawing has used of its limits, and the text it has laid out and measured. */
+class Tally {
+  readonly budget = new Budget(MAX_OPERATIONS);
+  readonly placing = new Steps(MAX_PLACING_STEPS, 'steps placing words');
+  readonly tracing = new Steps(MAX_TRACED, 'cells traced for contours');
+  readonly filling = new Steps(MAX_FILLED, 'places filled in from samples');
+  readonly dividing = new Steps(MAX_COMPARED, 'pairs of cells compared for Voronoi treemaps');
+  placed = 0;
+  written = 0;
+  styled = 0;
+  readonly labels = new Set<string>();
+  readonly missing = new Set<string>();
+  // Measurements by their text and options: layout measures an axis' labels more than once as it
+  // fits the plot.
+  readonly widths = new Map<string, number>();
+  readonly extents = new Map<string, Extent>();
+}
+
+/** Draws shapes and text for one chart or one figure, with one budget, and keeps every label it laid out. */
 export class Drawing {
   readonly nodes: ChartNode[] = [];
   readonly #chart: Drawn;
-  readonly #budget = new Budget(MAX_OPERATIONS);
-  #placed = 0;
-  #written = 0;
-  #styled = 0;
-  readonly #labels = new Set<string>();
-  readonly #missing = new Set<string>();
-  // Measurements by their text and options: layout measures an axis' labels more than once as it
-  // fits the plot.
-  readonly #widths = new Map<string, number>();
-  readonly #extents = new Map<string, Extent>();
+  readonly #tally: Tally;
 
-  constructor(chart: Drawn) {
+  constructor(chart: Drawn, tally = new Tally()) {
     this.#chart = chart;
+    this.#tally = tally;
+  }
+
+  /** A drawing of its own for another chart of the same figure: the limits, labels and measured text are the figure's. */
+  beside(chart: Drawn): Drawing {
+    return new Drawing(chart, this.#tally);
+  }
+
+  /** The steps that placing words has taken. */
+  get placing(): Steps {
+    return this.#tally.placing;
+  }
+
+  /** The cells that tracing contours has looked at. */
+  get tracing(): Steps {
+    return this.#tally.tracing;
+  }
+
+  /** The places that contours and rasters have filled in from samples. */
+  get filling(): Steps {
+    return this.#tally.filling;
+  }
+
+  /** The pairs of cells that Voronoi treemaps have compared. */
+  get dividing(): Steps {
+    return this.#tally.dividing;
   }
 
   get labels(): string[] {
-    return [...this.#labels];
+    return [...this.#tally.labels];
   }
 
   get missing(): string[] {
-    return [...this.#missing];
+    return [...this.#tally.missing];
   }
 
   /** The chart's font size: text is written at it unless given another. */
@@ -91,7 +173,7 @@ export class Drawing {
   /** How wide `text` is drawn. */
   width(text: string, fontSize = this.#chart.fontSize): number {
     return remembered(
-      this.#widths,
+      this.#tally.widths,
       `${fontSize}|${text}`,
       () => measureText(text, { font: this.#chart.font, fontSize }).width,
     );
@@ -117,7 +199,7 @@ export class Drawing {
 
   #sketch(shape: Shape, style: SketchStyle, key: SeedKey): SketchNode {
     const seed = [this.#chart.seed, ...key].map((part) => `${String(part).length}:${part}`).join('');
-    const drawn = sketch(shape, { ...style, seed }, this.#budget);
+    const drawn = sketch(shape, { ...style, seed }, this.#tally.budget);
     for (const path of drawn.paths) {
       this.#style(path);
     }
@@ -125,8 +207,8 @@ export class Drawing {
   }
 
   #style(path: SketchPath): void {
-    this.#styled += escapedLength(path.stroke) + escapedLength(path.fill) + (path.strokeLineDash?.join(' ').length ?? 0);
-    if (this.#styled > MAX_STYLE) {
+    this.#tally.styled += escapedLength(path.stroke) + escapedLength(path.fill) + (path.strokeLineDash?.join(' ').length ?? 0);
+    if (this.#tally.styled > MAX_STYLE) {
       throw new Error(`Drawing too complex (more than ${MAX_STYLE} characters of colours and dashes)`);
     }
   }
@@ -154,7 +236,7 @@ export class Drawing {
    */
   extent(text: string, options: Omit<TextOptions, 'x' | 'y'>): Extent {
     const fontSize = options.fontSize ?? this.#chart.fontSize;
-    return remembered(this.#extents, JSON.stringify([{ ...options, fontSize }, text]), () => {
+    return remembered(this.#tally.extents, JSON.stringify([{ ...options, fontSize }, text]), () => {
       const { x, y, width, height } = textBounds(
         layoutText(text, { ...options, x: 0, y: 0, font: this.#chart.font, fontSize }),
       );
@@ -166,9 +248,9 @@ export class Drawing {
     const fontSize = options.fontSize ?? this.#chart.fontSize;
     const layout = layoutText(text, { ...options, font: this.#chart.font, fontSize });
     this.#write(layout.text);
-    this.#labels.add(layout.text);
+    this.#tally.labels.add(layout.text);
     for (const missing of layout.missing) {
-      this.#missing.add(missing);
+      this.#tally.missing.add(missing);
     }
     return { kind: 'text', text: layout, fill: INK };
   }
@@ -239,14 +321,14 @@ export class Drawing {
   }
 
   #place(): void {
-    if (++this.#placed > MAX_PLACED) {
+    if (++this.#tally.placed > MAX_PLACED) {
       throw new Error(`Drawing too complex (more than ${MAX_PLACED} data labels, text marks and images)`);
     }
   }
 
   #write(text: string): void {
-    this.#written += escapedLength(text);
-    if (this.#written > MAX_TEXT) {
+    this.#tally.written += escapedLength(text);
+    if (this.#tally.written > MAX_TEXT) {
       throw new Error(`Drawing too complex (more than ${MAX_TEXT} characters of labels and tooltips)`);
     }
   }
@@ -257,7 +339,7 @@ export class Drawing {
 
   /** Path data `d` scaled to fit, keeping its proportions, centred in the box; the work counts against this drawing. */
   fitPath(d: string, x: number, y: number, width: number, height: number): { d: string; box: FitBox } {
-    return fitPath(d, { x, y, width, height }, this.#budget);
+    return fitPath(d, { x, y, width, height }, this.#tally.budget);
   }
 
   /** `nodes`, cut to the box: the part of them outside it is not drawn. */

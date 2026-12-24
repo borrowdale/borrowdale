@@ -1,7 +1,7 @@
 import { pageTitle, route } from './pages';
 import { docs } from './documents';
 import { findExample } from './editor';
-import { examples, type Category } from './gallery';
+import { categoryInfo, examples } from './gallery';
 import { localPath, examplePath } from './routing';
 import { findStory } from './stories';
 import { escape } from './drawing';
@@ -27,7 +27,7 @@ const descriptions: Record<string, string> = {
     'BorrowdaleJS text API: measure and lay out Excalifont lettering, identify missing glyphs, and render text in SVG or Canvas.',
   '/docs/fills/':
     'BorrowdaleJS fill API: generate repeatable hand-drawn line, cross-hatch and circle patterns for SVG backgrounds.',
-  '/playground/': `Explore ${examples.length} editable BorrowdaleJS examples covering charts, maps, shapes, text, patterns and native HTML component recipes.`,
+  '/playground/': `Explore ${examples.length} editable BorrowdaleJS examples covering charts, figures of several charts, maps, shapes, text, patterns and native HTML component recipes.`,
   '/examples/':
     'Explore complete BorrowdaleJS dashboards and data stories built on open datasets, from World Bank and USGS data to NASA and EIA records. Every chart includes its code.',
   '/examples/world/':
@@ -59,14 +59,6 @@ export function checkOrigin(origin: string) {
     throw new Error('SITE_ORIGIN must be an HTTPS origin without credentials, path, query or fragment.');
   return url;
 }
-const kinds: Record<Category, string> = {
-  charts: 'Chart',
-  maps: 'Map',
-  shapes: 'Shape',
-  text: 'Text',
-  patterns: 'Pattern',
-  components: 'UI recipe',
-};
 const titleCase = (name: string) => name.replaceAll('-', ' ').replace(/^./, (c) => c.toUpperCase());
 export function metadata(
   path: string,
@@ -81,13 +73,13 @@ export function metadata(
     clean === '/'
       ? 'Hand-drawn charts and graphics'
       : example
-        ? `${titleCase(example.name)} · ${kinds[example.category]} example`
+        ? `${titleCase(example.name)} · ${categoryInfo[example.category].kind} example`
         : pageTitle(path);
   const title = `${name} — BorrowdaleJS`;
   const description = missing
     ? 'This BorrowdaleJS page could not be found. Browse the documentation, playground or complete examples.'
     : example
-      ? `Edit the ${example.name.replaceAll('-', ' ')} ${example.category} example with BorrowdaleJS. Change JavaScript and see the live SVG or HTML preview.`
+      ? `Edit the ${example.name.replaceAll('-', ' ')} ${categoryInfo[example.category].described} example with BorrowdaleJS. Change JavaScript and see the live SVG or HTML preview.`
       : (descriptions[clean] ?? findStory(clean)?.description ?? 'Explore BorrowdaleJS documentation and examples.');
   let canonical: string | undefined;
   if (origin) {

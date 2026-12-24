@@ -58,13 +58,7 @@ export interface Scale {
  * fixed `min` or `max` is an end, and data beyond it is an error, for every kind.
  */
 export function scaleOf(axis: CheckedLinearAxis, extent: [number, number], length: number): Scale {
-  const [lo, hi] = extent;
-  if (axis.min !== undefined && lo < axis.min) {
-    fail(`${axis.path}.min`, `is ${writtenOn(axis.kind, axis.min)}, but the data reach ${writtenOn(axis.kind, lo)}`);
-  }
-  if (axis.max !== undefined && hi > axis.max) {
-    fail(`${axis.path}.max`, `is ${writtenOn(axis.kind, axis.max)}, but the data reach ${writtenOn(axis.kind, hi)}`);
-  }
+  assertWithin(axis, extent);
   switch (axis.kind) {
     case 'linear':
       return linearScale(axis, extent, length);
@@ -97,6 +91,16 @@ function rankScale(axis: CheckedLinearAxis, [, highest]: [number, number]): Scal
     fraction: (value) => (domain[1] - value) / (domain[1] - domain[0]),
     labelled: (room, at) => keptApart(ticks, room, at),
   };
+}
+
+/** Fails when data pass an end of the axis that is fixed. */
+export function assertWithin(axis: CheckedLinearAxis, [lo, hi]: [number, number]): void {
+  if (axis.min !== undefined && lo < axis.min) {
+    fail(`${axis.path}.min`, `is ${writtenOn(axis.kind, axis.min)}, but the data reach ${writtenOn(axis.kind, lo)}`);
+  }
+  if (axis.max !== undefined && hi > axis.max) {
+    fail(`${axis.path}.max`, `is ${writtenOn(axis.kind, axis.max)}, but the data reach ${writtenOn(axis.kind, hi)}`);
+  }
 }
 
 /**

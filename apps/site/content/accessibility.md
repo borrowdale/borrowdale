@@ -16,6 +16,8 @@ SVG output gives each chart a title, and each bar and point a `<title>` with its
 
 Missing values are supported only where documented for the series type. For example, a line can use `null` to create a gap, while radar values must be nonnegative numbers. A heatmap or calendar cell with a `null` value, or a calendar day without one, is drawn as an outline and the legend adds a "no value" swatch, so it never takes the colour of the lowest value. A `null` in a contour's or a raster's grid is left empty, with no swatch, so say in the text what a gap means. Do not replace missing observations with zero just to draw them.
 
+In a figure of several charts, say in the text what each chart shows and how they belong together, and give a data table for each of them. The drawing has one accessible name, the figure's title: a chart's own title is drawn, but is not part of that name. Charts whose scales are not shared can make different values look alike: share the scales, or say that they differ.
+
 Cells coloured by value carry their values in colour alone. Turn on `dataLabels` where a heatmap's exact values matter, or give the data alongside the chart.
 
 A word cloud shows a word's group by its colour alone: its words carry no hatching, and the group is named only in each word's tooltip. Some of its colours come close for readers with colour blindness, so where the groups matter, name them in the text or give the data alongside the chart.

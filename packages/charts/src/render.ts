@@ -65,9 +65,16 @@ function nodeToSvg(node: ChartNode, resources: SvgResources): string {
     case 'clip':
       return svgElement('g', clipAttributes(node, resources),
         node.nodes.map((child) => nodeToSvg(child, resources)).join(''));
+    case 'group':
+      return svgElement('g', { transform: moved(node) }, node.nodes.map((child) => nodeToSvg(child, resources)).join(''));
     default:
       return unknownNode(node);
   }
+}
+
+/** The transform that moves a group's nodes, in either SVG output. */
+function moved({ x, y }: Extract<ChartNode, { kind: 'group' }>): string {
+  return `translate(${x} ${y})`;
 }
 
 /**
@@ -125,6 +132,13 @@ function appendNodes(parent: Element, nodes: readonly ChartNode[], resources: Sv
         parent.appendChild(group);
         break;
       }
+      case 'group': {
+        const group = parent.ownerDocument.createElementNS(SVG_NS, 'g');
+        group.setAttribute('transform', moved(node));
+        appendNodes(group, node.nodes, resources);
+        parent.appendChild(group);
+        break;
+      }
       default:
         unknownNode(node);
     }
@@ -173,6 +187,12 @@ function drawNodes(context: CanvasRenderingContext2D, nodes: readonly ChartNode[
         context.beginPath();
         context.rect(node.box.x, node.box.y, node.box.width, node.box.height);
         context.clip();
+        drawNodes(context, node.nodes, images);
+        context.restore();
+        break;
+      case 'group':
+        context.save();
+        context.translate(node.x, node.y);
         drawNodes(context, node.nodes, images);
         context.restore();
         break;

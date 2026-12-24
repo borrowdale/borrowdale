@@ -4,7 +4,7 @@ BorrowdaleJS separates drawing layout from browser rendering. The package refere
 
 ## SVG
 
-`layoutChart(spec)` is DOM-free. `toSvgChart(layout, { fontFiles: excalifontFiles })` produces an SVG string with the font data needed for its labels. Insert the SVG into a container in your application, or call `render(svg)` in the website playground.
+`layoutChart(spec)` is DOM-free. `layoutPanels(spec)` does the same for [several charts in one figure](../../../packages/charts/README.md#several-charts-in-one-figure), for the same renderers. `toSvgChart(layout, { fontFiles: excalifontFiles })` produces an SVG string with the font data needed for its labels. Insert the SVG into a container in your application, or call `render(svg)` in the website playground.
 
 SVG scales with its view box. Keep its aspect ratio when sizing the containing element. Use a title and useful series names so generated labels describe the data.
 

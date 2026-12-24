@@ -1,7 +1,6 @@
 import statisticalCases from '../../examples/statistical-cases.json';
 import { afterEach, beforeAll, describe, it, expect } from 'vitest';
 import { examples, categories, gallery, galleryState, chartExamples, chartTag } from '../src/gallery';
-import { editorCode } from '../src/editor';
 import { pageHtml } from '../src/pages';
 import { executeExample } from '../src/playground-runtime';
 import { worldAt, countryValue, world, climate, quakes, median, dailyCounts } from '../src/data';
@@ -28,6 +27,12 @@ const galleryCharts = (name: string) =>
 const gallerySpec = (name: string) => chartExamples.find((example) => example.name === name)?.spec;
 // The tag the gallery gives the chart example of this name.
 const galleryTag = (name: string) => galleryCharts(name)[0]?.tag;
+// The path data and the texts of a drawing, in order: its ids differ between two drawings on one page, and
+// the collection writes lettering in its own ink, so ids and fills are left out.
+const drawn = (svg: string) =>
+  [...svg.matchAll(/<path[^>]* d="([^"]+)"|<text([^>]*)>(.*?)<\/text>/g)].map(([, path, placed, text]) => path ?? `${placed!.replace(/ fill="[^"]*"/, '')}>${text}`);
+const recipes = examples.filter(({ category }) => category === 'components');
+const besideDrawings = (html: string) => html.replace(/<svg[\s\S]*?<\/svg>/g, '');
 const BANDS = { type: 'band', categories: ['a', 'b'] };
 // An area series on each of `onAxes` (y by default), over `axes`.
 const areaOn = (axes: object, ...onAxes: string[]): ChartSpec =>
@@ -51,15 +56,14 @@ describe('gallery coverage and actual rendering', () => {
   it.each([['shapes', 'rectangle/outline/a'], ['patterns', 'lines/a'], ['maps', 'island-coast']])('re-sketches %s fixtures and keeps their editable code in sync', (category, name) => {
     const shape = examples.find((example) => example.category === category && example.name === name)!;
     const beforePreview = shape.render('svg');
-    const beforeCode = executeExample(editorCode(shape));
+    const beforeCode = executeExample(shape.code());
     reseed();
     const afterPreview = shape.render('svg');
-    const afterCode = executeExample(editorCode(shape));
-    const paths = (svg: string) => [...svg.matchAll(/<path[^>]* d="([^"]+)"/g)].map((match) => match[1]);
-    expect(paths(beforePreview).length).toBeGreaterThan(0);
-    expect(paths(afterPreview)).not.toEqual(paths(beforePreview));
-    expect(paths(afterCode)).not.toEqual(paths(beforeCode));
-    expect(paths(afterCode)).toEqual(paths(afterPreview));
+    const afterCode = executeExample(shape.code());
+    expect(drawn(beforePreview).length).toBeGreaterThan(0);
+    expect(drawn(afterPreview)).not.toEqual(drawn(beforePreview));
+    expect(drawn(afterCode)).not.toEqual(drawn(beforeCode));
+    expect(drawn(afterCode)).toEqual(drawn(afterPreview));
   });
 
   it('hides Re-sketch for fixed text glyphs but offers it for shapes', () => {
@@ -74,7 +78,7 @@ describe('gallery coverage and actual rendering', () => {
       const matches = examples.filter((example) => example.category === 'charts' && example.name === entry.name);
       expect(matches).toHaveLength(1);
       expect(chartExamples.find((example) => example.name === entry.name)!.spec).toEqual(entry.spec);
-      expect(executeExample(editorCode(matches[0]!))).toContain('<svg');
+      expect(executeExample(matches[0]!.code())).toContain('<svg');
     }
   });
 
@@ -172,12 +176,12 @@ describe('gallery coverage and actual rendering', () => {
   it.each([...timeCases, ...statisticalCases, ...gridCases, ...proportionCases, ...hierarchyCases, ...graphCases, ...parallelCases, ...fieldCases, ...storyExamples])('includes the $name composition in the editable gallery', ({ name, spec }) => {
     expect(galleryCharts(name)).toHaveLength(1);
     expect(gallerySpec(name)).toEqual(spec);
-    expect(executeExample(editorCode(galleryCharts(name)[0]!))).toContain('<svg');
+    expect(executeExample(galleryCharts(name)[0]!.code())).toContain('<svg');
   });
 
   it('ships image markers with embedded raster assets in gallery and editable code', () => {
     const example = examples.find((e) => e.name === 'image-markers')!;
-    for (const svg of [example.render('svg'), executeExample(editorCode(example))]) {
+    for (const svg of [example.render('svg'), executeExample(example.code())]) {
       expect(svg).toContain('data:image/png;base64,');
       expect(svg.match(/<use /g)).toHaveLength(3);
     }
@@ -187,20 +191,20 @@ describe('gallery coverage and actual rendering', () => {
   // 6 + 9 + 4 units, and a legend entry for each of the 3 teams, each drawn as the badge.
   it('draws every unit of the image unit chart as the badge, in the gallery and in its editable code', () => {
     expect(galleryCharts('image-units')[0]!.render('svg').match(/<use /g)).toHaveLength(22);
-    expect(executeExample(editorCode(galleryCharts('image-units')[0]!)).match(/<use /g)).toHaveLength(22);
-    expect(editorCode(galleryCharts('image-units')[0]!)).toContain('data:image/png;base64,');
+    expect(executeExample(galleryCharts('image-units')[0]!.code()).match(/<use /g)).toHaveLength(22);
+    expect(galleryCharts('image-units')[0]!.code()).toContain('data:image/png;base64,');
     expect(pageHtml('/playground/charts/image-units/')).toContain('image units');
   });
 
   it('repeats the badge along the pictorial bars, in the gallery and in its editable code', () => {
     expect(galleryCharts('image-pictorial-bar')[0]!.render('svg')).toContain('data:image/png;base64,');
-    expect(executeExample(editorCode(galleryCharts('image-pictorial-bar')[0]!))).toContain('<use ');
+    expect(executeExample(galleryCharts('image-pictorial-bar')[0]!.code())).toContain('<use ');
     expect(pageHtml('/playground/charts/image-pictorial-bar/')).toContain('image pictorial bar');
   });
 
   it('renders data labels beyond the axis tick labels', () => {
     const example = examples.find((e) => e.name === 'data-labels')!;
-    for (const svg of [example.render('svg'), executeExample(editorCode(example))]) {
+    for (const svg of [example.render('svg'), executeExample(example.code())]) {
       for (const value of [12, 24, 18, 9]) expect(svg).toContain(`>${value}</text>`);
     }
     expect(pageHtml('/playground/charts/data-labels/')).toContain('data labels');
@@ -222,7 +226,7 @@ describe('gallery coverage and actual rendering', () => {
     const output = example.render('svg');
     expect(output).not.toMatch(/NaN|Infinity|undefined/);
     expect(output.length).toBeGreaterThan(20);
-    expect(editorCode(example)).toContain('import ');
+    expect(example.code()).toContain('import ');
   });
   it('covers every supported drawing, chart and tile family', () => {
     expect(
@@ -614,10 +618,15 @@ describe('box charts', () => {
 });
 
 describe('interactive examples', () => {
-  it.each(examples)('$category: $name has executable playground code', (example) => {
-    const output = executeExample(editorCode(example));
+  it.each(examples)('$category: $name has playground code that draws what its card shows', (example) => {
+    const output = executeExample(example.code());
     expect(output).not.toMatch(/NaN|Infinity|undefined/);
     expect(output).toMatch(/<(svg|button|fieldset|div|details|label)/);
+    expect(drawn(output)).toEqual(drawn(example.render('svg')));
+  });
+  // Five of them draw nothing, so their markup is compared as well.
+  it.each(recipes)('$name has playground code with the markup of its card', (example) => {
+    expect(besideDrawings(executeExample(example.code()))).toBe(besideDrawings(example.render('svg')));
   });
   it('makes every visible card a single link without nested code controls', () => {
     galleryState.category = 'charts';

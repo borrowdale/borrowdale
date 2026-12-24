@@ -54,7 +54,7 @@ export const MAX_PAD_ANGLE = 10;
 export const MAX_CORNER_RADIUS = 1_000;
 /** The narrowest and widest a band axis' weights make a category, against the others. */
 export const MIN_WEIGHT = 0.000001;
-const MAX_WEIGHT = 1_000_000;
+export const MAX_WEIGHT = 1_000_000;
 
 /**
  * Degrees by which a sweep may pass a whole turn, or fall short of it, through rounding and still be
@@ -198,7 +198,10 @@ function readType(path: string, raw: unknown, types: readonly string[]): string 
 
 const CONTINUOUS_KEYS = { linear: LINEAR_KEYS, time: TIME_KEYS, log: LOG_KEYS, sqrt: SQRT_KEYS, rank: RANK_KEYS };
 
-export const CARTESIAN_KEYS = { band: ['type', 'categories', 'weights', 'title', 'hidden', 'labelAngle'], ...CONTINUOUS_KEYS };
+const CARTESIAN_KEYS = { band: ['type', 'categories', 'weights', 'title', 'hidden', 'labelAngle'], ...CONTINUOUS_KEYS };
+
+/** An x or y axis. */
+export const checkXYAxis = checkAxis(CARTESIAN_KEYS, true);
 
 /** The second value axis, on the right: continuous, but never time. */
 export const checkY2Axis = checkContinuousAxis({ linear: LINEAR_KEYS, log: LOG_KEYS, sqrt: SQRT_KEYS }, false);

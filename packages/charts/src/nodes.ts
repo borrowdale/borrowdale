@@ -18,6 +18,7 @@ function childrenOf(node: ChartNode): readonly ChartNode[] {
       return [];
     case 'mark':
     case 'clip':
+    case 'group':
       return node.nodes;
     default:
       return unknownNode(node);

@@ -10,6 +10,9 @@ export const BAND_PADDING = 0.2;
 /** The length of a tick mark. */
 export const TICK = 5;
 
+/** Room that differs by less than this is the same: far less than the hundredth of a unit that places are written to. */
+export const SAME_ROOM = 1e-6;
+
 /** A box in the chart, by its four edges. */
 export interface Rect {
   left: number;
@@ -59,10 +62,10 @@ export function assertRoom(rect: Rect, width: number, height: number): void {
 
 export const NO_PLOT = 'the plot after its title, legend and labels';
 /** What a chart can have no room for, in the words of its error. */
-export type NoRoom = typeof NO_PLOT | 'the labels of axes.radius';
+export type NoRoom = typeof NO_PLOT | 'the labels of axes.radius' | `the end labels of ${string}`;
 
 /** As far to each side as the furthest of `reaches`: all of them that the room for a plot depends on. */
-function furthest(reaches: readonly Readonly<Rect>[]): Rect {
+export function furthest(reaches: readonly Readonly<Rect>[]): Rect {
   const to = (side: keyof Rect): number => Math.max(0, ...reaches.map((reach) => reach[side]));
   return { left: to('left'), top: to('top'), right: to('right'), bottom: to('bottom') };
 }
@@ -98,10 +101,10 @@ function failRoom(width: number, height: number, what: NoRoom = NO_PLOT): never 
 }
 
 /**
- * A chart's size as a message names it, with the article its width is read with: "a 400 × 300
- * chart", "an 800 × 600 chart". A chart is at most 10,000 wide, so only a width read from eight,
- * eleven or eighteen takes "an".
+ * The size of a chart, or of a figure of several, as a message names it, with the article its width is
+ * read with: "a 400 × 300 chart", "an 800 × 600 figure". Either is at most 10,000 wide, so only a width
+ * read from eight, eleven or eighteen takes "an".
  */
-export function aChart(width: number, height: number): string {
-  return `${/^(?:8|1[18](?!\d))/.test(String(width)) ? 'an' : 'a'} ${width} × ${height} chart`;
+export function aChart(width: number, height: number, what: 'chart' | 'figure' = 'chart'): string {
+  return `${/^(?:8|1[18](?!\d))/.test(String(width)) ? 'an' : 'a'} ${width} × ${height} ${what}`;
 }

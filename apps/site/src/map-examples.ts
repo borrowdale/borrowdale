@@ -1,6 +1,7 @@
 import type { GeoJson, MapSpec, Topology } from '@borrowdale/geo';
 import mapCases from '../../../packages/geo/test/golden/corpus.json';
 import maps from '../../../packages/geo/test/golden/maps.json';
+import { seed } from './drawing';
 
 /** A map in the collection: the name of the map it draws, and the rest of its spec. */
 export type MapExample = { name: string; map: string; spec: Omit<MapSpec, 'map'> };
@@ -36,11 +37,11 @@ function written(map: GeoJson | Topology): string {
 // A pair of values a line, such as a region's id and its value: indented like the rest, each would take four lines.
 const pairs = (json: string): string => json.replace(/\[\s+("[^"]*"|-?[\d.]+),\s+(-?[\d.]+|null)\s+\]/g, '[$1, $2]');
 /**
- * The code of a map up to its `svg`: the country map is imported, as it holds thousands of positions, and an
+ * The code of a map in the playground: the country map is imported, as it holds thousands of positions, and an
  * invented one is written out.
  */
-export function mapCode({ map, spec }: MapExample, seed: string | number): string {
+export function mapCode({ map, spec }: MapExample): string {
   const imported = map === 'countries';
   const value = imported ? 'countries' : 'map';
-  return `import { layoutMap, toSvgChart } from '@borrowdale/geo';\n${imported ? "import { countries } from '@borrowdale/geo/countries-110m';\n" : ''}import { excalifontFiles } from '@borrowdale/text/excalifont-files';\n\n${imported ? '' : `const map = ${written(INVENTED[map]!)};\n\n`}const spec = ${pairs(JSON.stringify({ ...spec, seed }, null, 2))};\n\nconst svg = toSvgChart(layoutMap({ ...spec, map: ${value} }), { fontFiles: excalifontFiles });`;
+  return `import { layoutMap, toSvgChart } from '@borrowdale/geo';\n${imported ? "import { countries } from '@borrowdale/geo/countries-110m';\n" : ''}import { excalifontFiles } from '@borrowdale/text/excalifont-files';\n\n${imported ? '' : `const map = ${written(INVENTED[map]!)};\n\n`}const spec = ${pairs(JSON.stringify({ ...spec, seed }, null, 2))};\n\nconst svg = toSvgChart(layoutMap({ ...spec, map: ${value} }), { fontFiles: excalifontFiles });\nrender(svg);`;
 }

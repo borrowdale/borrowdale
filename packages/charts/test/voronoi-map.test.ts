@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '@borrowdale/core';
 import { Random } from '@borrowdale/core/internal';
+import { Steps } from '../src/drawing.js';
 import { polygonArea } from '../src/polygon.js';
 import { fixOverweighted, overweighted, voronoiMap, type Site } from '../src/voronoi-map.js';
 
@@ -11,7 +12,7 @@ const BUDGET = [1150, 420, 180, 140, 300, 160, 35, 60];
 /** The map of `values` in `polygon`, the plot unless given, from a generator seeded 1. */
 const mapOf = (values: readonly number[], polygon: readonly Point[] = PLOT) => {
   const random = new Random(1);
-  return voronoiMap(values, polygon, () => random.next());
+  return voronoiMap(values, polygon, () => random.next(), new Steps(Infinity, 'pairs'));
 };
 const areaOf = (cell: readonly Point[] | undefined) => (cell === undefined ? 0 : Math.abs(polygonArea(cell)));
 /** The cells' areas added up, as a share of the plot. */
