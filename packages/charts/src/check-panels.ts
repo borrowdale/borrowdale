@@ -85,7 +85,7 @@ export function checkPanels(spec: PanelsSpec, font: Font): CheckedPanels {
   shared.forEach(({ key, members }) => shareOptions(key, members.map((i) => given[i]!)));
   // Again with the ticks that panels now have from each other, before each chart reads its own.
   assertFewLabels(given);
-  const reserve = pointCounter();
+  const reserve = pointCounter('bring the figure to');
   const alone = given.map((panel): CheckedPanel => ({ ...panel, chart: checkPanelChart(panel, base, reserve, share) }));
   const panels = share.color ? shareColors(given, alone) : alone;
   if (base.legend !== 'none') assertTitledScales(panels);

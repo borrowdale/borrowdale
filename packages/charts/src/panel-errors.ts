@@ -6,37 +6,46 @@ import { InvalidChartError } from './read.js';
 export interface PanelSource {
   /** The panel's place: `panels[2]`. */
   path: string;
-  /** The options its chart has from elsewhere in the spec: where its chart would have them, and where the spec does. */
+  /**
+   * Where the spec gives the options that are not the chart's alone, by where the chart has them: those of an axis or
+   * of colours that it shares, its own among them, and the style it has from the figure.
+   */
   origins: Map<string, string>;
   /** The size of the figure, which a panel's chart has as its own. */
   figure: { width: number; height: number };
 }
 
 /**
- * Runs a step for a panel, naming the panel in any error of its chart. An option the chart has from elsewhere is
- * named where the spec gives it, with `where` saying which panel it does not suit, and a size that leaves no room
- * is the figure's.
+ * Runs a step for a panel, naming the panel in any error of its chart. A shared option is named where the spec
+ * gives it, and so is every other one that the problem is about or names in passing. Where only this panel's own
+ * content does not suit an option from elsewhere, `where` says which panel that is. A size that leaves no room is
+ * the figure's.
  */
 export function inPanel<T>({ path, origins, figure: { width, height } }: PanelSource, step: () => T, where = `, in ${path}`): T {
   try {
     return step();
   } catch (error) {
     if (!(error instanceof InvalidChartError)) throw error;
-    const problem = error.problem.replace(aChart(width, height), aChart(width, height, 'figure'));
+    const sized = error.problem.replace(aChart(width, height), aChart(width, height, 'figure'));
     // What panels share is named in its own panel already: a series on one colour scale, or an option whose marks leave no room.
-    if (error.path.startsWith('panels[')) throw new InvalidChartError(error.path, problem);
-    if (error.path === '') throw new InvalidChartError(path, `cannot be drawn: ${problem}`);
-    const from = [...origins].find(([inChart]) => error.path === inChart || error.path.startsWith(`${inChart}.`) || error.path.startsWith(`${inChart}[`));
-    if (from) throw new InvalidChartError(`${from[1]}${error.path.slice(from[0].length)}`, `${problem}${where}`);
-    // An axis can be wrong through what another panel gives it, such as a `max` under another's `min`.
+    if (error.path.startsWith('panels[')) throw new InvalidChartError(error.path, sized);
+    if (error.path === '') throw new InvalidChartError(path, `cannot be drawn: ${sized}`);
+    const problem = [...origins].filter(([, given]) => panelOf(given) !== path).reduce((text, [inChart, given]) => text.replaceAll(inChart, given), sized);
+    const option = [...origins.keys()].find((inChart) => error.path === inChart || error.path.startsWith(`${inChart}.`) || error.path.startsWith(`${inChart}[`));
+    const place = option === undefined ? `${path}.${error.path}` : `${origins.get(option)!}${error.path.slice(option.length)}`;
     const axis = /^(?:axes\.[xy]|colorAxis)\b/.exec(error.path)?.[0];
-    const given = [...origins].filter(([inChart]) => axis !== undefined && inChart.startsWith(`${axis}.`) && isAbout(problem, inChart.slice(axis.length + 1)))
-      .map(([, place]) => place);
-    throw new InvalidChartError(`${path}.${error.path}`, `${problem}${given.length > 0 ? `, with ${given.join(' and ')}` : ''}`);
+    const others = [...origins].filter(([inChart, given]) => axis !== undefined && inChart.startsWith(`${axis}.`)
+      && panelOf(given) !== panelOf(place) && !problem.includes(given) && isAbout(problem, inChart.slice(axis.length + 1))).map(([, given]) => given);
+    const from = others.length > 0 ? `, with ${others.join(' and ')}` : panelOf(place) === path ? '' : where;
+    throw new InvalidChartError(place, `${problem}${from}`);
   }
 }
 
-/** Whether a problem names an option of an axis: `min` and `max` are its fixed ends too. */
+/** The panel of a place in a figure's spec: `panels[2]` of `panels[2].axes.x.min`. */
+const panelOf = (place: string): string => place.slice(0, place.indexOf('.'));
+
+/** Whether a problem names an option of an axis, outside the texts of the spec that it quotes. `min` and `max` are also the ends it tells of. */
 function isAbout(problem: string, option: string): boolean {
-  return new RegExp(`\\b${option}\\b`).test(problem) || ((option === 'min' || option === 'max') && problem.includes('fixed ends'));
+  return new RegExp(`\\b${option}\\b`).test(problem.replaceAll(/"[^"]*"/g, ''))
+    || ((option === 'min' || option === 'max') && /fixed ends|no tick between|ticks from/.test(problem));
 }

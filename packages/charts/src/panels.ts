@@ -8,7 +8,7 @@ import type { ColorScale } from './color-scale.js';
 import { checkPanels, labelCounter, sameSpan, TRACK_NAMES, type CheckedPanel, type CheckedPanels, type GridAxis, type Place, type SharedAxis } from './check-panels.js';
 import { inPanel } from './panel-errors.js';
 import { Drawing } from './drawing.js';
-import { aChart, evenly, furthest, GAP, PAD, type Reach, type Rect } from './frame.js';
+import { aChart, evenly, furthest, GAP, PAD, SAME_ROOM, type Reach, type Rect } from './frame.js';
 import { lacksValues, LAYOUT_OPTIONS, layoutSystem, type PaintedEntry } from './layout.js';
 import { colorItem, placeEntries, type PlacedLegend } from './legend.js';
 import { drawTitle, finished } from './page.js';
@@ -20,8 +20,6 @@ import type { ChartLayout, LayoutChartOptions, PanelsSpec } from './types.js';
 // How often the room of the rows and columns is measured. It only ever grows, and in random figures it settled
 // within 5 rounds.
 const MAX_ROUNDS = 20;
-// Room that grows by less than this has settled: far less than the hundredth of a unit that places are written to.
-const SETTLED = 1e-6;
 
 /**
  * Validates a figure of several charts and places every part of it, as `layoutChart` does for one chart. The plots
@@ -155,7 +153,7 @@ function fitGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect): C
       const needs: Rect = { left: plot.left - box.left, right: box.right - plot.right, top: plot.top - box.top + head, bottom: box.bottom - plot.bottom };
       for (const side of SIDES) {
         const track = TRACK_AT[side](checked.at);
-        if (needs[side] > room[side][track]! + SETTLED) {
+        if (needs[side] > room[side][track]! + SAME_ROOM) {
           room[side][track] = needs[side];
           grew = true;
         }
@@ -247,7 +245,8 @@ function measureShared({ key, members }: SharedAxis, panels: readonly Panel[], b
   return {
     key,
     scale: axis.type === 'band' ? undefined
-      : inPanel(sharing[0]!.checked, () => scaleOf(axis, extents.length > 0 ? [Math.min(...extents), Math.max(...extents)] : emptyExtent(axis), shortest)),
+      // Over the data of all of them, so no panel is where an option does not suit.
+      : inPanel(sharing[0]!.checked, () => scaleOf(axis, extents.length > 0 ? [Math.min(...extents), Math.max(...extents)] : emptyExtent(axis), shortest), ''),
     reach: furthest(sharing.flatMap(({ reaches }) => reaches)),
     reachesBeside: (i) => sharing.filter((other) => other.i !== i).flatMap(({ checked, reaches }) => reaches.map((reach) => atEndsOf(key, checked, reach))),
     labelled: new Map(sharing.map(({ i, checked }) => [i, labelled(checked)])),

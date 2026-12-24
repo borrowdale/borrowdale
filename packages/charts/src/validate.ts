@@ -552,13 +552,13 @@ export function checkChart(spec: ChartSpec, font: Font = excalifont): CheckedCha
 /** The fields of a chart beyond the common ones: what it shows. */
 export const CONTENT_KEYS = ['axes', 'annotations', 'colorAxis', 'series'] as const;
 
-/** Counts data points, and fails past the most a drawing may hold. */
-export function pointCounter(): ReservePoints {
+/** Counts data points, and fails past the most a drawing may hold: `hold` says what the last series counted do. */
+export function pointCounter(hold = 'hold'): ReservePoints {
   let points = 0;
   return (count) => {
     points += count;
     if (points > MAX_POINTS) {
-      fail('series', `hold at least ${points} data points in all, more than ${MAX_POINTS}`);
+      fail('series', `${hold} at least ${points} data points in all, more than ${MAX_POINTS}`);
     }
   };
 }

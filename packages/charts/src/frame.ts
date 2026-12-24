@@ -10,6 +10,9 @@ export const BAND_PADDING = 0.2;
 /** The length of a tick mark. */
 export const TICK = 5;
 
+/** Room that differs by less than this is the same: far less than the hundredth of a unit that places are written to. */
+export const SAME_ROOM = 1e-6;
+
 /** A box in the chart, by its four edges. */
 export interface Rect {
   left: number;

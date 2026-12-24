@@ -13,7 +13,7 @@ import {
 } from './cartesian-axes.js';
 import type { CheckedAxis, CheckedLinearAxis } from './check-axis.js';
 import type { Drawing } from './drawing.js';
-import { evenly, fitReaches, furthest, hasRoom, NO_PLOT, type NoRoom, type Reach, type Rect } from './frame.js';
+import { evenly, fitReaches, furthest, hasRoom, NO_PLOT, SAME_ROOM, type NoRoom, type Reach, type Rect } from './frame.js';
 import { emptyExtent, scaleOf, type Scale } from './scale.js';
 import type { CheckedCartesianChart } from './validate.js';
 
@@ -99,8 +99,15 @@ function findPlot({ drawing, chart, extents }: FittableChart, rect: Rect, { leas
     const left = measured('y', y);
     const right = y2 && measured('y2', y2);
     const [before, after] = [left.depth, right?.depth ?? 0];
-    const x = scaled('x', chart.x, rect.right - after - (rect.left + before));
-    const below = measured('x', x);
+    const xBetween = (from: number, to: number): [ScaledAxis, Guide] => {
+      const axis = scaled('x', chart.x, rect.right - to - (rect.left + from));
+      return [axis, measured('x', axis)];
+    };
+    // The ticks of x are those that suit the room between the y axes. Only where another panel needs more room at a side
+    // than this one takes, its labels' reach past the end included, are they those that suit what is left.
+    let [x, below] = xBetween(before, after);
+    const [ownLeft, ownRight] = [Math.max(before, below.ends.left, outside.left), Math.max(after, below.ends.right, outside.right)];
+    if (least.left > ownLeft + SAME_ROOM || least.right > ownRight + SAME_ROOM) [x, below] = xBetween(Math.max(before, least.left), Math.max(after, least.right));
     // The first and last x labels reach past the ends of the axis.
     const between: Rect = {
       left: rect.left + Math.max(before, below.ends.left, kept.left),
