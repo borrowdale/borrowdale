@@ -1,5 +1,5 @@
 // What reading GeoJSON and TopoJSON share: files somebody else wrote, so members they do not know are allowed,
-// and every problem is named with its place.
+// and every problem is named with its place. A plan reads its ids, names and lists with the same helpers.
 import { fail, fields, show, text, type Check } from '@borrowdale/charts/internal';
 import type { Area, LonLat, Region, Ring } from './shapes.js';
 import { unfolded } from './unfolded.js';
@@ -24,7 +24,7 @@ export type NameKeys = {
   name: string | undefined;
 };
 
-/** The limits on a file: each is told how many there are before they are read, and throws for too many. */
+/** The limits on a map: each is told how many there are, in a file before they are read, and throws for too many. */
 export interface Limits {
   regions(count: number): void;
   /** Of a ring, without the one that closes it. */
@@ -78,7 +78,7 @@ export function labelsOf(path: string, raw: unknown, names: NameKeys): Pick<Regi
 
 const string = text();
 /** An id or a name as text. A table saved as GeoJSON has null or an empty string where a value is missing. */
-const label: Check<string | undefined> = (path, value) => {
+export const label: Check<string | undefined> = (path, value) => {
   if (value === null || value === '') return undefined;
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   if (typeof value !== 'string') fail(path, `must be a string or a number, got ${show(value)}`);
@@ -92,9 +92,9 @@ export function memberPath(path: string, key: string): string {
 
 /**
  * A ring from the positions around it, the first repeated last, without that one and any that repeats the
- * one before it. Undefined for one that encloses nothing.
+ * one before it. Undefined for one that encloses nothing, as one that is `flat` does.
  */
-export function openRing(closed: readonly LonLat[]): Ring | undefined {
+export function openRing(closed: readonly LonLat[], flat: (ring: Ring) => boolean = flatOnGlobe): Ring | undefined {
   const ring = closed.filter((place, i) => i === 0 || !samePlace(place, closed[i - 1]!));
   ring.pop();
   const left = unfolded(ring, samePlace);
@@ -102,15 +102,19 @@ export function openRing(closed: readonly LonLat[]): Ring | undefined {
 }
 
 /** Whether a ring lies on one line of longitude and latitude, and so runs along it and back. */
-function flat(ring: Ring): boolean {
+function flatOnGlobe(ring: Ring): boolean {
   // An edge of more than 180° goes the short way, over the antimeridian: such a ring can run round a pole.
   const spans = ring.map(([longitude], i) => Math.abs(longitude - ring.at(i - 1)![0]));
-  if (spans.some((span) => span > 180 && span < 360)) return false;
+  return !spans.some((span) => span > 180 && span < 360) && onOneLine(ring, ROUNDING);
+}
+
+/** Whether no place of `ring` is `within` or more from the line through its first place and the one farthest from that. */
+export function onOneLine(ring: Ring, within: number): boolean {
   const [x0, y0] = ring[0]!;
   const lengthTo = ([x, y]: LonLat): number => Math.sqrt((x - x0) * (x - x0) + (y - y0) * (y - y0));
   const far = ring.reduce((a, b) => (lengthTo(b) > lengthTo(a) ? b : a));
   const [dx, dy, length] = [far[0] - x0, far[1] - y0, lengthTo(far)];
-  return ring.every(([x, y]) => Math.abs(dx * (y - y0) - dy * (x - x0)) / length < ROUNDING);
+  return ring.every(([x, y]) => Math.abs(dx * (y - y0) - dy * (x - x0)) / length < within);
 }
 
 /** The first two entries of the position at `path`, not yet checked. */

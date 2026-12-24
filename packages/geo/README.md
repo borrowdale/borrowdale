@@ -1,8 +1,9 @@
 # @borrowdale/geo
 
 Hand-drawn maps for SVG and canvas: the regions of GeoJSON and TopoJSON files, laid flat in seven projections, a globe
-among them, and coloured by one value or two, or in groups. The same map draws the same strokes: every reference map is byte
-for byte alike in Node, Chromium, Firefox and WebKit.
+among them, and plans drawn from SVG paths, such as the seats of a theatre. Colour their regions by one value or two, or
+in groups. The same map draws the same strokes: every reference map is byte for byte alike in Node, Chromium, Firefox and
+WebKit.
 
 ```sh
 npm install @borrowdale/geo @borrowdale/text
@@ -37,7 +38,7 @@ font every text of the map is measured and drawn in, Excalifont by default.
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `width`, `height` | 1 to 10,000 | required | The size of the drawing |
-| `map` | GeoJSON or TopoJSON | required | The regions; see [maps](#maps) |
+| `map` | GeoJSON, TopoJSON or a plan | required | The regions; see [maps](#maps) and [plans](#plans) |
 | `object` | string, at most 100 characters | the only one | Which of a TopoJSON map's `objects` to draw |
 | `key` | string, at most 100 characters | the feature's `id` | The property that holds a region's id |
 | `nameKey` | string, at most 100 characters | `name`, then `NAME` | The property that holds a region's name |
@@ -50,7 +51,7 @@ font every text of the map is measured and drawn in, Excalifont by default.
 | `series` | 1 to 100 series | none | What the regions show; see [regions by value and in groups](#regions-by-value-and-in-groups) |
 | `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth` |
 | `legend` | `'top'`, `'bottom'`, `'right'`, `'none'` | see below | Where the legend stands. All but `'none'` need `series` |
-| `labels` | `'none'`, `'name'`, `'value'` | `'none'` | What is written on the regions, where it fits. `'value'` needs a `choropleth` or a `bivariate` series |
+| `labels` | `'none'`, `'name'`, `'value'` | `'none'`; on a plan `'name'` | What is written on the regions, where it fits. `'value'` needs a `choropleth` or a `bivariate` series |
 | `title`, `seed`, `fontSize`, `style` | as for a chart | as for a chart | See the [charts reference](../charts/README.md) |
 
 `fit: 'sphere'` shows the whole globe, `'map'` the regions given, and `{ west, south, east, north }` a box in
@@ -254,13 +255,59 @@ for others.
 A country's id is its ISO 3166-1 alpha-3 code. Kosovo (`KOS`), Northern Cyprus (`CYN`) and Somaliland (`SOL`) have
 none, and take Natural Earth's own.
 
+## Plans
+
+```js
+const layout = layoutMap({
+  width: 480,
+  height: 360,
+  title: 'Who sits where',
+  map: {
+    type: 'Plan',
+    regions: [
+      { id: 'stage', name: 'Stage', path: 'M40 0H240V40Q140 70 40 40Z' },
+      { id: 'left', name: 'Left', path: 'M0 70Q70 105 140 105V175Q40 175 0 130Z' },
+      { id: 'right', name: 'Right', path: 'M280 70Q210 105 140 105V175Q240 175 280 130Z' },
+      { id: 'balcony', name: 'Balcony', path: 'M0 150Q40 195 140 195T280 150V190Q240 235 140 235T0 190Z' },
+    ],
+  },
+  colorAxis: { type: 'linear', title: 'Price', format: { prefix: '€' } },
+  series: [
+    { type: 'choropleth', name: 'Price', data: [['left', 60], ['right', 60], ['balcony', 35]] },
+    { type: 'regions', name: 'Not for sale', data: ['stage'] },
+  ],
+});
+```
+
+It takes the place of `layout` in the example at the top. The theatre is invented.
+
+A plan is a map that is no globe: a floor, a theatre, a garden. Each region has a `path`, the `d` of an SVG path, and
+may have an `id`, which a row of a series names it by, and a `name`. Every series, the legend and the borders work as on
+a map of the globe, and names are written on the regions by default.
+
+- **Its places are its own.** They are in any unit, x to the right and y down, each from -1,000,000 to 1,000,000. The
+  plan fills the drawing, in proportion.
+- **One region is one path.** An outline inside another is a hole, and two side by side are one region in two parts. An
+  outline left open is closed with a straight line, and one that encloses nothing is left out.
+- **Neighbours share a wall where both draw the same line,** in either direction, curves included: it is drawn once. An
+  arc (`A`) of more than a third of a turn is not shared where the two draw it from opposite ends: write it as shorter
+  arcs, or as curves (`C` or `Q`). A wall that one region draws in one piece and the other in two is not shared either.
+- **What belongs to a globe is refused:** `projection`, `sphere`, `graticule`, and a `fit` other than `'map'`. So are
+  `object`, `key` and `nameKey`: a region says its own id and name.
+- **From an SVG file,** take the `d` of its paths. A `transform` on a path or round it is not read: have the drawing
+  program apply it first.
+
 ## Errors and limits
 
 Every problem in a spec throws `InvalidChartError`, the error charts throw, with the place in the spec as its
 `path`: `map.features[3].geometry.coordinates[0][12][1]`. A drawing that goes past the limit on drawing work or on
 places along edges throws a plain `Error`.
 
-- **Size of a map:** at most 100,000 positions and 5,000 regions.
+- **Size of a map:** at most 100,000 positions and 5,000 regions. Those of a plan are counted once its curves are lines,
+  which stay within a tenth of a unit of them on the drawing. A long arc (`A`) can be up to two units off on a drawing
+  1,000 units wide.
+- **Work of reading a plan:** at most 1,000,000 units, one for each command, number and gap of its paths and each step
+  of its curves. 100,000 places written as lines take about half of it.
 - **Drawing work:** at most 400,000 units, as for a chart. A world map of the country map, 800 × 440, takes about 13%
   of it, coloured by value or not, and about 1.3 MB of SVG; 22% with no value for any country, which hatches them all.
   Hatching can take a map of many regions past the limit: 3,000 regions of 16 positions, with their borders, fit on a

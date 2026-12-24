@@ -36,28 +36,17 @@ interface Edge {
 }
 
 /**
- * The edges of `regions`, which match where both positions are exactly equal, in either direction. Their rings are
- * turned, each with its area to its right. An edge along a pole is left out: every longitude is one place there, so
- * the edge has no length. Takes time in proportion to the number of positions.
+ * The edges of `regions`, which match where both positions are exactly equal, in either direction. On the `globe` their
+ * rings are turned, each with its area to its right, and an edge along a pole is left out: every longitude is one place
+ * there, so the edge has no length. A plan has rings that run either way, no pole and no antimeridian. Takes time in
+ * proportion to the number of positions.
  */
-export function mapEdges(regions: readonly Region[]): MapEdges {
+export function mapEdges(regions: readonly Region[], globe: boolean): MapEdges {
   const { places, edges, edgeAt } = edgesOf(regions);
   const byKind: Record<Kind, Edge[]> = { coast: [], shared: [], hidden: [] };
-  const met = new Set<Edge>();
+  const kindOf = globe ? onGlobe(places, edgeAt) : borderOf;
   for (const edge of edges) {
-    const [from, to] = [places[edge.from]!, places[edge.to]!];
-    let kind = kindOf(edge, from, to);
-    if (alongAntimeridian(from, to)) {
-      // Another region on the other side: the edge used first is their border.
-      const across = edgeAt([-from[0], from[1]], [-to[0], to[1]]);
-      if (across !== undefined && across.region !== edge.region) {
-        edge.other ??= across.region;
-        if (!met.has(across)) {
-          met.add(edge);
-          kind = 'shared';
-        }
-      }
-    }
+    const kind = kindOf(edge);
     if (kind !== undefined) byKind[kind].push(edge);
   }
   return { byKind, places };
@@ -134,15 +123,28 @@ function edgesOf(regions: readonly Region[]): Edges {
   };
 }
 
-const alongAntimeridian = ([from]: LonLat, [to]: LonLat): boolean => from === to && Math.abs(from) === 180;
+/** Which borders an edge belongs to. */
+const borderOf = ({ other, again }: Edge): Kind => (other !== undefined ? 'shared' : again ? 'hidden' : 'coast');
 
-/** Which borders an edge belongs to, if any. */
-function kindOf({ other, again, between }: Edge, from: LonLat, to: LonLat): Kind | undefined {
-  if (from[1] === to[1] && Math.abs(from[1]) === 90) return undefined;
-  // Two regions that overlap and are both cut there run along it the same way.
-  if (alongAntimeridian(from, to)) return between ? 'shared' : 'hidden';
-  if (other !== undefined) return 'shared';
-  return again ? 'hidden' : 'coast';
+/** The same on the globe, if any. It is asked of each edge once, in order. */
+function onGlobe(places: readonly LonLat[], edgeAt: Edges['edgeAt']): (edge: Edge) => Kind | undefined {
+  const met = new Set<Edge>();
+  return (edge) => {
+    const [from, to] = [places[edge.from]!, places[edge.to]!];
+    if (from[1] === to[1] && Math.abs(from[1]) === 90) return undefined;
+    if (from[0] !== to[0] || Math.abs(from[0]) !== 180) return borderOf(edge);
+    // Along the antimeridian, with another region on the other side: the edge used first is their border.
+    const across = edgeAt([-from[0], from[1]], [-to[0], to[1]]);
+    if (across !== undefined && across.region !== edge.region) {
+      edge.other ??= across.region;
+      if (!met.has(across)) {
+        met.add(edge);
+        return 'shared';
+      }
+    }
+    // Two regions that overlap and are both cut there run along it the same way.
+    return edge.between ? 'shared' : 'hidden';
+  };
 }
 
 /**

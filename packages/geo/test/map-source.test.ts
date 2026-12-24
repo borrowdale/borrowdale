@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { NameKeys } from '../src/map-file.js';
-import { MAX_POSITIONS, MAX_REGIONS, readMap } from '../src/map-source.js';
+import { formatOf, MAX_POSITIONS, MAX_REGIONS, readMap } from '../src/map-source.js';
 import { DEFAULT_NAMES, messageOf } from './support/reading.js';
 
 const BY_ISO: NameKeys = { id: 'iso', name: 'title' };
-const read = (raw: unknown, names = DEFAULT_NAMES, object?: string) => readMap('map', raw, { object, names });
+const read = (raw: unknown, names = DEFAULT_NAMES, object?: string) => readMap('map', raw, formatOf('map', raw), { object, names, width: 300, height: 200 });
 /** The id and the name of each region. */
 const labelsOf = (raw: unknown, names: NameKeys) => read(raw, names).map(({ id, name }) => [id, name]);
 /** What reading `raw` is refused with, whole, or `undefined`. */
@@ -50,7 +50,7 @@ describe('the format of a map', () => {
   it.each<[string, unknown, string]>([
     ['text', '{}', 'map must be an object, got "{}"'],
     ['no type', { features: [] }, 'map.type is missing'],
-    ['another type', { type: 'Map' }, 'map.type must be one of FeatureCollection, Feature, Polygon, MultiPolygon, GeometryCollection, Topology, got "Map"'],
+    ['another type', { type: 'Map' }, 'map.type must be one of FeatureCollection, Feature, Polygon, MultiPolygon, GeometryCollection, Topology, Plan, got "Map"'],
     ['a line', { type: 'LineString', coordinates: LOOP }, 'map is a LineString: a map needs areas, each a Polygon or a MultiPolygon'],
   ])('refuses %s', (_, raw, message) => {
     expect(problemOf(raw)).toBe(`Invalid chart: ${message}`);

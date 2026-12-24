@@ -112,8 +112,8 @@ const id: Check<string> = (path, raw) => {
   return shortText(MAX_ID)(path, raw);
 };
 
-/** Reads `series`, whose ids are those of `regions`. */
-export function checkMapSeries(r: Fields, regions: readonly Region[]): CheckedMapSeries[] {
+/** Reads `series`, whose ids are those of `regions`, on the `globe` or on a plan. */
+export function checkMapSeries(r: Fields, regions: readonly Region[], globe: boolean): CheckedMapSeries[] {
   const known = new Map(regions.flatMap((region, i) => (region.id === undefined ? [] : [[region.id, i]])));
   // Where each region is given, to name it when it is given again.
   const taken = new Map<number, string>();
@@ -148,7 +148,7 @@ export function checkMapSeries(r: Fields, regions: readonly Region[]): CheckedMa
       style: s.optional('style', checkStyle) ?? {},
     };
     if (base.style.stroke !== undefined) fail(`${path}.style.stroke`, 'is not allowed: a border belongs to two regions, and is drawn in the style of the map');
-    if (known.size === 0) fail('map', 'has no region with an id for its series to name: say in key which property holds it');
+    if (known.size === 0) fail('map', `has no region with an id for its series to name: ${globe ? 'say in key which property holds it' : 'give its regions an id'}`);
     // One cast: the reader of `type` gives the rows of that type, which TypeScript cannot follow through a lookup by a union key.
     return { type, ...base, ...KINDS[type].read(s, find, (row) => s.required('data', list(0, MAX_ROWS, row, reserve))) } as CheckedMapSeries;
   })) ?? [];
