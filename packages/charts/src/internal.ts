@@ -15,7 +15,7 @@ export { drawTitle, finished } from './page.js';
 export { GRID, GRID_WIDTH, hatched, INK, paints, type Paint } from './palette.js';
 export { polygonArea, polygonCentroid, polygonContains } from './polygon.js';
 export {
-  aSeries, boolean, color, fail, fields, list, MAX_VALUE, nullable, number, oneOf, probe, rising, shortText, show, text, unique, uniqueBy, type Check, type Fields,
+  aSeries, boolean, color, enumerated, fail, fields, list, MAX_VALUE, nullable, number, oneOf, probe, rising, shortText, show, text, unique, uniqueBy, type Check, type Fields,
 } from './read.js';
 export { formatValue } from './scale.js';
 export type { ChartNode } from './types.js';

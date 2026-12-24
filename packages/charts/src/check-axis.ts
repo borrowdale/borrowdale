@@ -5,6 +5,7 @@ import { decimalsOf } from './decimals.js';
 import {
   boolean,
   bound,
+  enumerated,
   fail,
   fields,
   integer,
@@ -190,9 +191,7 @@ function readType(path: string, raw: unknown, types: readonly string[]): string 
     if (typeof given === 'string' && types.includes(given)) {
       return given;
     }
-    const quoted = types.map((type) => `"${type}"`);
-    const choices = quoted.length < 3 ? quoted.join(' or ') : `${quoted.slice(0, -1).join(', ')} or ${quoted.at(-1)}`;
-    return fail(typePath, `must be ${choices}, got ${show(given)}`);
+    return fail(typePath, `must be ${enumerated(types.map((type) => `"${type}"`), 'or')}, got ${show(given)}`);
   });
 }
 

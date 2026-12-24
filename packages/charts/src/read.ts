@@ -285,6 +285,11 @@ export function uniqueBy<T>(items: readonly T[], keyOf: (item: T) => string, fai
   });
 }
 
+/** Names as a sentence has them: "a", "a or b", "a, b or c". */
+export function enumerated(names: readonly string[], last: 'or' | 'and'): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${last} ${names.at(-1)}`;
+}
+
 // A series type as a message names it, with the article it is read with: "a bar series", "an area
 // series", "an xRange series".
 export function aSeries(type: string): string {

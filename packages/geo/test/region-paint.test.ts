@@ -2,15 +2,12 @@ import '../../core/test/support/forbid-unportable-calls.js';
 import { describe, expect, it } from 'vitest';
 import { layoutMap, type ChartLayout, type MapSpec } from '@borrowdale/geo';
 import { countries } from '@borrowdale/geo/countries-110m';
-import { fills, legendShapes, legendTexts, lines, reach, shapes, strokedIn, titles } from './support/layout.js';
+import { BLACK_TO_WHITE, filledIn, fills, GREY, GROUND, legendShapes, legendTexts, lines, reach, shapes, strokedIn, titles } from './support/layout.js';
 import { mapOf, ROW, square } from './support/squares.js';
 
 const LAND = '#dfe8dc';
-const GREY = '#b8b8b8';
-const GROUND = '#ececec';
 // A fifth of the palette's first colour, the rest white.
 const TINT = '#faeccc';
-const BLACK_TO_WHITE = { type: 'linear', min: 0, max: 10, stops: ['#000000', '#ffffff'] };
 const draw = (extra: object) => layoutMap({
   width: 300, height: 200, map: ROW, sphere: false, graticule: false, borders: 'none', projection: { type: 'equirectangular' }, fit: 'map', ...extra,
 } as unknown as MapSpec);
@@ -20,7 +17,7 @@ const CLOSE_UP = { width: 1000, height: 1000, map: countries, borders: 'all', gr
 const byValue = (data: unknown, extra: object = {}) => draw({ colorAxis: BLACK_TO_WHITE, legend: 'none', series: [{ type: 'choropleth', name: 'V', data }], ...extra });
 const grouped = (data: unknown, extra: object = {}, own: object = {}) => draw({ series: [{ type: 'regions', name: 'Members', data, ...own }], ...extra });
 /** How far down the drawing the region whose value is black starts. */
-const topOf = (layout: ChartLayout) => reach(shapes(layout).filter(({ paths }) => paths[0]!.fill === '#000000'))[1];
+const topOf = (layout: ChartLayout) => reach(filledIn(layout, '#000000'))[1];
 /** How far the map of a layout reaches, without its legend. */
 const reachOfMap = (layout: ChartLayout) => reach(shapes(layout).slice(legendShapes(layout).length));
 /** How far the marks of a layout reach, each on its own. */
@@ -43,6 +40,7 @@ describe('regions coloured by value', () => {
   it('adds no more places along edges than a map without values does', { timeout: 30_000 }, () => {
     expect(drawing(CLOSE_UP)).not.toThrow();
     expect(drawing({ ...CLOSE_UP, series: [{ type: 'choropleth', name: 'V', data: [['HUN', 1]] }] })).not.toThrow();
+    expect(drawing({ ...CLOSE_UP, series: [{ type: 'cartogram', name: 'S', data: [['HUN', 1]] }] })).not.toThrow();
   });
 
   it('writes values as the colour axis does', () => {

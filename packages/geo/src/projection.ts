@@ -8,6 +8,7 @@ import { clipRectangle } from './clip-rectangle.js';
 import { EPSILON, RADIANS } from './math.js';
 import { PROJECTIONS, type ProjectionType } from './projections.js';
 import { resample } from './resample.js';
+import { extentOf, type Rings } from './rings.js';
 import type { Area, Frame, LonLat, Path } from './shapes.js';
 import { rotation, samePlace, sided, type Place } from './sphere.js';
 import { straightened } from './straight.js';
@@ -31,7 +32,7 @@ export type Fit =
   | { kind: 'box'; west: number; south: number; east: number; north: number }
   | { kind: 'areas'; areas: readonly Area[] };
 
-type Lines = readonly (readonly Point[])[];
+type Lines = Rings;
 
 /** A globe or a plan drawn into a frame. All that lies outside the frame is cut away. */
 export interface Projected {
@@ -40,6 +41,10 @@ export interface Projected {
    * globe the area must be as `wound` gives it: one whose rings run the other way is drawn as the rest of the globe.
    */
   area(area: Area): Lines;
+  /** The area's rings on the drawing with what of them lies outside the frame. `area` is these, cut. */
+  whole(area: Area): Lines;
+  /** Rings as `whole` gives them, which may have been moved or scaled since, clipped to the frame. */
+  cut(rings: Lines): Lines;
   /** The visible stretches of a path. */
   path(path: Path): Lines;
   /** The edge of the globe as projected: a ring, clipped to the frame. A plan has none. */
@@ -77,10 +82,12 @@ export function projectInto(view: View, fit: Fit, frame: Frame, room: Frame, add
   const [width, height] = [extent.right - extent.left, extent.bottom - extent.top];
   if (!(width > MIN_EXTENT && height > MIN_EXTENT)) return undefined;
   const { scale, x, y } = placementOf(extent, room);
-  const { area, path, outline, at } = drawn(view, { scale: TRIAL.scale * scale, x, y }, frame, added);
+  const { whole, cut, path, outline, at } = drawn(view, { scale: TRIAL.scale * scale, x, y }, frame, added);
   const rings = (found: Lines): Point[][] => found.map((ring) => distinct(ring, true)).filter((ring) => ring.length > 2);
   return {
-    area: (given) => rings(area(given)),
+    area: (given) => rings(cut(whole(given))),
+    whole,
+    cut: (given) => rings(cut(given)),
     path: (given) => path(given).map((line) => distinct(line, false)).filter((line) => line.length > 1),
     outline: () => rings(outline()),
     at,
@@ -123,21 +130,25 @@ function drawn({ type, rotate, parallels }: View, { scale, x, y }: Placement, fr
   // projection stretches it.
   const step = 2 / Math.sqrt(scale) / RADIANS;
   const turned = ([longitude, latitude]: LonLat): Place => turn(longitude * RADIANS, latitude * RADIANS);
-  const flattened = (rings: readonly (readonly Place[])[]): Lines => clipPolygon(rectangle, rings.map((ring) => resample(project, ring, true, added)));
+  const flattened = (rings: readonly (readonly Place[])[]): Lines => rings.map((ring) => resample(project, ring, true, added));
+  const cut = (rings: Lines): Lines => clipPolygon(rectangle, rings);
+  const whole = (area: Area): Lines => {
+    // A file cut along the antimeridian leads Antarctica's coast down it to the pole and up again: on a tilted
+    // globe that line would lie across the map.
+    const rings = area.map((ring) => sided(unfolded(straightened(ring, true, added, step).map(turned), samePlace), tilt));
+    // Holes in nothing would be drawn as all of the globe but them.
+    if (rings[0]!.length < 3) return [];
+    return flattened(clipPolygon(clip, rings.filter((ring) => ring.length > 2)));
+  };
   return {
-    area(area) {
-      // A file cut along the antimeridian leads Antarctica's coast down it to the pole and up again: on a tilted
-      // globe that line would lie across the map.
-      const rings = area.map((ring) => sided(unfolded(straightened(ring, true, added, step).map(turned), samePlace), tilt));
-      // Holes in nothing would be drawn as all of the globe but them.
-      if (rings[0]!.length < 3) return [];
-      return flattened(clipPolygon(clip, rings.filter((ring) => ring.length > 2)));
-    },
+    area: (area) => cut(whole(area)),
+    whole,
+    cut,
     path(path) {
       const { pieces } = clip.cut(sided(straightened(path, false, added, step).map(turned), tilt));
       return pieces.flatMap((piece) => rectangle.cut(resample(project, piece, false, added)).pieces);
     },
-    outline: () => flattened([clip.outline()]),
+    outline: () => cut(flattened([clip.outline()])),
     at(place) {
       const vertex = turned(place);
       if (!clip.visible(vertex)) return undefined;
@@ -163,18 +174,6 @@ function boxRing({ west, south, east, north }: Fit & { kind: 'box' }): Area {
   const right = east < west ? east + 360 : east;
   const [middle, level] = [(west + right) / 2, (south + north) / 2];
   return [[[west, south], [west, level], [west, north], [middle, north], [right, north], [right, level], [right, south], [middle, south]]];
-}
-
-/** The box round every point of `rings`. */
-export function extentOf(rings: Lines): Frame {
-  const extent: Frame = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-  for (const [x, y] of rings.flat()) {
-    extent.left = Math.min(extent.left, x);
-    extent.top = Math.min(extent.top, y);
-    extent.right = Math.max(extent.right, x);
-    extent.bottom = Math.max(extent.bottom, y);
-  }
-  return extent;
 }
 
 /** `value`, or `low` or `high` when it is there but for rounding. */

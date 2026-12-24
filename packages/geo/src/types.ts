@@ -99,7 +99,10 @@ export interface MapBox {
 }
 
 export const BORDERS = ['all', 'coast', 'none'] as const;
-/** Which outlines a map draws: `all`; the `coast` alone, where a region meets no other; or `none`. */
+/**
+ * Which outlines of its land a map draws: `all`; the `coast` alone, where a region meets no other; or `none`. A region as
+ * large as its size has an outline of its own whichever it is.
+ */
 export type MapBorders = (typeof BORDERS)[number];
 
 export const UNMATCHED = ['refuse', 'leave-out'] as const;
@@ -115,7 +118,8 @@ export interface MapSeriesBase {
   /**
    * Unique in the map, at most 100 characters. Names a `regions` series in the legend and in tooltips. The name of a
    * `choropleth` is not shown, as the legend shows its colour axis: say what the values are in `colorAxis.title`. Nor is
-   * that of a `bivariate` series, whose two values have a title each.
+   * that of a `bivariate` series, whose two values have a title each, nor of a `cartogram` whose rows have a value. That
+   * of one of sizes alone is in the legend, where one is asked for.
    */
   name: string;
   /**
@@ -124,8 +128,8 @@ export interface MapSeriesBase {
    */
   unmatched?: UnmatchedRows | undefined;
   /**
-   * Core style options for the series' regions, over the map's `style`. It takes no `stroke`, as a border belongs to
-   * two regions, nor, on a `choropleth` or a `bivariate` series, a `fill`.
+   * Core style options for the series' regions, over the map's `style`. It takes no `stroke`, as outlines are drawn in
+   * the style of the map, nor, where the regions are coloured by value, a `fill`.
    */
   style?: SketchStyle | undefined;
 }
@@ -187,14 +191,41 @@ export interface BivariateSeries extends MapSeriesBase {
   colors?: readonly string[] | undefined;
 }
 
+/** What the sizes of a `cartogram` series are. */
+export interface CartogramSize {
+  /** What a size is, as in `People`: at most 100 characters. Required where the rows have a value too, as tooltips name both. */
+  title?: string | undefined;
+  /** How it is written in tooltips and in labels. */
+  format?: NumberFormat | undefined;
+}
+
+/**
+ * Regions as large as a value each: shrunk where they lie, over pale outlines of their own, until their areas stand in
+ * proportion to it. The one with the most to show for its area keeps its own. No other series stands beside it, and the
+ * projection has to keep areas in proportion: `equalEarth`, `azimuthalEqualArea` or `conicEqualArea`. A plan does.
+ */
+export interface CartogramSeries extends MapSeriesBase {
+  type: 'cartogram';
+  /**
+   * A size for each region, by its id, 0 or more, and if wanted a value that colours it through the colour axis: in every
+   * row or in none. `null` stands for none of either. A region with no size, or one of 0, shows its pale outline alone,
+   * and one with a size but no value is hatched in grey.
+   */
+  data: readonly (readonly [id: string | number, size: number | null, value?: number | null])[];
+  /** What the sizes are, and how they are written. Required, with a `title`, where the rows have a value too. */
+  size?: CartogramSize | undefined;
+  /** Overrides the palette's first colour, for sizes without a value. A `fill` in a `style` replaces it in turn. */
+  color?: string | undefined;
+}
+
 /**
  * A series of a map. A region stands in one series at most. Releases add types: code that switches over them needs a
  * default branch.
  */
-export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries;
+export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries | CartogramSeries;
 export type MapSeriesType = MapSeries['type'];
 
-/** A map: its regions on a globe laid flat, or on a plan, as outlines, coloured by value or in groups. */
+/** A map: its regions on a globe laid flat, or on a plan, as outlines, coloured by value or in groups, or as large as a value. */
 export interface MapSpec {
   /** From 1 to 10,000. */
   width: number;
@@ -207,8 +238,8 @@ export interface MapSpec {
   fontSize?: number | undefined;
   /**
    * Applies to everything the map draws, under each series' own `style`. Its `fill` replaces `color` and the colours
-   * of `regions` series, and is an error on a map that shows values. A `fillStyle` other than `solid` hatches the
-   * regions. It takes no `seed`.
+   * of `regions` series and of a `cartogram` of sizes alone, and is an error where the regions are coloured by value. A
+   * `fillStyle` other than `solid` hatches the regions. It takes no `seed`.
    */
   style?: SketchStyle | undefined;
   /**
@@ -249,19 +280,19 @@ export interface MapSpec {
   color?: string | undefined;
   /** What the regions show: from 1 to 100 series, of at most 100,000 rows in all. Left out, a map shows its regions alone. */
   series?: readonly MapSeries[] | undefined;
-  /** How values become colours. Needs a `choropleth`. */
+  /** How values become colours. Needs a `choropleth`, or a `cartogram` whose rows have a value. */
   colorAxis?: ColorAxis | undefined;
   /**
    * Where the legend stands: above the map, below it or on the right, or `none`. Defaults to `right` with a
-   * `bivariate` series, to `top` with a `choropleth` or two `regions` series, and to `none` otherwise. Anything but
+   * `bivariate` series, to `top` with a colour axis or two `regions` series, and to `none` otherwise. Anything but
    * `none` needs `series`.
    */
   legend?: LegendPosition | undefined;
   /**
    * What is written on each region, where it fits clear of its borders: its `name` (its id where it has none), or
-   * its `value`, or both of its values, which needs a `choropleth` or a `bivariate` series. Defaults to `name` on a
-   * plan and to `none` otherwise. A region too small for it keeps its tooltip. A label looks at its own region alone,
-   * so a region drawn over it can cover it.
+   * its `value`, or both of its values, which needs a series that shows values. Defaults to `name` on a
+   * plan and to `none` otherwise. A region too small for it keeps its tooltip. On any map but
+   * that of a `cartogram`, a label looks at its own region alone, so a region drawn over it can cover it.
    */
   labels?: MapLabels | undefined;
 }

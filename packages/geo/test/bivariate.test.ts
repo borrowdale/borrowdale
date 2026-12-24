@@ -1,12 +1,9 @@
 import '../../core/test/support/forbid-unportable-calls.js';
 import { describe, expect, it } from 'vitest';
 import { layoutMap, type ChartLayout, type MapSpec } from '@borrowdale/geo';
-import { textBounds } from '@borrowdale/text';
-import { fills, legendShapes, lines, reach, strokedIn, titles, written } from './support/layout.js';
+import { fills, GREY, GROUND, legendShapes, legendTextsOf, lines, near, reach, strokedIn, textsOn, titles } from './support/layout.js';
 import { ROW } from './support/squares.js';
 
-const GREY = '#b8b8b8';
-const GROUND = '#ececec';
 /** Nine colours that say which class they stand for: that of the first value, then that of the second, each from 0. */
 const NINE = ['#000000', '#100000', '#200000', '#001000', '#101000', '#201000', '#002000', '#102000', '#202000'];
 const X = { title: 'Rain', breaks: [1, 2] };
@@ -18,11 +15,9 @@ const drawing = (series: object[], extra: object = {}) => () => layoutMap({
 } as unknown as MapSpec);
 const draw = (series: object[], extra: object = {}) => drawing(series, extra)();
 const ALL: [string | number, number, number][] = [['a', 0, 5], [2, 1.5, 15], ['c', 9, 25]];
-/** Where a text of a layout stands outside its regions. */
-function boxOf(layout: ChartLayout, text: string) {
-  const box = layout.nodes.flatMap((node) => (node.kind === 'text' && node.text.text === text ? [textBounds(node.text)] : []))[0]!;
-  return { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height };
-}
+/** The colours of the cells of the legend, and how far one of a colour reaches. */
+const legendFills = (layout: ChartLayout) => legendShapes(layout).map(({ paths }) => paths[0]!.fill);
+const cellIn = (layout: ChartLayout, fill: string) => reach(legendShapes(layout).filter(({ paths }) => paths[0]!.fill === fill));
 
 describe('regions coloured by two values', () => {
   it('fills each in the colour of its two classes', () => {
@@ -41,7 +36,7 @@ describe('regions coloured by two values', () => {
   });
 
   it('writes both values on the regions', () => {
-    expect(written(draw([two(ALL)], { labels: 'value', width: 800, height: 400 })).map(({ text }) => text)).toEqual(['0, 5', '1.5, 15', '9, 25']);
+    expect(textsOn(draw([two(ALL)], { labels: 'value', width: 800, height: 400 }))).toEqual(['0, 5', '1.5, 15', '9, 25']);
   });
 
   it.each([
@@ -93,38 +88,36 @@ describe('regions coloured by two values', () => {
 
 describe('the square of the legend', () => {
   const layout = draw([two(ALL)], { legend: undefined, width: 600, fontSize: 20 });
-  const cells = legendShapes(layout).map((cell) => ({ fill: cell.paths[0]!.fill, box: reach([cell]) }));
-  const cellOf = (fill: string) => cells.find((cell) => cell.fill === fill)!.box;
 
   it('has a cell for each pair of classes, the first growing to the right and the second up', () => {
-    const [left, top, right, bottom] = cellOf('#101000');
+    const [left, top, right, bottom] = cellIn(layout, '#101000');
 
-    expect(cells.map(({ fill }) => fill)).toEqual(NINE);
-    expect(cellOf('#200000')).toEqual([right, bottom, 2 * right - left, 2 * bottom - top].map((edge) => expect.closeTo(edge, 1) as number));
-    expect(cellOf('#002000')).toEqual([2 * left - right, 2 * top - bottom, left, top].map((edge) => expect.closeTo(edge, 1) as number));
+    expect(legendFills(layout)).toEqual(NINE);
+    expect(cellIn(layout, '#200000')).toEqual(near([right, bottom, 2 * right - left, 2 * bottom - top], 1));
+    expect(cellIn(layout, '#002000')).toEqual(near([2 * left - right, 2 * top - bottom, left, top], 1));
   });
 
   it('stands on the right by default, clear of the map', () => {
-    const [left] = cellOf('#000000');
+    const [left] = cellIn(layout, '#000000');
 
     expect(left).toBeGreaterThan(300);
-    expect(boxOf(layout, '10').left).toBeGreaterThan(reach(strokedIn(draw([two([])], { legend: undefined, width: 600, fontSize: 20 }), GREY).slice(1))[2]);
+    expect(legendTextsOf(layout, '10')[0]!.left).toBeGreaterThan(reach(strokedIn(draw([two([])], { legend: undefined, width: 600, fontSize: 20 }), GREY).slice(1))[2]);
   });
 
   it('writes the breaks beside the lines between its cells, and the titles above and below', () => {
-    const [left, top, right, bottom] = cellOf('#101000');
-    const [low, high, first, second] = ['10', '20', '1', '2'].map((text) => boxOf(layout, text)) as [Box, Box, Box, Box];
+    const [left, top, right, bottom] = cellIn(layout, '#101000');
+    const [low, high, first, second, above, below] = legendTextsOf(layout, '10', '20', '1', '2', 'Ferries', 'Rain') as [Box, Box, Box, Box, Box, Box];
 
     expect([(low.top + low.bottom) / 2, (high.top + high.bottom) / 2]).toEqual([expect.closeTo(bottom, 1), expect.closeTo(top, 1)]);
     expect([(first.left + first.right) / 2, (second.left + second.right) / 2]).toEqual([expect.closeTo(left, 1), expect.closeTo(right, 1)]);
-    expect(boxOf(layout, 'Ferries').bottom).toBeLessThan(high.top);
-    expect(boxOf(layout, 'Rain').top).toBeGreaterThanOrEqual(first.bottom);
+    expect(above.bottom).toBeLessThan(high.top);
+    expect(below.top).toBeGreaterThanOrEqual(first.bottom);
   });
 
   it('writes breaks wider than a cell side by side, under the square', () => {
     const wide = draw([two(ALL, { x: { ...X, format: { suffix: ' mm a year' } } })], { legend: undefined, width: 600 });
-    const [first, second] = [boxOf(wide, '1 mm a year'), boxOf(wide, '2 mm a year')];
-    const [square] = [reach(legendShapes(wide))];
+    const [first, second] = legendTextsOf(wide, '1 mm a year', '2 mm a year') as [Box, Box];
+    const square = reach(legendShapes(wide));
 
     expect(second.left - first.right).toBeCloseTo(8, 5);
     expect(first.left).toBeGreaterThanOrEqual(square[0] - 0.01);
@@ -140,10 +133,10 @@ describe('the square of the legend', () => {
   });
 
   it('makes room for a title wider than it is', () => {
-    const title = boxOf(draw([two(ALL, { x: { ...X, title: 'Rain on a working day in winter' } })], { legend: undefined, width: 600 }), 'Rain on a working day in winter');
+    const [title] = legendTextsOf(draw([two(ALL, { x: { ...X, title: 'Rain on a working day in winter' } })], { legend: undefined, width: 600 }), 'Rain on a working day in winter');
 
     // The margin of the drawing, the arrow after the title and the room between them.
-    expect(title.right).toBeCloseTo(600 - 8 - 14 - 4, 5);
+    expect(title!.right).toBeCloseTo(600 - 8 - 14 - 4, 5);
   });
 
   it('cuts a long title short', () => {
@@ -205,4 +198,4 @@ describe('a series of two values', () => {
   });
 });
 
-type Box = ReturnType<typeof boxOf>;
+type Box = ReturnType<typeof legendTextsOf>[number];

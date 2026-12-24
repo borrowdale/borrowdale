@@ -2,8 +2,8 @@
 
 Hand-drawn maps for SVG and canvas: the regions of GeoJSON and TopoJSON files, laid flat in seven projections, a globe
 among them, and plans drawn from SVG paths, such as the seats of a theatre. Colour their regions by one value or two, or
-in groups. The same map draws the same strokes: every reference map is byte for byte alike in Node, Chromium, Firefox and
-WebKit.
+in groups, or draw each as large as a value. The same map draws the same strokes: every reference map is byte for byte
+alike in Node, Chromium, Firefox and WebKit.
 
 ```sh
 npm install @borrowdale/geo @borrowdale/text
@@ -49,9 +49,9 @@ font every text of the map is measured and drawn in, Excalifont by default.
 | `graticule` | boolean or `{ step: [longitude, latitude] }` | `true` | Lines of longitude and latitude, every 10 degrees or every `step`, each 1 to 90 |
 | `color` | colour | a pale green | The colour of land in no series. An error on a map that shows values |
 | `series` | 1 to 100 series | none | What the regions show; see [regions by value and in groups](#regions-by-value-and-in-groups) |
-| `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth` |
+| `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth`, or a `cartogram` whose rows have a value |
 | `legend` | `'top'`, `'bottom'`, `'right'`, `'none'` | see below | Where the legend stands. All but `'none'` need `series` |
-| `labels` | `'none'`, `'name'`, `'value'` | `'none'`; on a plan `'name'` | What is written on the regions, where it fits. `'value'` needs a `choropleth` or a `bivariate` series |
+| `labels` | `'none'`, `'name'`, `'value'` | `'none'`; on a plan `'name'` | What is written on the regions, where it fits. `'value'` needs a series that shows values |
 | `title`, `seed`, `fontSize`, `style` | as for a chart | as for a chart | See the [charts reference](../charts/README.md) |
 
 `fit: 'sphere'` shows the whole globe, `'map'` the regions given, and `{ west, south, east, north }` a box in
@@ -62,8 +62,9 @@ degrees: `west` and `east` from -180 to 180 and not equal, `south` and `north` f
 A border two regions share is drawn once. `borders: 'coast'` draws only the outlines where a region meets no
 other, which turns a map of countries into a map of coastlines.
 
-`style` applies to everything the map draws. Its `fill` replaces `color` and the colours of groups, and a `fillStyle`
-other than `solid` hatches the regions. With coastlines only, hatching shows where the borders left out run.
+`style` applies to everything the map draws. Its `fill` replaces `color`, the colours of groups and that of a
+`cartogram` of sizes alone, and a `fillStyle` other than `solid` hatches the regions. With coastlines only, hatching
+shows where the borders left out run.
 
 A region's tooltip is its name, or its id when it has no name, then what it shows: its value, as in
 `Hungary: 76.7 years`, its two values by their titles, "no value", or the name of its group. A region with neither a
@@ -110,11 +111,13 @@ Releases add series types, so code that switches over them needs a default branc
 | `choropleth` | `[id, value]` rows; `null` for no value | Each region in the colour of its value, on the colour axis |
 | `regions` | ids | A group of regions in one colour, hatched over a pale tint of it, with its name in the legend |
 | `bivariate` | `[id, x, y]` rows; `null` for no value | Each region in the colour of two values; see [two values on a region](#two-values-on-a-region) |
+| `cartogram` | `[id, size]` or `[id, size, value]` rows; `null` for none | Each region as large as its size; see [regions as large as a value](#regions-as-large-as-a-value) |
 
 Every series has a `name` of at most 100 characters, unique in the map, and may have a `style`, over the map's, with no
-`stroke`: a border belongs to two regions, and is drawn in the style of the map. The name of a `choropleth` is not
+`stroke`: outlines are drawn in the style of the map. The name of a `choropleth` is not
 shown: say what the values are in `colorAxis.title`. Nor is that of a `bivariate` series, whose values have a title
-each. The series of a map have at most 100,000 rows in all.
+each, or of a `cartogram` whose rows have a value. That of a `cartogram` of sizes alone is in the legend, where you ask
+for one. The series of a map have at most 100,000 rows in all.
 
 A `regions` series may have a `color`. Without one it takes the next of the palette's 28 pairs of colour and hatching,
 and a 29th such group is an error. A `fillStyle` of `solid` fills a group flat. The tint is left out where the colour is
@@ -125,24 +128,23 @@ not a hex code.
   `unmatched: 'leave-out'` leaves such rows out.
 - **A region stands in one series at most,** and once in it.
 - **No value is drawn as such.** On a map that shows values, a region with `null`, or in no series, is hatched in
-  grey, and the legend shows it where such a region is in view. Zero is a value. On a map of groups alone, the other
-  regions keep the land's `color`, which is an error beside values.
+  grey, and the legend shows it where such a region is in view. A `cartogram` leaves a region without a size blank. Zero
+  is a value. On a map of groups alone, the other regions keep the land's `color`, which is an error beside values.
 - **The colour axis** is that of charts, with its scales, classes, schemes and formats: see
   [colour by value](../charts/README.md#colour-by-value). Every `choropleth` of a map shares it.
 - **Where values colour the regions,** one each or two, a `fill` in the map's `style` or the series' own would hide the
   colours, and is an error. So is a `color` on the series.
-- **The legend** stands at the `top` by default with a `choropleth` or two groups, on the `right` with a `bivariate`
-  series, and is left out otherwise. The map
-  takes the room it leaves. To put the SVG strings of several maps into one document, give each its own `idPrefix` in
-  `toSvgChart`, or their colour ramps all show the colours of the first.
+- **The legend** stands at the `top` by default with a colour axis or two groups, on the `right` with a `bivariate`
+  series, and is left out otherwise. The map takes the room it leaves. To put the SVG strings of several maps into one
+  document, give each its own `idPrefix` in `toSvgChart`, or their colour ramps all show the colours of the first.
 - **`labels`** writes on each region its name, or its id where it has no name; or its value, or both of its values
   without their titles, in the format of the tooltips. A label stands in the middle of the region's largest area, or at
   the nearest of some 500 places tried across it, clear of the region's borders and of the holes in it. It is left out
   where none of them has room: on a world map 800 units wide, most countries are too small. It is white on a dark
   colour, and stands on a white plate over hatching and over a colour that is not a hex code. Labels are never cut
   short.
-- **Regions should not overlap.** A label looks at its own region alone, so a region drawn over it can cover it. Cut a
-  country that lies inside another out of the one around it, as a hole.
+- **Regions should not overlap.** On any map but a `cartogram`, a label looks at its own region alone, so a region drawn
+  over it can cover it. Cut a country that lies inside another out of the one around it, as a hole.
 
 Not every reader can tell the colours apart: give the values in a table beside the map too.
 
@@ -197,6 +199,68 @@ right, and `y` upwards.
 - **One such series a map,** with groups beside it if you like, but no `choropleth`: the colours of two scales on one
   map could not be told apart.
 
+### Regions as large as a value
+
+```js
+const layout = layoutMap({
+  width: 480,
+  height: 560,
+  title: 'South America by people',
+  map: countries,
+  projection: { type: 'azimuthalEqualArea', rotate: [60, 20] },
+  fit: { west: -82, south: -56, east: -34, north: 13 },
+  borders: 'coast',
+  graticule: false,
+  colorAxis: { type: 'linear', title: 'Life expectancy', format: { suffix: ' years' } },
+  series: [{
+    type: 'cartogram',
+    name: 'People',
+    size: { title: 'People' },
+    data: [
+      ['ARG', 45851378, 77.5], ['BOL', 12581843, 68.7], ['BRA', 212812405, 76], ['CHL', 19859921, 81.4],
+      ['COL', 53425635, 77.9], ['ECU', 18289896, 77.6], ['GUY', 835986, 70.3], ['PER', 34576665, 77.9],
+      ['PRY', 7013078, 74], ['SUR', 639850, 73.8], ['URY', 3384688, 78.3], ['VEN', 28516896, 72.7],
+    ],
+  }],
+});
+```
+
+It takes the place of `layout` in the example at the top. The values are the World Bank's, people in 2025 and life
+expectancy in 2024 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+A large country with few people fills a map coloured by value. A `cartogram` shrinks each region where it lies, until
+its area stands in proportion to its size: twice the people, twice the area. The region with the most to show for its
+area, here Ecuador, keeps its full area, and the others shrink from theirs. The land under them stays blank, with its
+borders pale.
+
+- **Colours:** with `[id, size]` rows the regions have one colour, the palette's first or the series' `color`. With
+  `[id, size, value]` rows the value colours them through the [colour axis](../charts/README.md#colour-by-value). Then
+  `size.title` is required, as tooltips name both: `Brazil: People 212,812,405, Life expectancy 76 years`.
+- **`size.format`** says how sizes are written, as the `format` of an axis does.
+- **No size, or one of 0,** leaves a region blank. Its tooltip says so. One with a size but no value is hatched in grey.
+- **`borders`** says which borders of the land are drawn. Each region as large as its size has an outline of its own.
+- **A series of its own:** no other can stand on the map beside it.
+- **Areas have to be in proportion,** so the projection is `equalEarth`, `azimuthalEqualArea` or `conicEqualArea`, or
+  the map a [plan](#plans).
+- **A continent works better than the world.** On a world map 800 units wide that sizes 170 countries by their people,
+  100 are less than 3 units across, and one is too small to draw. On a map of Europe, one country is less than 3 units
+  across, and none is too small to draw. The land under a region keeps its tooltip. One small region with a very large
+  size makes all the others small: leave it out, or draw it on a map of its own. One of less than a quarter of a square
+  unit on the drawing does not: it keeps its full area, and the others are not measured against it.
+- **Regions can still overlap.** Each outline shrinks about the point inside it that keeps the most of it on itself. One
+  that wraps round a much denser neighbour can cover much of it. On maps of countries by their people, Israel covers up
+  to a quarter of Palestine, Senegal half of The Gambia, and South Africa nine tenths of Lesotho, which lies inside it.
+  One partly in view can cover a neighbour altogether, as China does Mongolia. The region with the smaller size lies on
+  top, so it can be seen. A label keeps clear of what lies on its region, and is left out where that leaves it no
+  room.
+- **A region partly in view** shrinks inside the part in view, by all of its area, and what finds no room there is cut
+  away. On maps of a continent by its people, a third of the countries with a quarter to a half of their land in view
+  lost more than a tenth of their area, and on maps of a smaller part of the world half or more. Choose a `fit` that
+  holds the regions to be compared.
+- **Each part of a region shrinks by itself,** by the same amount: islands stay where they are. A country that its file
+  cuts in two, as at 180° of longitude, comes apart there. Outlines of one region should not cross: its area is then
+  measured wrong.
+
 ## Projections
 
 | `type` | Shows | Areas in proportion |
@@ -214,7 +278,7 @@ right, and `y` upwards.
 true, from -89 to 89, by default `[29.5, 45.5]`. Added up, north above 0 and south below it, they must come to at
 least 1 degree either way, as a cone needs one side of the equator: `[-20, 50]` does, `[-30, 30]` does not.
 
-Use a projection that keeps areas in proportion wherever sizes are compared.
+Use a projection that keeps areas in proportion wherever sizes are compared. A `cartogram` needs one.
 
 ## Maps
 
@@ -300,8 +364,8 @@ a map of the globe, and names are written on the regions by default.
 ## Errors and limits
 
 Every problem in a spec throws `InvalidChartError`, the error charts throw, with the place in the spec as its
-`path`: `map.features[3].geometry.coordinates[0][12][1]`. A drawing that goes past the limit on drawing work or on
-places along edges throws a plain `Error`.
+`path`: `map.features[3].geometry.coordinates[0][12][1]`. A drawing that goes past the limit on drawing work, on places
+along edges, on outlines inside one another or on room for labels throws a plain `Error`.
 
 - **Size of a map:** at most 100,000 positions and 5,000 regions. Those of a plan are counted once its curves are lines,
   which stay within a tenth of a unit of them on the drawing. A long arc (`A`) can be up to two units off on a drawing
@@ -313,6 +377,14 @@ places along edges throws a plain `Error`.
   Hatching can take a map of many regions past the limit: 3,000 regions of 16 positions, with their borders, fit on a
   1000 × 500 drawing where each has a value, but not where only 300 have one. A `regions` series with a `fillStyle` of
   `solid` for those without a value makes them fit.
+- **Outlines inside one another** on a `cartogram`: at most 30,000,000 edges tried to tell which are holes, half a
+  second of work. 2,000 squares in one region, each inside the one before, stay below it, and 8,000 do not. Outlines
+  beside one another count too where they lie one above the other: 20,000 squares in rows of 100 stay below it, and
+  8,000 in one column do not. The limit on drawing work often comes first: of such rows it lets 5,000 squares be drawn,
+  and 8,000 not.
+- **Room for labels** on a `cartogram`: at most 20,000,000 edges of the regions that lie on others tried, a second or
+  two of work. 5,000 squares stacked on one another take some 70% of it. Past it goes a region of 1,000 places that lies
+  on 900 others and leaves their names no room: draw such a map with `labels: 'none'`.
 - **Places along edges:** at most 1,000,000 added in all, to keep edges straight and to let them curve with the
   projection: about half a second of work. That world map takes about 2,000 of them. A small box on a detailed map
   adds the most: 0.01° of the country map on a 1000 × 1000 drawing adds several hundred thousand in most projections,
