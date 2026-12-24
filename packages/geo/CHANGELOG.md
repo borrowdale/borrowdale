@@ -1,5 +1,19 @@
 # @borrowdale/geo
 
+## 0.19.0
+
+### Minor Changes
+
+- ce9b700: Colour the regions of a map by value, or in groups. `series` takes a `choropleth`, `[id, value]` rows coloured through the same `colorAxis` as charts, and `regions`, a list of ids in one colour. A map can have a `legend`, and `labels` writes names or values on the regions where they fit. A region without a value is hatched in grey, and a row whose id no region has is an error that names it; `unmatched: 'leave-out'` leaves such rows out instead. A map without `series` looks as before; the lines that close the gaps between regions without a border now lie under the regions. `MapSeries`, `MapSeriesBase`, `MapSeriesType`, `ChoroplethSeries`, `RegionsSeries`, `UnmatchedRows`, `MapLabels`, `ColorAxis` and `LegendPosition` are exported.
+
+### Patch Changes
+
+- Updated dependencies [03f6fd5]
+- Updated dependencies [49823b0]
+  - @borrowdale/charts@0.19.0
+  - @borrowdale/core@0.19.0
+  - @borrowdale/text@0.19.0
+
 ## 0.18.0
 
 ### Patch Changes
