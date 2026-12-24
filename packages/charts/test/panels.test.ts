@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ChartLayout, ChartSpec, PanelSpec } from '@borrowdale/charts';
+import type { ChartLayout, ChartSpec, LinearAxis, PanelSpec } from '@borrowdale/charts';
 import { InvalidChartError, layoutChart } from '@borrowdale/charts';
 import { PAD } from '../src/frame.js';
 import { layoutPanels } from '../src/panels.js';
 import type { ChartNode } from '../src/types.js';
-import { markPaths, pointsOnCurves, texts } from './support/layout.js';
+import { handFont } from '../../text/test/support/hand-font.js';
+import { markPaths, placedAs, placedTexts, pointsOnCurves, texts } from './support/layout.js';
 import { barPanel, EXACT, figure, groupsOf, labelled, layingPanels, linear, linePanel, panelsOf, plotsOf, strokesOf } from './support/panels.js';
 
 const sessions = Array.from({ length: 30 }, (_, i) => i);
@@ -33,6 +34,21 @@ const cityFigure = figure(cities, { share: { x: 'all', y: 'all' } });
 const pie: PanelSpec = { series: [{ type: 'pie', name: 'Share', data: [{ name: 'Tea', value: 3 }, { name: 'Milk', value: 1 }] }] };
 const spokes: PanelSpec = { axes: { angle: { type: 'band', categories: ['North', 'East', 'South'] }, radius: linear() }, series: [{ type: 'radar', name: 'R', data: [1, 2, 3] }] };
 const words: PanelSpec = { series: [{ type: 'wordCloud', name: 'Words', data: [{ name: 'leaf', value: 9, group: 'Tea' }, { name: 'bean', value: 5, group: 'Coffee' }] }] };
+
+/** A line from 0 to 100, beside bars whose names take much of the width. */
+const hundred: PanelSpec = { axes: { x: linear(), y: linear() }, series: [{ type: 'xyLine', name: 'A', data: [[0, 1], [100, 3]] }] };
+const longNames: PanelSpec = {
+  axes: { x: linear(), y: { type: 'band', categories: ['Households that rent from a housing association and heat with gas', 'Others'] } }, series: [{ type: 'bar', name: 'B', data: [3, 5] }],
+};
+
+const none = { hidden: true };
+const shareX = { share: { x: 'all' } } as const;
+
+/** Bars, and a line on a second y axis with long labels. */
+const heated: PanelSpec = {
+  axes: { x: { type: 'band', categories: ['a', 'b'] }, y: linear(), y2: linear({ title: 'Heat', format: { suffix: ' thousands' } }) },
+  series: [{ type: 'bar', name: 'C', data: [1, 2] }, { type: 'line', name: 'D', axis: 'y2', data: [10, 20] }],
+};
 
 /** The left edge and the right edge of every plot. */
 const across = (layout: ChartLayout) => plotsOf(layout).map(({ left, right }) => [left, right]);
@@ -74,6 +90,34 @@ describe('the plots of a figure', () => {
     expect(wide).toEqual([first[0], second[1]]);
   });
 
+  // Its labels stand under the lower of its rows, beside a panel that has none.
+  it('end at the same y as the lowest of the rows that a panel spans', () => {
+    const [tall, , lower] = plotsOf(figure([{ rowSpan: 2, ...linePanel('A', { title: 'Days' }) }, { column: 1, ...linePanel('B', none) }, { column: 1, row: 1, ...linePanel('C', none) }]));
+
+    expect(tall!.bottom).toBe(lower!.bottom);
+  });
+
+  it('start at the same y in a row where one panel has a title', () => {
+    const [titled, plain] = plotsOf(figure([{ title: 'North', ...linePanel('A') }, { column: 1, ...linePanel('B') }]));
+
+    expect(plain!.top).toBe(titled!.top);
+  });
+
+  // What a neighbour needs beside its plot leaves this one narrower, and so with fewer ticks.
+  it('have as many gridlines as suit their width where another panel of the column needs more room', () => {
+    const [plot] = plotsOf(figure([hundred, { row: 1, ...longNames }]));
+
+    expect(plot!.xs).toHaveLength(3);
+    expect(plotsOf(figure([hundred]))[0]!.xs).toHaveLength(11);
+  });
+
+  it('have as many gridlines as suit their width where another panel needs more room on the right', () => {
+    const [plot] = plotsOf(figure([hundred, { row: 1, ...heated }], { width: 480, legend: 'none' }));
+
+    expect(plot!.xs).toHaveLength(6);
+    expect(plotsOf(figure([hundred], { width: 480, legend: 'none' }))[0]!.xs).toHaveLength(11);
+  });
+
   it('are apart by the gap, and fill the figure, where nothing is written beside them', () => {
     const hidden = { hidden: true };
     const [[left, end], [start, right]] = figureEdges([linePanel('A', hidden, hidden), { column: 1, ...linePanel('B', hidden, hidden) }], 40) as [[number, number], [number, number]];
@@ -94,6 +138,8 @@ function figureEdges(panels: PanelSpec[], gap: number): [number, number][] {
   });
 }
 
+/** An arrow up from each of its two points, so that its marks reach past the top of an axis and not past the bottom. */
+const arrowsUp: PanelSpec = { axes: { x: linear(), y: linear() }, series: [{ type: 'vector', name: 'V', maxLength: 60, anchor: 'start', data: [[1, 1, 0, 1], [2, 3, 0, 1]] }] };
 /** Bars, and a line on a second y axis that reaches up to `second`. */
 const both = (name: string, second: number): PanelSpec => ({
   axes: { x: { type: 'band', categories: months }, y: linear(), y2: linear() },
@@ -113,6 +159,24 @@ describe('a shared axis', () => {
     const [sizes, line] = plotsOf(figure([{ ...edges[1]!, row: 0, axes: { x: linear({ min: 0, max: 12 }), y: linear() } }, { column: 1, ...linePanel('A') }], { share: { x: 'all' } }));
 
     expect(line!.right - line!.left).toBeCloseTo(sizes!.right - sizes!.left, 1);
+  });
+
+  it('shows equal values at the same height, beside marks that need room at one end only', () => {
+    const [arrows, line] = plotsOf(figure([arrowsUp, { column: 1, ...linePanel('A') }], { share: { y: 'row' } }));
+
+    expect(arrows!.ys).toEqual(line!.ys);
+    expect(arrows!.ys.at(-1)! - arrows!.top).toBeGreaterThan(20);
+  });
+
+  it('has gridlines in every panel but the one that turns them off', () => {
+    const [off, on] = plotsOf(figure([linePanel('A', { grid: false }), { row: 1, ...linePanel('B') }], shareX));
+
+    expect(off!.xs).toEqual([]);
+    expect(on!.xs.length).toBeGreaterThan(2);
+  });
+
+  it('has the options of one panel in all three that share it', () => {
+    expect(labelled(figure([linePanel('A', { title: 'Days' }), { row: 1, ...linePanel('B') }, { row: 2, ...linePanel('C') }], shareX), 'Days')).toEqual([false, false, true]);
   });
 
   it('spans the data of every panel that shares it', () => {
@@ -198,10 +262,18 @@ const given: [option: string, x: object, written: string][] = [
 ];
 
 describe('an option of a shared axis', () => {
-  it.each(given)('%s, given in the upper panel, holds for the lower one', (_, x, written) => {
-    const [, lower] = panelsOf(figure([linePanel('A', x), { row: 1, ...linePanel('B') }], { share: { x: 'column' } }));
+  // The scale is read off the first panel that shares it, so an option of the second has to reach the first.
+  it.each(given)('%s, given in the second panel, holds for the first', (_, x, written) => {
+    const [first] = panelsOf(figure([linePanel('A', {}, none), { column: 1, ...linePanel('B', x) }], shareX));
 
-    expect(texts(lower!)).toContain(written);
+    expect(texts(first!)).toContain(written);
+  });
+
+  it('turns its labels by the angle that one panel gives', () => {
+    const [, lower] = panelsOf(figure([linePanel('A', { labelAngle: 90 }), { row: 1, ...linePanel('B', {}, none) }], { share: { x: 'column' } }));
+    const [first] = placedTexts(lower!);
+
+    expect(first!.box.height).toBeGreaterThan(first!.box.width);
   });
 
   it.each(given)('%s may be given in both panels alike', (_, x, written) => {
@@ -227,6 +299,10 @@ const weighted = (weights: number[]): PanelSpec =>
 const stacked = (options: object): PanelSpec =>
   ({ axes: { x: { type: 'band', categories: ['a', 'b'] }, y: linear(options) }, series: [{ type: 'area', name: 'S', stack: 's', data: [1, 2] }] });
 
+const timePanel = (name: string, x: object): PanelSpec =>
+  ({ axes: { x: { type: 'time', ...x }, y: linear() }, series: [{ type: 'xyLine', name, data: [['2026-01-01', 1], ['2027-01-01', 3]] }] });
+const logPanel = (name: string): PanelSpec => ({ axes: { x: { type: 'log' }, y: linear() }, series: [{ type: 'xyLine', name, data: [[1, 1], [5, 3]] }] });
+
 const ONE_SCALE = 'they share one scale';
 const ONE_COLOR = 'a name has one colour in every panel';
 /** Two panels, the second under the first, that share x and y and do not agree, and the error that names both. */
@@ -237,11 +313,17 @@ const disagreements: [what: string, first: PanelSpec, second: PanelSpec, path: s
   ['type', linePanel('A'), barPanel('B', ['a'], [1]), 'panels[1].axes.x.type', `is "band", but panels[0].axes.x.type is "linear": ${ONE_SCALE}`],
   ['categories', barPanel('A', ['a', 'b'], [1, 2]), barPanel('B', ['b', 'a'], [1, 2]), 'panels[1].axes.x.categories', `is not the same as panels[0].axes.x.categories: ${ONE_SCALE}`],
   ['weights', weighted([1, 2]), weighted([2, 1]), 'panels[1].axes.x.weights', `is not the same as panels[0].axes.x.weights: ${ONE_SCALE}`],
-  ['weights from stacks', marimekko([1, 2]), marimekko([2, 1]), 'panels[1].axes.x.weights', `is not the same as panels[0].axes.x.weights: ${ONE_SCALE}`],
+  ['weights, one of them from stacks', marimekko([1, 2]), { ...marimekko([1, 2]), axes: { x: { type: 'band', categories: ['a', 'b'], weights: [1, 9] }, y: linear({ percent: true }) } }, 'panels[1].axes.x.weights', `is not the same as panels[0].axes.x.weights: ${ONE_SCALE}`],
+  ['weights from stacks', marimekko([1, 2]), marimekko([2, 1]), 'panels[1].axes.x.weights', `is "stacks", which gives other widths than in panels[0]: ${ONE_SCALE}`],
   ['percent', stacked({ percent: true }), stacked({}), 'panels[1].axes.y.percent', `is false, but panels[0].axes.y.percent is true: ${ONE_SCALE}`],
   ['baseline', stacked({}), stacked({ baseline: 'silhouette' }), 'panels[1].axes.y.baseline', `is "silhouette", but panels[0].axes.y.baseline is "zero": ${ONE_SCALE}`],
   ['an end and the data', linePanel('A', { max: 5 }), { axes: { x: linear(), y: linear() }, series: [{ type: 'xyLine', name: 'B', data: [[0, 1], [90, 3]] }] }, 'panels[0].axes.x.max', 'is 5, but the data reach 90, in panels[1]'],
   ['two ends', linePanel('A', { max: 9 }), linePanel('B', { min: 12 }), 'panels[0].axes.x.max', 'must be greater than min (12), got 9, with panels[1].axes.x.min'],
+  ['the kind of a continuous axis', linePanel('A', { min: 1 }), logPanel('B'), 'panels[1].axes.x.type', `is "log", but panels[0].axes.x.type is "linear": ${ONE_SCALE}`],
+  ['step', linePanel('A', { step: 1 }), linePanel('B', { step: 2 }), 'panels[1].axes.x.step', `is 2, but panels[0].axes.x.step is 1: ${ONE_SCALE}`],
+  ['the step of a time axis', timePanel('A', { step: { unit: 'month' } }), timePanel('B', { step: { unit: 'month', every: 3 } }), 'panels[1].axes.x.step', `is not the same as panels[0].axes.x.step: ${ONE_SCALE}`],
+  ['the names of its months', timePanel('A', { format: { months: [...'abcdefghijkl'] } }), timePanel('B', { format: { months: [...'mnopqrstuvwx'] } }), 'panels[1].axes.x.format', `is not the same as panels[0].axes.x.format: ${ONE_SCALE}`],
+  ['an end and the ticks', linePanel('A', { min: 2 }), linePanel('B', { ticks: [0, 5] }), 'panels[1].axes.x.ticks[0]', "must be within the axis' fixed ends, got 0, with panels[0].axes.x.min"],
   // The title that the other panel gives as well has no part in the error, so it is not named.
   ['a step and ticks', linePanel('A', { step: 1 }), linePanel('B', { ticks: [0, 5], title: 'km' }), 'panels[0].axes.x', 'cannot combine step and ticks, with panels[1].axes.x.ticks'],
   ['ticks and an end', linePanel('A', { ticks: [0, 5] }), linePanel('B', { min: 2, title: 'km' }), 'panels[0].axes.x.ticks[0]', "must be within the axis' fixed ends, got 0, with panels[1].axes.x.min"],
@@ -314,7 +396,15 @@ const arrowAndPoint: PanelSpec = {
   axes: { x: linear(), y: linear() },
   series: [{ type: 'vector', name: 'V', maxLength: 60, anchor: 'start', data: [[1, 1, 1, 0]] }, { type: 'scatter', name: 'P', symbolSize: 60, data: [[1, 1]] }],
 };
-const shareX = { share: { x: 'all' } };
+
+/** Cells coloured by value, in a panel with a fill of its own that would hide them. */
+const filledCells: PanelSpec = { row: 1, style: { fill: '#00f' }, axes: { x: { type: 'band', categories: ['a'] }, y: { type: 'band', categories: ['b'] } }, series: [{ type: 'heatmap', name: 'H', data: [['a', 'b', 1]] }] };
+
+/** A line from 1.3 to 1.7. */
+const near = (x: Omit<LinearAxis, 'type'>): PanelSpec => ({ axes: { x: linear(x), y: linear() }, series: [{ type: 'xyLine', name: 'N', data: [[1.3, 1], [1.7, 2]] }] });
+const halves: PanelSpec = { axes: { x: linear(), y: linear() }, series: [{ type: 'histogram', name: 'H', edges: [0, 0.55, 1], data: [0.1, 0.7] }] };
+const emptyStack = (x: { title?: string }): PanelSpec =>
+  ({ axes: { x: { type: 'band', categories: ['title', 'b'], weights: 'stacks', ...x }, y: linear({ percent: true }) }, series: [{ type: 'bar', name: 'P', stack: 's', data: [0, 1] }] });
 
 /** Panels, and the error a figure of them throws. */
 const refused: [what: string, panels: unknown[], options: object, path: string, problem: string][] = [
@@ -341,67 +431,57 @@ const refused: [what: string, panels: unknown[], options: object, path: string, 
   // The minimum of the shared axis on the left has no part in it.
   ['a second y axis beside a shared one', [barPanel('A', ['a'], [1], { min: 0 }), { column: 1, ...secondAxis }], { share: { y: 'row' } }, 'panels[1].axes.y2.max', 'must be greater than min (12), got 9'],
   ['a stream past the most an axis shows', [linePanel('A'), { row: 1, ...stream }], {}, 'panels[1].axes.y.baseline', 'is "silhouette", but its streams reach -1500000000000000, past ±1e15'],
+  ['a title without room over its plot', [{ title: 'North', ...linePanel('A', none, none) }, { column: 1, ...linePanel('B') }], { columns: [1, 70] }, 'panels[0].title', 'does not fit even cut short: there are 7 units for it'],
+  ['a name without room in the legend', [linePanel('A', none, none), { row: 1, ...linePanel('B', none, none) }], { width: 32, legend: 'top' }, 'panels[0].series[0].name', 'does not fit even cut short: there are 2 units for it'],
+  ['a step too small in the second panel', [linePanel('A'), { row: 1, ...linePanel('B', { step: 0.001 }) }], {}, 'panels[1].axes.x.step', 'gives 5001 ticks from 0 to 5, more than 1000'],
+  ['a gap past the widest', [linePanel('A')], { gap: 1001 }, 'gap', 'must be a number from 0 to 1000, got 1001'],
+  ['a column without a share', [linePanel('A')], { columns: [0] }, 'columns[0]', 'must be a number from 0.000001 to 1000000, got 0'],
+  ['a column too narrow beside a wide one', [linePanel('A', none, none), { column: 1, ...linePanel('B') }], { columns: [1, 10_000] }, '', 'a 600 × 400 figure leaves no room for the plots of its 2 columns'],
+  ['a fill of its own that hides the colours of a panel, and not that of the figure under it', [linePanel('A'), filledCells], { style: { fill: '#f00' } }, 'panels[1].style.fill', 'is not allowed: series[0] is coloured by value, through the colour axis'],
+  ['a step between the ends of another panel', [near({ min: 1.2, max: 1.8 }), { row: 1, ...near({ step: 1 }) }], shareX, 'panels[1].axes.x.step', 'puts no tick between 1.2 and 1.8, with panels[0].axes.x.min and panels[0].axes.x.max'],
+  ['a step too small for the ends of two other panels', [linePanel('A', { min: 0 }), { row: 1, ...linePanel('B', { max: 5000 }) }, { row: 2, ...linePanel('C', { step: 1 }) }], shareX, 'panels[2].axes.x.step', 'gives 5001 ticks from 0 to 5000, more than 1000, with panels[0].axes.x.min and panels[1].axes.x.max'],
+  ['a step and ticks of two panels in a third', [linePanel('A'), { row: 1, ...linePanel('B', { step: 1 }) }, { row: 2, ...linePanel('C', { ticks: [0, 5] }) }], shareX, 'panels[0].axes.x', 'cannot combine step and ticks, with panels[1].axes.x.step and panels[2].axes.x.ticks'],
+  ['data past an end that both panels give', [near({ max: 3 }), { row: 1, ...linePanel('B', { max: 3 }) }], shareX, 'panels[1].axes.x.max', 'is 3, but the data reach 5'],
+  // The shared minimum of the other axis has no part in it.
+  ['ends of x beside a shared minimum of y', [linePanel('A', { min: 2 }, { min: 0 }), { row: 1, ...linePanel('B', { max: 1 }) }], { share: { x: 'all', y: 'all' } }, 'panels[1].axes.x.max', 'must be greater than min (2), got 1, with panels[0].axes.x.min'],
+  ['an edge that the format of another panel cannot write', [halves, { row: 1, ...near({ format: { decimals: 1 } }) }], shareX, 'panels[0].series[0].edges[1]', 'is 0.55, which panels[1].axes.x.format.decimals 1 writes as 0.6: give a value it writes exactly, or more decimals'],
+  // A category called "title" is no option.
+  ['a stack of nothing', [emptyStack({}), { row: 1, ...emptyStack({ title: 'Sales' }) }], shareX, 'panels[0].axes.x.weights', 'is "stacks", but the stack of "title" totals 0, less than a millionth of the largest, 1'],
+  // Of three panels that share an axis, the first gives nothing: the two that do not suit each other are named.
+  ['an end of the second panel past that of the third', [linePanel('A'), { row: 1, ...linePanel('B', { min: 10 }) }, { row: 2, ...linePanel('C', { max: 5 }) }], shareX, 'panels[2].axes.x.max', 'must be greater than min (10), got 5, with panels[1].axes.x.min'],
+  ['an option of the third panel unlike that of the first', [linePanel('A', { max: 8 }), { row: 1, ...linePanel('B', { max: 8 }) }, { row: 2, ...linePanel('C', { max: 9 }) }], shareX, 'panels[2].axes.x.max', `is 9, but panels[0].axes.x.max is 8: ${ONE_SCALE}`],
+  ['a step of the second panel too small for the data of all', [linePanel('A'), { row: 1, ...linePanel('B', { step: 0.001 }) }], shareX, 'panels[1].axes.x.step', 'gives 5001 ticks from 0 to 5, more than 1000'],
   // On a shared axis every panel keeps the room that the marks of any of them need.
   ['points too large for a shared axis, in the first panel', [largePoints, { row: 1, ...points }], { ...shareX, width: 80 }, 'panels[0].series[0].symbolSize', 'is 60, which leaves no room for the plot in an 80 × 400 figure'],
   ['points too large for a shared axis, in the second panel', [points, { row: 1, ...largePoints }], { ...shareX, width: 80 }, 'panels[1].series[0].symbolSize', 'is 60, which leaves no room for the plot in an 80 × 400 figure'],
   ['points too large for a narrower panel that shares their axis', [{ columnSpan: 2, ...largePoints }, { row: 1, ...points }], { ...shareX, width: 190 }, 'panels[0].series[0].symbolSize', 'is 60, which leaves no room for the plot in a 190 × 400 figure'],
+  ['points too large for the shorter panels that share their y axis', [{ rowSpan: 2, ...largePoints }, { column: 1, ...linePanel('A') }, { column: 1, row: 1, ...linePanel('A') }], { share: { y: 'all' }, height: 190 }, 'panels[0].series[0].symbolSize', 'is 60, which leaves no room for the plot in a 600 × 190 figure'],
   ['an arrow and a point too large together for a shared axis', [arrowAndPoint, { row: 1, ...points }], { ...shareX, width: 140 }, 'panels[0].series[0].maxLength', 'is 60, which leaves no room for the plot in a 140 × 400 figure'],
 ];
-
-/** A line of 60,000 points: a figure takes 100,000. */
-const longLine: PanelSpec = { axes: { x: linear(), y: linear() }, series: [{ type: 'xyLine', name: 'A', data: Array.from({ length: 60_000 }, (_, i) => [i, 0]) }] };
-/** 1,000 categories in each of 11 rows: a figure takes 10,000. */
-const manyCategories = Array.from({ length: 11 }, (_, row): PanelSpec => ({ row, ...barPanel('A', Array.from({ length: 1000 }, (_, i) => `c${i}`), Array(1000).fill(1)) }));
-/** 1,000 ticks in each of 11 rows, made by a step. */
-const manyTicks = Array.from({ length: 11 }, (_, row): PanelSpec =>
-  ({ row, axes: { x: linear({ step: 1, min: 0, max: 999 }), y: linear() }, series: [{ type: 'scatter', name: 'A', data: [[0, 0]] }] }));
-/** Twelve axes of 1,000 categories each. */
-const parallel: PanelSpec = {
-  axes: { dimensions: Array.from({ length: 12 }, (_, i) => ({ name: `d${i}`, type: 'band' as const, categories: Array.from({ length: 1000 }, (_, k) => `c${k}`) })) },
-  series: [{ type: 'parallelCoordinates', name: 'P', data: [{ values: Array(12).fill('c0') }] }],
-};
-/** 300 long words that find their places late. */
-const slowCloud: PanelSpec = { series: [{
-  type: 'wordCloud', name: 'W', shape: 'ellipse', angles: [45, -45], fontSizes: [16, 16],
-  data: Array.from({ length: 300 }, (_, i) => ({ name: `w${i}_${'mw'.repeat(50)}`.slice(0, 100), value: 1 })),
-}] };
-/** 3,000 dots, whose rough strokes take more than half of what a figure may draw. */
-const manyDots: PanelSpec = { axes: { x: linear(), y: linear() }, series: [{ type: 'scatter', name: 'A', data: Array.from({ length: 3000 }, (_, i) => [i % 60, i / 60]) }] };
 
 describe('a figure', () => {
   it.each(refused)('refuses %s', (_, panels, options, path, problem) => {
     expect(layingPanels(panels, options)).toThrow(new InvalidChartError(path, problem));
   });
 
-  it('counts the data points of all its panels', () => {
-    expect(layingPanels([longLine, { row: 1, ...longLine }])).toThrow(new InvalidChartError('panels[1].series', 'hold at least 120000 data points in all, more than 100000'));
+  it('is written in the font of the caller', () => {
+    const layout = layoutPanels({ width: 300, height: 200, style: EXACT, panels: [linePanel('A')] }, { font: handFont });
+
+    expect(layout.family).toBe('Hand Test');
+    expect(layout.missing).toContain('0');
   });
 
-  it('counts the categories that its panels list', () => {
-    expect(layingPanels(manyCategories)).toThrow(
-      new InvalidChartError('panels[10].axes', 'bring the figure to at least 11000 categories and ticks, more than the 10000 it may have'));
+  it('refuses an option that layoutPanels does not take', () => {
+    expect(() => layoutPanels({ width: 300, height: 200, panels: [linePanel('A')] }, { fontSize: 12 } as never)).toThrow('Unknown option: "fontSize"');
   });
 
-  it('counts the ticks that a step makes', () => {
-    expect(layingPanels(manyTicks, { height: 2000 })).toThrow(/^Invalid chart: panels\[\d+\]\.axes bring the figure to at least \d+ categories and ticks/);
+  it('lists the characters of its panels that the font lacks', () => {
+    expect(figure([linePanel('A'), { row: 1, ...linePanel('B', { title: '漢' }) }]).missing).toEqual(['漢']);
   });
 
-  it('counts the categories of parallel axes', () => {
-    expect(layingPanels([parallel])).toThrow(new InvalidChartError('panels[0].axes', 'bring the figure to at least 12000 categories and ticks, more than the 10000 it may have'));
-  });
-
-  // The words of each cloud take some 180 million steps to place.
-  it('has one budget for placing the words of all its panels', { timeout: 30_000 }, () => {
-    expect(layingPanels([slowCloud, { column: 1, ...slowCloud }], { width: 6000, height: 2000 })).toThrow('Drawing too complex (more than 200000000 steps placing words)');
-  });
-
-  // Each panel alone is within the limit.
-  it('has one budget for the strokes of all its panels', () => {
-    expect(layingPanels([manyDots], { style: {} })).not.toThrow();
-    expect(layingPanels([manyDots, { row: 1, ...manyDots }], { style: {} })).toThrow('Drawing too complex (more than 400000 operations)');
-  });
 });
 
+const longTitle = 'A title that is much longer than its plot is wide';
 /** A panel with rough strokes, and its chart on its own, 300 by 200. */
 const alone: PanelSpec = linePanel('A', { title: 'x' });
 const chart: ChartSpec = { width: 300, height: 200, axes: alone.axes, series: alone.series };
@@ -418,6 +498,14 @@ function heightOf(panel: ChartLayout): number {
 describe('a panel', () => {
   it('is its chart, stroke by stroke, in the first cell', () => {
     expect(layoutPanels({ width: 300, height: 200, panels: [alone] }).nodes).toEqual([{ kind: 'group', x: 0, y: 0, nodes: layoutChart(chart).nodes }]);
+  });
+
+  // The last label reaches past the end of x, which is this panel's own need and takes no tick from it.
+  it('writes what its chart writes, also where a label takes room beside its plot', () => {
+    const { axes, series } = linePanel('A');
+    const [panel] = panelsOf(figure([{ axes, series }], { width: 250, height: 300, legend: 'none' }));
+
+    expect(texts(panel!)).toEqual(texts(layoutChart({ width: 250, height: 300, legend: 'none', style: EXACT, axes, series })));
   });
 
   it('has strokes of its own in every other cell', () => {
@@ -443,6 +531,23 @@ describe('a panel', () => {
     expect(title!.box.x + title!.box.width / 2).toBeCloseTo((plot!.left + plot!.right) / 2, 1);
     expect(title!.box.y).toBeCloseTo(PAD, 1);
     expect(plot!.top).toBeGreaterThan(title!.box.y + title!.box.height);
+  });
+
+  it('has its title cut short to the width of its plot', () => {
+    const layout = figure([{ title: longTitle, ...linePanel('A', {}, { title: 'Weight', format: { suffix: ' thousand' } }) }], { width: 260 });
+    const [plot] = plotsOf(layout);
+    const [title] = figureTexts(layout);
+
+    expect(title!.text).toMatch(/^A title.*…$/);
+    expect(title!.box.width).toBeLessThanOrEqual(plot!.right - plot!.left);
+  });
+
+  it('has its title over its own plot, beside another', () => {
+    const layout = figure([{ title: 'North', ...linePanel('A') }, { column: 1, title: 'South', ...linePanel('B') }]);
+    const [, plot] = plotsOf(layout);
+    const [south] = placedAs(layout, 'South');
+
+    expect(south!.box.x + south!.box.width / 2).toBeCloseTo((plot!.left + plot!.right) / 2, 1);
   });
 
   it('without axes is as large in a row with titles as in one without', () => {

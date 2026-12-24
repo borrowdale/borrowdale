@@ -97,6 +97,13 @@ function labelX(layout: ChartLayout, text: string): number | undefined {
   return found?.kind === 'text' ? found.text.pivot[0] : undefined;
 }
 
+/** Sixteen bands of very different widths in 70 units, in letters of 43. */
+const crowdedSide: ChartSpec = {
+  width: 200, height: 70, fontSize: 43, axes: { x: { type: 'linear', hidden: true }, y: { type: 'band', categories: Array.from({ length: 16 }, (_, i) => `c${i}`),
+    weights: [0.0235, 0.287, 0.021, 0.347, 0.00126, 0.158, 0.0269, 127.24, 0.00224, 173.99, 0.979, 11.32, 14.05, 0.0206, 27.69, 0.019] } },
+  series: [{ type: 'bar', name: 'S', data: Array(16).fill(1) }],
+};
+
 describe('room on the chart', () => {
   it('keeps bubbles at the ends of the data inside the chart', () => {
     expect(pointsOutside(layoutChart(cornerBubbles))).toBe(0);
@@ -181,6 +188,10 @@ describe('room on the chart', () => {
     expect(() => layoutChart(neverFits)).toThrow(
       new InvalidChartError('', 'a 157 × 253 chart leaves no room for the end labels of axes.x'),
     );
+  });
+
+  it('rejects the end labels of a band axis at the side that never fit either', () => {
+    expect(() => layoutChart(crowdedSide)).toThrow(new InvalidChartError('', 'a 200 × 70 chart leaves no room for the end labels of axes.y'));
   });
 
   it('keeps the room for points outside the plot at a fixed y min, and inside it at a free y max', () => {

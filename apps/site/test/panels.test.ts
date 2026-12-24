@@ -15,6 +15,7 @@ afterEach(() => {
 
 const names = figures.map(({ name }) => name);
 const listed = examples.filter((example) => example.category === 'panels').map(({ name }) => name);
+const families = (name: string) => examples.find((example) => example.name === name)?.families;
 /** Every chart of every example figure. */
 const charts = panelExamples.flatMap(({ name, spec }) => spec.panels.map((panel, i) => ({ name: `${name}, chart ${i + 1}`, spec: panel })));
 
@@ -27,6 +28,10 @@ const shops: PanelsSpec = { width: 400, height: 300, panels: [
 describe('figures of several charts in the playground', () => {
   it('lists every golden figure once', () => {
     expect(listed).toEqual(names);
+  });
+
+  it('lists a figure under the family of each of its charts', () => {
+    expect(families('histograms-along-the-edges')).toEqual(['histogram', 'scatter']);
   });
 
   it('has a page of its own for each figure, named as one', () => {
