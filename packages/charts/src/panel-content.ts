@@ -42,12 +42,18 @@ export interface Content {
 
 type Group = Extract<ChartNode, { kind: 'group' }>;
 
-/** What a panel or an inset shows, drawn: its nodes, moved to their place in the figure, and its plot, counted from the corner of the group. */
-export interface DrawnContent {
+/** What a panel or an inset shows, laid out: its nodes, moved to their place in the figure, and its plot, counted from the corner of the group. */
+interface PlacedContent {
   group: Group;
   plot: Rect;
   /** The nodes that the chart notes, by what they are called: a finished drawing has none. */
   noted: ReadonlyMap<ChartNode, string>;
+}
+
+/** What is drawn of a panel or an inset. */
+export interface DrawnContent extends PlacedContent {
+  /** What the figure holds of it: its title, if it has one, and its group. */
+  nodes: readonly ChartNode[];
 }
 
 export function stageContent({ drawing }: Stage, content: PanelChart | NamedDrawing): Content {
@@ -71,14 +77,15 @@ export function chartOnAxes({ shows }: Content): { panel: PanelChart; placed: Pl
 /** Draws what a panel or an inset shows into `box`, under its title. */
 export function drawContent(stage: Stage, { shows, title, path, head }: Content, box: Rect, asked: Asked): DrawnContent {
   const { drawing } = stage;
-  const drawn = 'placed' in shows ? drawChart(stage, shows, box, asked) : placeDrawing(stage, shows, box, asked);
-  const { group, plot } = drawn;
+  const placed = 'placed' in shows ? drawChart(stage, shows, box, asked) : placeDrawing(stage, shows, box, asked);
+  const { group, plot } = placed;
+  const nodes: ChartNode[] = [group];
   if (title !== undefined) {
     const at = { x: group.x + (plot.left + plot.right) / 2, y: box.top - head, anchor: 'middle' as const, baseline: 'top' as const };
-    drawing.push(drawing.text(drawing.fit(title, plot.right - plot.left, `${path}.title`), at));
+    nodes.unshift(drawing.text(drawing.fit(title, plot.right - plot.left, `${path}.title`), at));
   }
-  drawing.push(group);
-  return drawn;
+  drawing.push(...nodes);
+  return { ...placed, nodes };
 }
 
 export const hundredths = (value: number): number => Math.round(value * 100) / 100;
@@ -87,7 +94,7 @@ export const hundredths = (value: number): number => Math.round(value * 100) / 1
  * A chart is laid out as a chart of its own is, padding included, and then moved to its place: by hundredths of
  * a unit, as places are written, with the rest kept inside, so that panels moved differently still line up.
  */
-function drawChart({ names, countLabels }: Stage, { panel, drawing, placed }: StagedChart, box: Rect, asked: Asked): DrawnContent {
+function drawChart({ names, countLabels }: Stage, { panel, drawing, placed }: StagedChart, box: Rect, asked: Asked): PlacedContent {
   const [x, y] = [hundredths(box.left - PAD), hundredths(box.top - PAD)];
   const inside: Rect = { left: box.left - x, top: box.top - y, right: box.right - x, bottom: box.bottom - y };
   const entries = names.get(panel)!;
@@ -108,7 +115,7 @@ function drawChart({ names, countLabels }: Stage, { panel, drawing, placed }: St
  * A finished drawing takes the room that a plot has there: the box without what the charts in its row and column keep
  * beside their plots. It has the padding of a chart of its own around that, so that its frame lines up with the plots.
  */
-function placeDrawing(stage: Stage, named: NamedDrawing, box: Rect, { least }: Asked): DrawnContent {
+function placeDrawing(stage: Stage, named: NamedDrawing, box: Rect, { least }: Asked): PlacedContent {
   const [left, top] = [box.left + least.left, box.top + least.top];
   const width = hundredths(box.right - least.right - left + 2 * PAD);
   const height = hundredths(box.bottom - least.bottom - top + 2 * PAD);

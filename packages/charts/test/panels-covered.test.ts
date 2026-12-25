@@ -3,6 +3,7 @@ import type { Annotation, ChartLayout, InsetSpec, LayoutPanelsOptions, PanelSpec
 import { InvalidChartError, layoutChart, layoutPanels } from '@borrowdale/charts';
 import { visibleIn } from '../src/covered.js';
 import type { ChartNode } from '../src/types.js';
+import { charts } from './support/cases.js';
 import { EXACT, linear } from './support/panels.js';
 
 const ten = { min: 0, max: 10 };
@@ -26,6 +27,10 @@ const under: PanelSpec = { axes, series: [{ type: 'xyArea', name: 'F', style: { 
 const labelled: PanelSpec = { axes, series: [{ type: 'scatter', name: 'A', dataLabels: true, data: [[4.9, 4.5]] }] } as unknown as PanelSpec;
 /** A tree whose links and leaves run across the plot. */
 const tree: PanelSpec = { series: [{ type: 'hierarchy', display: 'tree', name: 'T', data: { name: 'root', children: [{ name: 'low', value: 1 }, { name: 'high', value: 1 }] } }] };
+/** A dial whose labels are hidden, with one band on its rim. */
+const dial: PanelSpec = { axes: { angle: { type: 'linear', min: 0, max: 100, hidden: true, bands: [{ from: 60, to: 66, color: '#e03131' }] } }, series: [{ type: 'gauge', name: 'G', value: 10 }] };
+/** A pie with a slice broken out into its parts, on its right. */
+const brokenOut: PanelSpec = { series: [{ type: 'pie', name: 'Q', data: [{ name: 'x', value: 5 }, { name: 'y', value: 3 }], breakout: { slice: 'y', data: [{ name: 'p', value: 1 }, { name: 'q', value: 2 }] } }] };
 
 const missed: { what: string; panel: PanelSpec; insets?: InsetSpec[]; problem: string }[] = [
   { what: 'one mark', panel: points([1, 1], [7, 7]), problem: 'covers the mark "A: 7, 7" of panels[0]' },
@@ -39,6 +44,9 @@ const missed: { what: string; panel: PanelSpec; insets?: InsetSpec[]; problem: s
   { what: 'an annotation that is text', panel: annotated({ type: 'label', at: [7, 7], text: 'Peak' }), problem: 'covers the label "Peak" of panels[0]' },
   { what: 'the label of a line across the plot', panel: annotated({ type: 'line', axis: 'y', value: 8, label: 'Target' }), problem: 'covers the label "Target" of panels[0]' },
   { what: 'a link of a tree', panel: tree, insets: [{ left: 0.45, right: 0.45, top: 0, bottom: 0, ...pie }], problem: 'covers the link to "low" of panels[0]' },
+  { what: 'a band of a gauge', panel: dial, insets: [{ left: 0.674, right: 0.182, top: 0.161, bottom: 0.719, ...pie }], problem: 'covers axes.angle.bands[0] of panels[0]' },
+  { what: 'the lines from a slice to its parts', panel: brokenOut, insets: [{ left: 0.62, right: 0.32, top: 0.25, bottom: 0.25, ...pie }], problem: 'covers the lines to the parts of "y" of panels[0]' },
+  { what: 'the title of an inset before it', panel: points([9.5, 0.5]), insets: [{ left: 0, right: 0.4, top: 0.1, bottom: 0.4, title: 'Since 2010', ...pie }, { left: 0, right: 0.3, top: 0, bottom: 0.82, ...pie }], problem: 'covers the label "Since 2010" of panels[0].insets[0]' },
   { what: 'a mark of an inset before it', panel: points([1, 1]), insets: [{ ...topRight, ...pie }, { left: 0.6, right: 0.1, top: 0.1, bottom: 0.6, ...pie }], problem: 'covers the mark "a: 1 (100.0%)" of panels[0].insets[0]' },
 ];
 
@@ -97,6 +105,17 @@ describe('an inset', () => {
 
   it('has a setting that is one of two', () => {
     expect(laying(points([1, 1]), [{ ...topRight, ...pie, covered: true } as unknown as InsetSpec])).toThrow(new InvalidChartError('panels[0].insets[0].covered', 'must be one of refuse, hide, got true'));
+  });
+});
+
+const flat = { left: 0, right: 0, top: 0, bottom: 0 };
+/** A figure of this chart alone, with an inset over the whole of its plot. */
+const layingOver = ({ spec: { width, height, seed, fontSize, legend: _legend, title: _title, ...panel } }: (typeof charts)[number]) => () =>
+  layoutPanels({ width, height, seed, fontSize, legend: 'none', panels: [{ ...panel, insets: [{ ...flat, ...pie }] }] });
+
+describe('an inset over the whole plot', () => {
+  it.each(charts)('is refused on $name', (chart) => {
+    expect(layingOver(chart)).toThrow(/^Invalid chart: panels\[0\]\.insets\[0\] covers /);
   });
 });
 

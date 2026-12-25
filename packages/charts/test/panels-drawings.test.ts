@@ -77,6 +77,12 @@ describe('a finished drawing in a panel', () => {
     expect(title!.at[0]).toBeCloseTo(group!.x + box!.width / 2, 1);
   });
 
+  it('has its title cut short to its width', () => {
+    const layout = figureWith([{ ...tea, title: 'Tea and milk, as shares of all the cups that were ever drunk here' }, { column: 1, ...linePanel('A') }, { column: 2, ...linePanel('B') }], { tea: drawnAs(pie) });
+
+    expect(texts(layout)).toContainEqual(expect.stringMatching(/^Tea and milk.*…$/));
+  });
+
   it('gives the figure its labels and the characters that its font lacks, so that the fonts of an SVG hold them', () => {
     const layout = figureWith([tea, { column: 1, ...linePanel('A') }], { tea: drawnAs({ ...pie, title: 'Tea ☃' }) });
 

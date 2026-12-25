@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChartLayout, ChartSpec, DrawingBox, InsetSpec, PanelDrawing, PanelSpec, PanelsSpec } from '@borrowdale/charts';
 import { InvalidChartError, layoutChart, layoutPanels, toSvgChart } from '@borrowdale/charts';
 import { charts } from './support/cases.js';
-import { markPaths, placedAs, texts } from './support/layout.js';
+import { markPaths, placedAs, placedTexts, texts } from './support/layout.js';
 import { EXACT, figure, groupsOf, layingPanels, linear, linePanel, panelsOf, plotsOf, strokesOf } from './support/panels.js';
 
 const pie = (name = 'Tea'): Pick<PanelSpec, 'series'> => ({ series: [{ type: 'pie', name: 'Share', data: [{ name, value: 3 }, { name: 'Milk', value: 1 }] }] });
@@ -154,6 +154,38 @@ describe('an inset', () => {
     expect(coloursOf(inset!)).toEqual(coloursOf(shared!));
     expect(coloursOf(own!)).toEqual(coloursOf(alone!));
     expect(coloursOf(own!)).not.toEqual(coloursOf(inset!));
+  });
+
+  it('has strokes of its own, also beside another like it', () => {
+    const twice = { ...flat, legend: 'none', ...linePanel('B') } as const;
+    const [, first, second] = groupsOf(figure([host(twice, twice)], { style: {} }));
+
+    expect(first!.nodes).not.toEqual(second!.nodes);
+  });
+
+  it('has its title cut short to the width of its plot', () => {
+    const layout = figure([host({ ...corner, title: 'Every year since the first measurements of the station', ...linePanel('B') })]);
+    const [title] = placedTexts(layout).filter(({ text }) => text.startsWith('Every year'));
+    const plate = cornersOf(platesOf(layout)[0]!);
+
+    expect(title!.text).toMatch(/…$/);
+    expect(title!.box.x).toBeGreaterThan(plate.left);
+    expect(title!.box.x + title!.box.width).toBeLessThan(plate.right);
+  });
+
+  it('needs a title for its colour scale beside that of a panel', () => {
+    const far = { ...heat(10), colorAxis: { type: 'linear', title: 'Far' } } as const;
+
+    expect(layingPanels([{ ...far, insets: [{ ...corner, ...heat(5) }] }])).toThrow(new InvalidChartError('panels[0].insets[0].colorAxis.title',
+      'is missing: the legend shows 2 colour scales, so give each a title, or share one scale with share.color'));
+  });
+
+  it('has the legend explain a cell of it without a value', () => {
+    const empty = { ...heat(5), series: [{ type: 'heatmap', name: 'H', data: [['a', 'c', 0], ['b', 'c', null]] }] } as const;
+    const labelsWith = (inset: Pick<PanelSpec, 'axes' | 'series'>) => figure([{ ...heat(10), insets: [{ ...corner, ...inset }] }], { share: { color: 'all' } }).labels;
+
+    expect(labelsWith(empty)).toContain('no value');
+    expect(labelsWith(heat(5))).not.toContain('no value');
   });
 
   it('has the style of the figure under its own', () => {

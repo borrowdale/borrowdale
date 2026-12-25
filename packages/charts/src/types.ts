@@ -179,7 +179,7 @@ interface InsetPlace {
   /**
    * Whether it may hide marks, labels and annotations: `refuse` makes that an error, and `hide` allows it. Gridlines,
    * axes, and annotations across the whole plot are never missed. Defaults to `refuse` over a chart, and to `hide` over
-   * a finished drawing, whose data the figure cannot tell from the rest of it.
+   * a finished drawing, whose data the figure cannot tell from the rest of it: there `refuse` finds marks and texts only.
    */
   covered?: 'refuse' | 'hide' | undefined;
 }

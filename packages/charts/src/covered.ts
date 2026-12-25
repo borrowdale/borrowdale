@@ -24,7 +24,7 @@ const FLATNESS = 0.1;
 
 /**
  * What these nodes show that has to stay in sight: marks, labels, and what `noted` names. The rest of a drawing is
- * there to read those by: gridlines, axes, tracks, and lines and bands that run across the whole plot. Every path is
+ * there to read those by: gridlines, axes, tracks, and annotations that run across the whole plot. Every path is
  * read once, when a box is first tried, for any number of boxes.
  */
 export function visibleIn(nodes: readonly ChartNode[], noted: ReadonlyMap<ChartNode, string>): Visible[] {

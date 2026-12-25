@@ -44,9 +44,9 @@ interface Layer {
   visible: () => readonly Visible[];
 }
 
-function layerOf({ path, shows }: Content, { group, noted }: DrawnContent): Layer {
+function layerOf({ path, shows }: Content, { nodes, noted }: DrawnContent): Layer {
   let visible: readonly Visible[] | undefined;
-  return { path, finished: !('placed' in shows), visible: () => (visible ??= visibleIn([group], noted)) };
+  return { path, finished: !('placed' in shows), visible: () => (visible ??= visibleIn(nodes, noted)) };
 }
 
 /** Fails where an inset hides something of a layer below it. */

@@ -1620,9 +1620,11 @@ counts the marks and names one:
 Invalid chart: panels[0].insets[0] covers 12 marks of panels[0], such as "A: 6, 15": move it, or allow it with covered: "hide"
 ```
 
-Marks count, and so do labels, arrows, regions and the links of a tree, those of an earlier inset among them. Gridlines,
-axes, and `line` and `band` annotations may be covered, as they run on beside the inset. A finished drawing is not checked
-unless you set `refuse`: every region of a map is a mark, and the figure cannot tell which of them matter.
+Marks count, and so do labels, arrows, regions, the links of a tree, the bands of a gauge and the lines from a slice to its
+parts, and all of an earlier inset, its title among it. Gridlines, axes, and `line` and `band` annotations may be covered,
+as they run on beside the inset. A finished drawing is not checked unless you set `refuse`: every region of a map is a
+mark, and the figure cannot tell which of them matter. `refuse` finds the marks and the texts of a finished drawing, not
+its arrows, regions, bands and links.
 
 The x and y scales of an inset are its own, whatever `share` says, while `share.color` holds for it too. A name has the
 colour that it has in the panels. The names that only insets have take their colours after those of all panels, so adding
