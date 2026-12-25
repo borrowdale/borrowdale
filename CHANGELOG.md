@@ -9,6 +9,26 @@ The five packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.20.0
+
+Published on 25 December 2026:
+
+- **`@borrowdale/geo`:** three new kinds of map. A `bivariate` series colours each region by two values at
+  once, in nine colours that the legend shows as a square. A plan, `map: { type: 'Plan', regions }`, draws a
+  floor, a theatre or anything else that is no globe from SVG paths: a wall that two regions draw alike is
+  drawn once, and names are written on the regions by default. A `cartogram` series draws each region as
+  large as a value: it shrinks where it lies, until its area stands in proportion to its size, and can be
+  coloured by a second value.
+- **`@borrowdale/core` and `@borrowdale/charts`:** paths whose arcs write their two flags without a space, as
+  in `a1 1 0 011 1`, are read right. Programs that make SVG files smaller write them so. A flag is now one
+  digit, `0` or `1`, as in SVG: a path that writes one as `1.0`, `01` or `1e0`, which was drawn before,
+  usually ends in an error.
+- **`@borrowdale/fills` and `@borrowdale/text`:** only the version changes.
+
+But for those paths, every chart and map 0.19.0 drew is drawn as before. The website's playground has six new
+examples: a world map of life expectancy and GDP per person, Europe with each country as large as its people,
+a theatre, a museum, and the invented island by two values and by size.
+
 ## 0.19.0
 
 Published on 24 December 2026:
