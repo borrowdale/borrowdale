@@ -25,8 +25,6 @@ export type {
   ColorScaleKind,
   ColorScheme,
   Curve,
-  DrawingBox,
-  DrawingPanelSpec,
   GaugeAxes,
   GaugeAxis,
   GaugeBand,
@@ -34,9 +32,7 @@ export type {
   PieBreakout,
   HeatmapSeries,
   HorizonSeries,
-  InsetSpec,
   LayoutChartOptions,
-  LayoutPanelsOptions,
   LegendPosition,
   LinearAxis,
   LogAxis,
@@ -44,9 +40,6 @@ export type {
   LinearGradient,
   Marker,
   NumberFormat,
-  PanelDrawing,
-  PanelSpec,
-  PanelsSpec,
   PieSeries,
   PieSlice,
   PolarAreaSeries,
@@ -84,6 +77,7 @@ export type {
   VoronoiSeries,
 } from './types.js';
 
+export type { DrawingBox, DrawingPanelSpec, InsetSpec, LayoutPanelsOptions, PanelDrawing, PanelSpec, PanelsSpec } from './panel-spec.js';
 export type { ChartImage, ChartRenderOptions } from './images.js';
 
 export type { DistributionSeries, HistogramSeries, MarketSeries, RelationshipSeries } from './statistics/types.js';

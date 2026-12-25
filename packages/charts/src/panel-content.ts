@@ -3,12 +3,14 @@ import { toSeed } from '@borrowdale/core';
 import { fitPlot, type Asked, type FittedPlot } from './cartesian-fit.js';
 import { drawPlot, placeChart, type PlacedChart } from './cartesian.js';
 import type { CheckedPanels, NamedDrawing, PanelChart } from './check-panels.js';
+import { once, visibleIn, type Visible } from './covered.js';
 import type { Drawing } from './drawing.js';
 import { GAP, PAD, type Rect } from './frame.js';
 import { layoutSystem, type PaintedEntry } from './layout.js';
 import { inPanel } from './panel-errors.js';
+import type { PanelDrawing } from './panel-spec.js';
 import { fail, InvalidChartError, show } from './read.js';
-import type { ChartLayout, ChartNode, PanelDrawing } from './types.js';
+import type { ChartLayout, ChartNode } from './types.js';
 
 /** A figure being drawn. */
 export interface Stage {
@@ -22,70 +24,61 @@ export interface Stage {
   countLabels: (path: string, count: number) => void;
 }
 
-/** A chart of a figure, in a drawing of its own. */
-interface StagedChart {
-  panel: PanelChart;
-  drawing: Drawing;
-  /** The chart with its series placed, when it has x and y axes. */
-  placed: PlacedChart | undefined;
-}
-
-/** What a panel or an inset shows, ready to be drawn. */
-export interface Content {
-  shows: StagedChart | NamedDrawing;
-  title: string | undefined;
-  /** The place of the panel or the inset in the spec. */
-  path: string;
-  /** The height of its title, with the gap under it. */
-  head: number;
-}
-
 type Group = Extract<ChartNode, { kind: 'group' }>;
 
 /** What a panel or an inset shows, laid out: its nodes, moved to their place in the figure, and its plot, counted from the corner of the group. */
 interface PlacedContent {
   group: Group;
   plot: Rect;
-  /** The nodes that the chart notes, by what they are called: a finished drawing has none. */
-  noted: ReadonlyMap<ChartNode, string>;
+}
+
+/** Lays out what a panel or an inset shows in a box of the figure. */
+type PlaceIn = (box: Rect, asked: Asked) => PlacedContent;
+
+/** What a panel or an inset shows, ready to be drawn. */
+export interface Content {
+  /** The place of the panel or the inset in the spec. */
+  path: string;
+  title: string | undefined;
+  /** The height of its title, with the gap under it. */
+  head: number;
+  /** Whether it is a finished drawing, whose data the figure cannot tell from the rest of it. */
+  finished: boolean;
+  /** Its chart, when that has x and y axes. */
+  onAxes: { panel: PanelChart; placed: PlacedChart } | undefined;
+  placeIn: PlaceIn;
 }
 
 /** What is drawn of a panel or an inset. */
-export interface DrawnContent extends PlacedContent {
-  /** What the figure holds of it: its title, if it has one, and its group. */
-  nodes: readonly ChartNode[];
+export interface DrawnContent extends PlacedContent, Pick<Content, 'path' | 'finished'> {
+  /** What of it an inset may not cover unasked, its title among it. */
+  visible: () => readonly Visible[];
 }
 
-export function stageContent({ drawing }: Stage, content: PanelChart | NamedDrawing): Content {
-  const { path, title } = content;
-  return { shows: 'drawing' in content ? content : stageChart(drawing.beside(content.chart), content), path, title, head: title === undefined ? 0 : drawing.lineHeight() + GAP };
-}
-
-function stageChart(drawing: Drawing, panel: PanelChart): StagedChart {
-  const { chart } = panel;
-  return { panel, drawing, placed: chart.system === 'cartesian' ? inPanel(panel, () => placeChart(drawing, chart)) : undefined };
+/** Whether it is a chart or a finished drawing is told here, and nowhere after. */
+export function stageContent(stage: Stage, shows: PanelChart | NamedDrawing): Content {
+  const { path, title } = shows;
+  const titled = { path, title, head: title === undefined ? 0 : stage.drawing.lineHeight() + GAP };
+  if ('drawing' in shows) return { ...titled, finished: true, onAxes: undefined, placeIn: drawingPlacer(stage, shows) };
+  const { chart } = shows;
+  const drawing = stage.drawing.beside(chart);
+  const placed = chart.system === 'cartesian' ? inPanel(shows, () => placeChart(drawing, chart)) : undefined;
+  return { ...titled, finished: false, onAxes: placed && { panel: shows, placed }, placeIn: chartPlacer(stage, shows, drawing, placed) };
 }
 
 /** How many categories and ticks the axes of a fitted plot show. */
 export const labelsOn = ({ guides }: Pick<FittedPlot, 'guides'>): number => guides.reduce((sum, { labels }) => sum + labels.length, 0);
 
-/** The chart of a panel, when it has x and y axes. */
-export function chartOnAxes({ shows }: Content): { panel: PanelChart; placed: PlacedChart } | undefined {
-  return 'placed' in shows && shows.placed ? { panel: shows.panel, placed: shows.placed } : undefined;
-}
-
 /** Draws what a panel or an inset shows into `box`, under its title. */
-export function drawContent(stage: Stage, { shows, title, path, head }: Content, box: Rect, asked: Asked): DrawnContent {
-  const { drawing } = stage;
-  const placed = 'placed' in shows ? drawChart(stage, shows, box, asked) : placeDrawing(stage, shows, box, asked);
-  const { group, plot } = placed;
+export function drawContent({ drawing }: Stage, { path, title, head, finished, placeIn }: Content, box: Rect, asked: Asked): DrawnContent {
+  const { group, plot } = placeIn(box, asked);
   const nodes: ChartNode[] = [group];
   if (title !== undefined) {
     const at = { x: group.x + (plot.left + plot.right) / 2, y: box.top - head, anchor: 'middle' as const, baseline: 'top' as const };
     nodes.unshift(drawing.text(drawing.fit(title, plot.right - plot.left, `${path}.title`), at));
   }
   drawing.push(...nodes);
-  return { ...placed, nodes };
+  return { path, finished, group, plot, visible: once(() => visibleIn(nodes, drawing.noted)) };
 }
 
 export const hundredths = (value: number): number => Math.round(value * 100) / 100;
@@ -94,7 +87,7 @@ export const hundredths = (value: number): number => Math.round(value * 100) / 1
  * A chart is laid out as a chart of its own is, padding included, and then moved to its place: by hundredths of
  * a unit, as places are written, with the rest kept inside, so that panels moved differently still line up.
  */
-function drawChart({ names, countLabels }: Stage, { panel, drawing, placed }: StagedChart, box: Rect, asked: Asked): PlacedContent {
+const chartPlacer = ({ names, countLabels }: Stage, panel: PanelChart, drawing: Drawing, placed: PlacedChart | undefined): PlaceIn => (box, asked) => {
   const [x, y] = [hundredths(box.left - PAD), hundredths(box.top - PAD)];
   const inside: Rect = { left: box.left - x, top: box.top - y, right: box.right - x, bottom: box.bottom - y };
   const entries = names.get(panel)!;
@@ -108,14 +101,14 @@ function drawChart({ names, countLabels }: Stage, { panel, drawing, placed }: St
     drawPlot(placed, fitted, entries.map(({ paint }) => paint));
     return fitted.plot;
   });
-  return { group: { kind: 'group', x, y, nodes: drawing.nodes }, plot, noted: drawing.noted };
-}
+  return { group: { kind: 'group', x, y, nodes: drawing.nodes }, plot };
+};
 
 /**
  * A finished drawing takes the room that a plot has there: the box without what the charts in its row and column keep
  * beside their plots. It has the padding of a chart of its own around that, so that its frame lines up with the plots.
  */
-function placeDrawing(stage: Stage, named: NamedDrawing, box: Rect, { least }: Asked): PlacedContent {
+const drawingPlacer = (stage: Stage, named: NamedDrawing): PlaceIn => (box, { least }) => {
   const [left, top] = [box.left + least.left, box.top + least.top];
   const width = hundredths(box.right - least.right - left + 2 * PAD);
   const height = hundredths(box.bottom - least.bottom - top + 2 * PAD);
@@ -124,9 +117,8 @@ function placeDrawing(stage: Stage, named: NamedDrawing, box: Rect, { least }: A
   return {
     group: { kind: 'group', x: hundredths(left - PAD), y: hundredths(top - PAD), nodes: layout.nodes },
     plot: { left: PAD, top: PAD, right: width - PAD, bottom: height - PAD },
-    noted: new Map(),
   };
-}
+};
 
 /** Has the caller draw a finished drawing. A layout of another size cannot be scaled to fit: its strokes and text would change with it. */
 function finishedDrawing({ figure: { font, fontSize }, drawings }: Stage, { path, drawing: name, seed }: NamedDrawing, width: number, height: number): ChartLayout {

@@ -97,7 +97,7 @@ function pathTouching({ d, stroke, strokeWidth, fill }: SketchPath): Touches {
   const reach = stroked ? strokeWidth / 2 : 0;
   return ({ left, top, right, bottom }) => {
     const box: Rect = { left: left - reach, top: top - reach, right: right + reach, bottom: bottom + reach };
-    const near = outlines().filter(({ extent }) => overlapsAt(extent, box));
+    const near = outlines().filter(({ extent }) => overlaps(extent, box));
     if (near.some(({ points }) => runsThrough(points(), box, filled))) return true;
     // No edge runs through the box, so the fill holds all of it or nothing: where outlines lie in each other, an odd number of them.
     const middle: Point = [(left + right) / 2, (top + bottom) / 2];
@@ -116,9 +116,6 @@ function outlinesOf(d: string): Outline[] {
   const budget = new Budget(Number.MAX_SAFE_INTEGER);
   return readPath(d, budget).map(({ extent: [left, right, top, bottom], flattened }) => ({ extent: { left, right, top, bottom }, points: once(() => flattened(FLATNESS)) }));
 }
-
-/** Whether two boxes meet: a line straight up or across has an extent without area. */
-const overlapsAt = (a: Rect, b: Rect): boolean => a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
 
 /** Whether a line through these points has a part in the box. The outline of a fill is `closed`, whether the path says so or not. */
 function runsThrough(points: readonly Point[], box: Rect, closed: boolean): boolean {
@@ -140,7 +137,8 @@ function within(a: number, b: number, low: number, high: number): readonly [numb
   return toLow < toHigh ? [toLow, toHigh] : [toHigh, toLow];
 }
 
-function once<T>(make: () => T): () => T {
+/** What `make` makes, made when it is first asked for. */
+export function once<T>(make: () => T): () => T {
   let made: { value: T } | undefined;
   return () => (made ??= { value: make() }).value;
 }

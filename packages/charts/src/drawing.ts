@@ -109,6 +109,7 @@ class Tally {
   styled = 0;
   readonly labels = new Set<string>();
   readonly missing = new Set<string>();
+  readonly noted = new Map<ChartNode, string>();
   // Measurements by their text and options: layout measures an axis' labels more than once as it
   // fits the plot.
   readonly widths = new Map<string, number>();
@@ -118,8 +119,6 @@ class Tally {
 /** Draws shapes and text for one chart or one figure, with one budget, and keeps every label it laid out. */
 export class Drawing {
   readonly nodes: ChartNode[] = [];
-  /** The nodes that `note` drew, by what they are called. */
-  readonly noted = new Map<ChartNode, string>();
   readonly #chart: Drawn;
   readonly #tally: Tally;
 
@@ -165,6 +164,11 @@ export class Drawing {
 
   get missing(): string[] {
     return [...this.#tally.missing];
+  }
+
+  /** The nodes that `note` drew, for any chart of the figure, by what they are called. */
+  get noted(): ReadonlyMap<ChartNode, string> {
+    return this.#tally.noted;
   }
 
   /** The chart's font size: text is written at it unless given another. */
@@ -348,7 +352,7 @@ export class Drawing {
   /** Pushes nodes that say something of a place on their own, without being a mark or a label: an inset may not cover them unasked. */
   note(name: string, ...nodes: ChartNode[]): void {
     this.push(...nodes);
-    nodes.forEach((node) => this.noted.set(node, name));
+    nodes.forEach((node) => this.#tally.noted.set(node, name));
   }
 
   /** Path data `d` scaled to fit, keeping its proportions, centred in the box; the work counts against this drawing. */

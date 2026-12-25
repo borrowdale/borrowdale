@@ -8,7 +8,7 @@ import { SIDES, type Rect } from './frame.js';
 import { MAX_DIMENSIONS } from './parallel-series.js';
 import { assertSameWeights, assertTitledScales, checkShare, groupsOf, PLAIN_COLORS, shareColors, shareOptions, type Share } from './panel-sharing.js';
 import { fail, fields, integer, list, number, oneOf, shortText, show, text, type Fields } from './read.js';
-import type { PanelDrawing, PanelsSpec } from './types.js';
+import type { PanelDrawing, PanelsSpec } from './panel-spec.js';
 import { checkContents, CONTENT_KEYS, pointCounter, type CheckedChart, type ReservePoints } from './validate.js';
 
 /** The most panels a figure may have, insets counted, and so the most rows and columns. */
@@ -96,7 +96,7 @@ export type GivenPanel = PanelOf<GivenChart>;
 export type CheckedPanel = PanelOf<PanelChart>;
 export type CheckedInset = InsetOf<PanelChart>;
 
-/** An axis with one scale in several panels, by their places in `panels`. */
+/** An axis with one scale in several panels, by their places in `panels`. Only charts have axes, so none of them shows a finished drawing. */
 export interface SharedAxis {
   key: GridAxis;
   members: number[];
@@ -149,11 +149,12 @@ export function checkPanels(spec: PanelsSpec, font: Font, drawings: ReadonlyMap<
   return { ...base, shares, gap, panels, charts, shared };
 }
 
-/** The charts of these panels, given by their places in `panels`. */
-export function chartsAt<T extends GivenChart | PanelChart>(panels: readonly { shows: T | NamedDrawing }[], members: readonly number[]): T[] {
-  return members.flatMap((i) => {
+/** The charts of panels that share an axis. */
+function chartsAt<T extends GivenChart | PanelChart>(panels: readonly { shows: T | NamedDrawing }[], members: SharedAxis['members']): T[] {
+  return members.map((i) => {
     const { shows } = panels[i]!;
-    return 'drawing' in shows ? [] : [shows];
+    if ('drawing' in shows) throw new Error(`${shows.path} shares an axis, but shows a finished drawing`);
+    return shows;
   });
 }
 

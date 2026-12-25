@@ -11,12 +11,13 @@ import { drawInsets } from './insets.js';
 import { lacksValues, LAYOUT_OPTIONS, type PaintedEntry } from './layout.js';
 import { colorItem, placeEntries, type PlacedLegend } from './legend.js';
 import { drawTitle, finished } from './page.js';
-import { chartOnAxes, drawContent, labelsOn, stageContent, type Content, type Stage } from './panel-content.js';
+import { drawContent, labelsOn, stageContent, type Content, type Stage } from './panel-content.js';
 import { inPanel } from './panel-errors.js';
 import { paintNames } from './panel-names.js';
+import type { LayoutPanelsOptions, PanelsSpec } from './panel-spec.js';
 import { fail } from './read.js';
 import { assertWithin, emptyExtent, scaleOf, type Scale } from './scale.js';
-import type { ChartLayout, LayoutPanelsOptions, PanelsSpec } from './types.js';
+import type { ChartLayout } from './types.js';
 
 // How often the room of the rows and columns is measured. It only ever grows, and in random figures it settled
 // within 10 rounds.
@@ -42,7 +43,7 @@ export function layoutPanels(spec: PanelsSpec, options: LayoutPanelsOptions = {}
   const cells = fitGrid(figure, panels, legend.rest);
   panels.forEach(({ content, insets }, i) => {
     const { box, asked } = cells[i]!;
-    drawInsets(stage, content, drawContent(stage, content, box, asked), insets);
+    drawInsets(stage, drawContent(stage, content, box, asked), insets);
   });
   return finished(drawing, figure);
 }
@@ -114,15 +115,14 @@ function fitGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect): C
     const cells = layGrid(figure, panels, rect, room);
     const count = labelCounter();
     let grew = false;
-    panels.forEach(({ at, content }, i) => {
-      const onAxes = chartOnAxes(content);
+    panels.forEach(({ at, content: { head, onAxes } }, i) => {
       if (!onAxes) return;
       const { panel, placed } = onAxes;
       const box = localBox(cells[i]!.box);
       const measured = inPanel(panel, () => measurePlot(placed, box, cells[i]!.asked));
       count(`${panel.path}.axes`, labelsOn(measured));
       const { plot } = measured;
-      const needs: Rect = { left: plot.left - box.left, right: box.right - plot.right, top: plot.top - box.top + content.head, bottom: box.bottom - plot.bottom };
+      const needs: Rect = { left: plot.left - box.left, right: box.right - plot.right, top: plot.top - box.top + head, bottom: box.bottom - plot.bottom };
       for (const side of SIDES) {
         const track = TRACK_AT[side](at);
         if (needs[side] > room[side][track]! + SAME_ROOM) {
@@ -200,7 +200,7 @@ function measureShared({ key, members }: SharedAxis, panels: readonly Panel[], b
   // Only a chart with x and y axes, and so one that is placed, passes its checks with an axis called x or y.
   const sharing = members.map((i) => {
     const { at, content } = panels[i]!;
-    const { panel, placed } = chartOnAxes(content)!;
+    const { panel, placed } = content.onAxes!;
     return { i, at, panel, placed, reaches: placed.reaches(localBox(boxes[i]!)) };
   });
   // Labels are read straight up or across, so only a panel whose axis is as long, in the same place, can show another's.
