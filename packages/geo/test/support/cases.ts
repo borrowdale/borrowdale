@@ -1,4 +1,4 @@
-import type { LayoutPanelsOptions, PanelsSpec } from '@borrowdale/charts';
+import type { DrawingBox, LayoutPanelsOptions, PanelsSpec } from '@borrowdale/charts';
 import { layoutMap, type GeoJson, type MapSpec, type Plan, type Topology } from '@borrowdale/geo';
 import { countries } from '@borrowdale/geo/countries-110m';
 import corpus from '../golden/corpus.json' with { type: 'json' };
@@ -15,7 +15,7 @@ export const MAPS = { countries, ...maps } as unknown as Record<string, GeoJson 
 export const cases = corpus.map(({ name, map, spec }) => ({ name, spec: { ...spec, map: MAPS[map]! } as unknown as MapSpec }));
 
 /** A map of the bundled countries in a figure of several charts: its spec without the map, and without what the figure gives it. */
-type MapInFigure = Omit<MapSpec, 'map' | 'width' | 'height' | 'seed' | 'fontSize'>;
+type MapInFigure = Omit<MapSpec, 'map' | keyof DrawingBox>;
 
 /** Every recorded figure that holds maps, with the maps its spec names. The goldens hold them after the maps. */
 export const figures = panels as unknown as { name: string; spec: PanelsSpec; drawings: Record<string, MapInFigure> }[];

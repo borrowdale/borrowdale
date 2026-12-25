@@ -17,7 +17,8 @@ afterEach(() => {
 const maps = examples.filter((example) => example.category === 'maps');
 const names = corpus.map(({ name }) => name);
 const listed = maps.map(({ name }) => name);
-const example = (name: string) => maps.find((entry) => entry.name === name)!;
+const named = <Entry extends { name: string }>(entries: readonly Entry[], name: string): Entry => entries.find((entry) => entry.name === name)!;
+const example = (name: string) => named(maps, name);
 const cards = (page: string) => [...page.matchAll(/class="example-card" href="([^"]+)"/g)].map((match) => match[1]);
 const ofCountries = mapExamples.filter(({ map }) => map === 'countries');
 const countryBorders = [...new Set(ofCountries.map(({ spec }) => spec.borders))];
@@ -87,10 +88,9 @@ describe('maps in the playground', () => {
   it('says so in place of a figure with such a map too, and leaves the other figures alone', async () => {
     vi.resetModules();
     const { drawingsOf, panelExamples } = await import('../src/panel-examples');
-    const drawingsIn = (name: string) => () => drawingsOf(panelExamples.find((figure) => figure.name === name)!);
 
-    expect(drawingsIn('map-beside-bars')).toThrow('The country map did not load. Reload the page to try again.');
-    expect(drawingsIn('stock-panels')).not.toThrow();
+    expect(() => drawingsOf(named(panelExamples, 'map-beside-bars'))).toThrow('The country map did not load. Reload the page to try again.');
+    expect(() => drawingsOf(named(panelExamples, 'stock-panels'))).not.toThrow();
   });
 
   it('finds maps by the type of their series, as it finds charts', () => {

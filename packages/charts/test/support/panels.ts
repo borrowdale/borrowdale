@@ -1,5 +1,6 @@
 // Reading a figure of several charts back in tests: where each panel's plot stands, and what is written beside it.
-import type { ChartLayout, LinearAxis, PanelSpec, PanelsSpec } from '@borrowdale/charts';
+import type { ChartLayout, ChartSpec, DrawingBox, LinearAxis, PanelDrawing, PanelSpec, PanelsSpec } from '@borrowdale/charts';
+import { layoutChart } from '@borrowdale/charts';
 import type { ChartNode } from '../../src/types.js';
 import { GRID, INK } from '../../src/palette.js';
 import { layoutPanels } from '../../src/panels.js';
@@ -22,14 +23,42 @@ export function barPanel(name: string, categories: string[], data: number[], y: 
   return { axes: { x: { type: 'band', categories }, y: linear(y) }, series: [{ type: 'bar', name, data }] };
 }
 
+/** A pie of two slices, which fits anywhere. */
+export const pie: Pick<PanelSpec, 'series'> = { series: [{ type: 'pie', name: 'Share', data: [{ name: 'Tea', value: 3 }, { name: 'Milk', value: 1 }] }] };
+
+/** The finished drawings of a figure, by the names its spec has for them. */
+export type Drawings = Record<string, PanelDrawing>;
+
+/** A finished drawing of this chart in the box it is asked for. */
+export const drawnAs = (spec: Omit<ChartSpec, keyof DrawingBox>): PanelDrawing => (box) => layoutChart({ legend: 'none', ...spec, ...box });
+
+/** A finished drawing that shows nothing. */
+export const nothing: PanelDrawing = ({ width, height }) => ({ width, height, family: 'Excalifont', nodes: [], labels: [], missing: [] });
+
 /** A figure of these panels, 600 by 400, drawn without roughness. */
-export function figure(panels: PanelSpec[], options: Partial<PanelsSpec> = {}): ChartLayout {
-  return layoutPanels({ width: 600, height: 400, style: EXACT, ...options, panels });
+export function figure(panels: PanelsSpec['panels'], options: Partial<PanelsSpec> = {}, drawings: Drawings = {}): ChartLayout {
+  return layoutPanels({ width: 600, height: 400, style: EXACT, ...options, panels }, { drawings: new Map(Object.entries(drawings)) });
 }
 
 /** Laying a figure out, to be called by `toThrow`. */
-export function layingPanels(panels: unknown[], options: object = {}): () => ChartLayout {
-  return () => figure(panels as PanelSpec[], options as Partial<PanelsSpec>);
+export function layingPanels(panels: unknown[], options: object = {}, drawings: Drawings = {}): () => ChartLayout {
+  return () => figure(panels as PanelsSpec['panels'], options as Partial<PanelsSpec>, drawings);
+}
+
+/** What a figure asks of each of these drawings, in the order it does. */
+export function askedOf(panels: PanelsSpec['panels'], names: string[], options: Partial<PanelsSpec> = {}): DrawingBox[] {
+  const asked: DrawingBox[] = [];
+  const recording: PanelDrawing = (box) => {
+    asked.push(box);
+    return nothing(box);
+  };
+  figure(panels, options, Object.fromEntries(names.map((name) => [name, recording])));
+  return asked;
+}
+
+/** A chart of its own as part of a figure: what the figure has of it, and what the panel or the inset has. */
+export function asPart({ width, height, seed, fontSize, legend, title, ...part }: ChartSpec) {
+  return { size: { width, height, seed, fontSize }, head: { legend, title }, part };
 }
 
 export function groupsOf(layout: ChartLayout): Group[] {

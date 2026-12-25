@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Annotation, ChartLayout, InsetSpec, LayoutPanelsOptions, PanelSpec, PanelsSpec } from '@borrowdale/charts';
-import { InvalidChartError, layoutChart, layoutPanels } from '@borrowdale/charts';
+import type { Annotation, InsetSpec, PanelSpec, PanelsSpec } from '@borrowdale/charts';
+import { InvalidChartError, layoutChart } from '@borrowdale/charts';
 import { visibleIn } from '../src/covered.js';
 import type { ChartNode } from '../src/types.js';
-import { charts } from './support/cases.js';
-import { EXACT, linear } from './support/panels.js';
+import { drawnAs, layingPanels, linear, pie, type Drawings } from './support/panels.js';
 
 const ten = { min: 0, max: 10 };
 const axes = { x: linear(ten), y: linear(ten) };
@@ -12,19 +11,25 @@ const axes = { x: linear(ten), y: linear(ten) };
 const points = (...data: [number, number][]): PanelSpec => ({ axes, series: [{ type: 'scatter', name: 'A', data }] });
 /** A quarter of the plot, from 5 to 10 along x and along y. */
 const topRight = { left: 0.5, right: 0, top: 0, bottom: 0.5 };
-const pie: Pick<PanelSpec, 'series' | 'legend'> = { legend: 'none', series: [{ type: 'pie', name: 'P', data: [{ name: 'a', value: 1 }] }] };
 /** A point far from the inset, and these annotations. */
 const annotated = (...annotations: Annotation[]): PanelSpec => ({ ...points([1, 1]), annotations });
 
+/** One inset over that quarter. */
+const quarter: InsetSpec[] = [{ ...topRight, ...pie }];
 /** Lays out one panel, 400 by 400, with these insets. */
-const laying = (panel: PanelsSpec['panels'][number], insets: InsetSpec[] = [{ ...topRight, ...pie }], options: LayoutPanelsOptions = {}) => (): ChartLayout =>
-  layoutPanels({ width: 400, height: 400, style: EXACT, legend: 'none', panels: [{ ...panel, insets }] }, options);
+const laying = (panel: PanelsSpec['panels'][number], insets = quarter, drawings: Drawings = {}) =>
+  layingPanels([{ ...panel, insets }], { width: 400, height: 400, legend: 'none' }, drawings);
+/** These insets, each free to hide what it covers. */
+const hiding = (insets: InsetSpec[]) => insets.map((inset): InsetSpec => ({ ...inset, covered: 'hide' }));
 
 /** Bars and a line whose drawn parts are what lies under an inset, not their values. */
 const tall: PanelSpec = { axes: { x: { type: 'band', categories: ['a', 'b'] }, y: linear(ten) }, series: [{ type: 'bar', name: 'B', data: [1, 9] }] };
 const crossing: PanelSpec = { axes, series: [{ type: 'xyLine', name: 'L', data: [[0, 8], [10, 8]] }] };
 const under: PanelSpec = { axes, series: [{ type: 'xyArea', name: 'F', style: { fillStyle: 'solid', stroke: 'none' }, data: [[0, 0, 10], [10, 0, 10]] }] };
-const labelled: PanelSpec = { axes, series: [{ type: 'scatter', name: 'A', dataLabels: true, data: [[4.9, 4.5]] }] } as unknown as PanelSpec;
+/** A point under the inset's corner, so that its data label alone can reach the inset. */
+const labelled = (dataLabels: boolean): PanelSpec => ({ axes, series: [{ type: 'scatter', name: 'A', dataLabels, data: [[4.9, 4.8]] }] });
+/** An upright line just beside the inset. */
+const upright = (strokeWidth: number): PanelSpec => ({ axes, series: [{ type: 'xyLine', name: 'L', data: [[4.9, 0], [4.9, 10]], style: { strokeWidth } }] });
 /** A tree whose links and leaves run across the plot. */
 const tree: PanelSpec = { series: [{ type: 'hierarchy', display: 'tree', name: 'T', data: { name: 'root', children: [{ name: 'low', value: 1 }, { name: 'high', value: 1 }] } }] };
 /** A dial whose labels are hidden, with one band on its rim. */
@@ -36,6 +41,7 @@ const missed: { what: string; panel: PanelSpec; insets?: InsetSpec[]; problem: s
   { what: 'one mark', panel: points([1, 1], [7, 7]), problem: 'covers the mark "A: 7, 7" of panels[0]' },
   { what: 'two marks', panel: points([6, 7], [1, 1], [7, 7]), problem: 'covers 2 marks of panels[0], such as "A: 6, 7"' },
   { what: 'several marks', panel: points([6, 7], [1, 1], [7, 7], [9, 6]), problem: 'covers 3 marks of panels[0], such as "A: 6, 7"' },
+  { what: 'a data label', panel: labelled(true), problem: 'covers the mark "A: 4.9, 4.8" of panels[0]' },
   { what: 'a line that has no point there', panel: crossing, problem: 'covers the mark "L" of panels[0]' },
   { what: 'a bar that ends there', panel: tall, problem: 'covers the mark "B, b: 9" of panels[0]' },
   { what: 'a fill whose edges are all elsewhere', panel: under, insets: [{ left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, ...pie }], problem: 'covers the mark "F" of panels[0]' },
@@ -47,41 +53,45 @@ const missed: { what: string; panel: PanelSpec; insets?: InsetSpec[]; problem: s
   { what: 'a band of a gauge', panel: dial, insets: [{ left: 0.674, right: 0.182, top: 0.161, bottom: 0.719, ...pie }], problem: 'covers axes.angle.bands[0] of panels[0]' },
   { what: 'the lines from a slice to its parts', panel: brokenOut, insets: [{ left: 0.62, right: 0.32, top: 0.25, bottom: 0.25, ...pie }], problem: 'covers the lines to the parts of "y" of panels[0]' },
   { what: 'the title of an inset before it', panel: points([9.5, 0.5]), insets: [{ left: 0, right: 0.4, top: 0.1, bottom: 0.4, title: 'Since 2010', ...pie }, { left: 0, right: 0.3, top: 0, bottom: 0.82, ...pie }], problem: 'covers the label "Since 2010" of panels[0].insets[0]' },
-  { what: 'a mark of an inset before it', panel: points([1, 1]), insets: [{ ...topRight, ...pie }, { left: 0.6, right: 0.1, top: 0.1, bottom: 0.6, ...pie }], problem: 'covers the mark "a: 1 (100.0%)" of panels[0].insets[0]' },
+  { what: 'a mark of an inset before it', panel: points([1, 1]), insets: [{ ...topRight, ...pie }, { left: 0.6, right: 0.1, top: 0.1, bottom: 0.6, ...pie }], problem: 'covers 2 marks of panels[0].insets[0], such as "Tea: 3 (75.0%)"' },
 ];
 
-const PLACE = /^Invalid chart: (panels\[0\]\.insets\[\d\]) /;
+const pies: Drawings = { pie: drawnAs(pie) };
+/** A chart over the middle of what it stands on. */
+const over: InsetSpec = { left: 0.3, right: 0.3, top: 0.3, bottom: 0.3, ...points([1, 1]) };
+
 const HINT = ': move it, or allow it with covered: "hide"';
 
 describe('an inset', () => {
-  it.each(missed)('may not cover $what unasked', ({ panel, insets, problem }) => {
-    expect(laying(panel, insets)).toThrow(PLACE);
-    expect(laying(panel, insets)).toThrow(`${problem}${HINT}`);
+  // Of several, the last is the one that covers it.
+  it.each(missed)('may not cover $what unasked', ({ panel, insets = quarter, problem }) => {
+    expect(laying(panel, insets)).toThrow(new InvalidChartError(`panels[0].insets[${insets.length - 1}]`, `${problem}${HINT}`));
   });
 
-  it.each(missed)('may cover $what where the spec says so', ({ panel, insets = [{ ...topRight, ...pie }] }) => {
-    expect(laying(panel, insets.map((inset): InsetSpec => ({ ...inset, covered: 'hide' })))).not.toThrow();
+  it.each(missed)('may cover $what where the spec says so', ({ panel, insets = quarter }) => {
+    expect(laying(panel, hiding(insets))).not.toThrow();
   });
 
   it.each([
     { what: 'gridlines and axes', panel: points([1, 1]) },
     { what: 'a line across the plot', panel: annotated({ type: 'line', axis: 'y', value: 8 }) },
     { what: 'a band across the plot', panel: annotated({ type: 'band', axis: 'x', from: 6, to: 8 }) },
+    { what: 'an empty corner beside a mark without a data label', panel: labelled(false) },
     { what: 'an empty corner beside marks that end at its edges', panel: points([4, 9], [9, 4]) },
   ])('may cover $what', ({ panel }) => {
     expect(laying(panel)).not.toThrow();
   });
 
   it('names itself, and the panel that it stands on', () => {
-    expect(() => layoutPanels({ width: 800, height: 400, style: EXACT, panels: [points([1, 1]), { column: 1, ...points([1, 1], [7, 7]), insets: [{ left: 0, right: 0.6, top: 0, bottom: 0.6, ...pie }, { ...topRight, ...pie }] }] })).toThrow(
+    const insets = [{ left: 0, right: 0.6, top: 0, bottom: 0.6, ...pie }, ...quarter];
+
+    expect(layingPanels([points([1, 1]), { column: 1, ...points([1, 1], [7, 7]), insets }], { width: 800 })).toThrow(
       new InvalidChartError('panels[1].insets[1]', `covers the mark "A: 7, 7" of panels[1]${HINT}`));
   });
 
   it('covers a mark by the width of its stroke alone', () => {
-    const beside = (strokeWidth: number): PanelSpec => ({ axes, series: [{ type: 'xyLine', name: 'L', data: [[4.9, 0], [4.9, 10]], style: { strokeWidth } }] });
-
-    expect(laying(beside(1))).not.toThrow();
-    expect(laying(beside(30))).toThrow(`covers the mark "L" of panels[0]${HINT}`);
+    expect(laying(upright(1))).not.toThrow();
+    expect(laying(upright(30))).toThrow(`covers the mark "L" of panels[0]${HINT}`);
   });
 
   it('covers nothing that a mark leaves out', () => {
@@ -90,32 +100,16 @@ describe('an inset', () => {
 
   // Every region of a map is a mark, those without a value too, and a figure cannot tell which of them matter.
   it('may cover a finished drawing, unless the spec refuses it', () => {
-    const drawings = new Map([['pie', (box: object) => layoutChart({ ...pie, width: 0, height: 0, ...box })]]);
-    const whole = { left: 0.3, right: 0.3, top: 0.3, bottom: 0.3, ...points([1, 1]) };
-
-    expect(laying({ drawing: 'pie' }, [whole], { drawings })).not.toThrow();
-    expect(laying({ drawing: 'pie' }, [{ ...whole, covered: 'refuse' }], { drawings })).toThrow(`covers the mark "a: 1 (100.0%)" of panels[0]${HINT}`);
+    expect(laying({ drawing: 'pie' }, [over], pies)).not.toThrow();
+    expect(laying({ drawing: 'pie' }, [{ ...over, covered: 'refuse' }], pies)).toThrow(`covers 2 marks of panels[0], such as "Tea: 3 (75.0%)"${HINT}`);
   });
 
   it('may not cover a chart that stands on a finished drawing', () => {
-    const drawings = new Map([['pie', (box: object) => layoutChart({ ...pie, width: 0, height: 0, ...box })]]);
-
-    expect(laying({ drawing: 'pie' }, [{ ...topRight, ...points([1, 1]) }, { ...topRight, ...pie }], { drawings })).toThrow(`covers the mark "A: 1, 1" of panels[0].insets[0]${HINT}`);
+    expect(laying({ drawing: 'pie' }, [{ ...topRight, ...points([1, 1]) }, ...quarter], pies)).toThrow(`covers the mark "A: 1, 1" of panels[0].insets[0]${HINT}`);
   });
 
   it('has a setting that is one of two', () => {
     expect(laying(points([1, 1]), [{ ...topRight, ...pie, covered: true } as unknown as InsetSpec])).toThrow(new InvalidChartError('panels[0].insets[0].covered', 'must be one of refuse, hide, got true'));
-  });
-});
-
-const flat = { left: 0, right: 0, top: 0, bottom: 0 };
-/** A figure of this chart alone, with an inset over the whole of its plot. */
-const layingOver = ({ spec: { width, height, seed, fontSize, legend: _legend, title: _title, ...panel } }: (typeof charts)[number]) => () =>
-  layoutPanels({ width, height, seed, fontSize, legend: 'none', panels: [{ ...panel, insets: [{ ...flat, ...pie }] }] });
-
-describe('an inset over the whole plot', () => {
-  it.each(charts)('is refused on $name', (chart) => {
-    expect(layingOver(chart)).toThrow(/^Invalid chart: panels\[0\]\.insets\[0\] covers /);
   });
 });
 
@@ -127,6 +121,10 @@ const filled = { stroke: 'none', fill: '#000' };
 const ring = mark(path('M10 10 L90 10 L90 90 L10 90 Z M30 30 L70 30 L70 70 L30 70 Z', filled));
 const image: ChartNode = { kind: 'image', asset: 'logo', x: 10, y: 10, width: 20, height: 20 };
 const line = mark(path('M0 50 L100 50'));
+
+const label = layoutChart({ width: 100, height: 100, title: 'Title', ...pie }).nodes.find(({ kind }) => kind === 'text')!;
+/** What these nodes show, each by its kind and what it is called. */
+const namesIn = (nodes: ChartNode[], noted = new Map<ChartNode, string>()) => visibleIn(nodes, noted).map(({ kind, name }) => [kind, name]);
 
 /** Whether a box touches anything that these nodes show. */
 const touched = (nodes: ChartNode[], place: ReturnType<typeof box>) => visibleIn(nodes, new Map()).some(({ touches }) => touches(place));
@@ -161,9 +159,7 @@ describe('what lies under a box', () => {
   });
 
   it('is called by its tooltip, its asset or its text', () => {
-    const label = layoutChart({ width: 100, height: 100, title: 'Title', ...pie }).nodes.find(({ kind }) => kind === 'text')!;
-
-    expect(visibleIn([line, image, label], new Map([[image, 'annotations[0]']])).map(({ kind, name }) => [kind, name])).toEqual([['mark', 'M'], ['noted', 'annotations[0]'], ['label', 'Title']]);
-    expect(visibleIn([image], new Map()).map(({ kind, name }) => [kind, name])).toEqual([['mark', 'logo']]);
+    expect(namesIn([line, image, label], new Map([[image, 'annotations[0]']]))).toEqual([['mark', 'M'], ['noted', 'annotations[0]'], ['label', 'Title']]);
+    expect(namesIn([image])).toEqual([['mark', 'logo']]);
   });
 });
