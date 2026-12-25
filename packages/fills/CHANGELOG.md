@@ -1,5 +1,12 @@
 # @borrowdale/fills
 
+## 0.20.0
+
+### Patch Changes
+
+- Updated dependencies [7c4673f]
+  - @borrowdale/core@0.20.0
+
 ## 0.19.0
 
 ### Patch Changes

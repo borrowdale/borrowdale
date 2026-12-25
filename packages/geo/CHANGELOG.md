@@ -1,5 +1,20 @@
 # @borrowdale/geo
 
+## 0.20.0
+
+### Minor Changes
+
+- 36f2ad0: Draw a plan: a floor, a theatre or anything else that is no globe. `map` takes `{ type: 'Plan', regions }`, each region an SVG `path`, with an `id` and a `name` if you like. The plan fills the drawing, a wall that two regions draw alike is drawn once, and series, legend, labels and borders work as on a map of the globe. Names are written on its regions by default. `Plan` and `PlanRegion` are exported.
+- 01fbcee: Draw each region of a map as large as a value. A `cartogram` series takes `[id, size]` rows, or `[id, size, value]` rows coloured through the colour axis, and shrinks each region where it lies until its area stands in proportion to its size, over the pale outlines of the map. It needs a projection that keeps areas in proportion, or a plan. `CartogramSeries` and `CartogramSize` are exported.
+- e28b127: Colour the regions of a map by two values at once. A `bivariate` series takes `[id, x, y]` rows, divides each value into three classes, by thirds or by `breaks` of your own, and gives each region one of nine colours. The legend shows them as a square with both titles and the breaks. `BivariateSeries`, `BivariateValue` and `NumberFormat` are exported.
+
+### Patch Changes
+
+- Updated dependencies [7c4673f]
+  - @borrowdale/core@0.20.0
+  - @borrowdale/charts@0.20.0
+  - @borrowdale/text@0.20.0
+
 ## 0.19.0
 
 ### Minor Changes
