@@ -134,6 +134,7 @@ describe('what lies under a box', () => {
     { what: 'a line that runs through it', node: line, at: box(40, 40, 60, 60), found: true },
     { what: 'a line beside it', node: line, at: box(40, 51, 60, 60), found: false },
     { what: 'a line along its edge', node: line, at: box(40, 50, 60, 60), found: false },
+    { what: 'a line that turns away after running along its edge', node: mark(path('M0 50 L100 50 L100 100')), at: box(40, 50, 60, 60), found: false },
     { what: 'a line that ends before it', node: line, at: box(101, 40, 120, 60), found: false },
     { what: 'a line that would run through it if it went on', node: mark(path('M0 50 L40 50 L100 100')), at: box(60, 40, 80, 60), found: false },
     { what: 'a slanted line whose extent alone reaches it', node: mark(path('M0 0 L100 100')), at: box(60, 10, 90, 40), found: false },
