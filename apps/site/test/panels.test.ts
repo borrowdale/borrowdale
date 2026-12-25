@@ -1,23 +1,27 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import type { PanelsSpec } from '@borrowdale/charts';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { InsetSpec, PanelsSpec } from '@borrowdale/charts';
 import figures from '../../../packages/charts/test/golden/panels.json';
-import { dataRows, dataTable } from '../src/data-table';
+import mapFigures from '../../../packages/geo/test/golden/panels.json';
+import { chartsIn, dataRows, dataTable } from '../src/data-table';
 import { findExample } from '../src/editor';
 import { examples, galleryState } from '../src/gallery';
+import { loadCountries } from '../src/map-examples';
 import { metadata } from '../src/metadata';
 import { pageHtml } from '../src/pages';
 import { panelExamples } from '../src/panel-examples';
+
+beforeAll(loadCountries);
 
 const initialGallery = { ...galleryState };
 afterEach(() => {
   Object.assign(galleryState, initialGallery);
 });
 
-const names = figures.map(({ name }) => name);
+const names = [...figures, ...mapFigures].map(({ name }) => name);
 const listed = examples.filter((example) => example.category === 'panels').map(({ name }) => name);
-const families = (name: string) => examples.find((example) => example.name === name)?.families;
+const example = (name: string) => examples.find((entry) => entry.name === name)!;
 /** Every chart of every example figure. */
-const charts = panelExamples.flatMap(({ name, spec }) => spec.panels.flatMap((panel, i) => ('drawing' in panel ? [] : [{ name: `${name}, chart ${i + 1}`, spec: panel }])));
+const charts = panelExamples.flatMap(({ name, spec }) => chartsIn(spec).map((chart, i) => ({ name: `${name}, chart ${i + 1}`, spec: chart })));
 
 /** Two charts, the first with a title of its own. */
 const shops: PanelsSpec = { width: 400, height: 300, panels: [
@@ -31,7 +35,20 @@ describe('figures of several charts in the playground', () => {
   });
 
   it('lists a figure under the family of each of its charts', () => {
-    expect(families('histograms-along-the-edges')).toEqual(['histogram', 'scatter']);
+    expect(example('histograms-along-the-edges').families).toEqual(['histogram', 'scatter']);
+    expect(example('map-beside-bars').families).toEqual(['bar', 'choropleth']);
+  });
+
+  it('says how many charts and maps a figure has, its insets among them', () => {
+    expect(['cities-on-one-scale', 'temperature-close-up', 'map-beside-bars', 'chart-with-a-globe'].map((name) => example(name).tag)).toEqual(['5 charts', '2 charts', 'chart + map', 'chart + map']);
+  });
+
+  it('imports the country map for the maps of a figure, and has each drawn in the size of its place', () => {
+    const code = example('map-beside-bars').code();
+
+    expect(code).toContain("import { countries } from '@borrowdale/geo/countries-110m';");
+    expect(code).toContain("  ['north', (box) => layoutMap({ map: countries, ...north, ...box })],\n");
+    expect(code.length).toBeLessThan(4_000);
   });
 
   it('has a page of its own for each figure, named as one', () => {
@@ -52,6 +69,13 @@ describe('figures of several charts in the playground', () => {
 });
 
 describe('the data table of a figure', () => {
+  it('has the charts of its insets, and leaves out finished drawings', () => {
+    const [first, second] = shops.panels;
+    const html = dataTable('Shops', { ...shops, panels: [{ ...first!, insets: [{ ...second!, title: 'Closer' } as InsetSpec, { drawing: 'map' }] }, { row: 1, drawing: 'plan' }] });
+
+    expect([...html.matchAll(/<h3>(.*?)<\/h3>/g)].map((match) => match[1])).toEqual(['North &lt;1&gt;', 'Closer']);
+  });
+
   it('is one table for each chart, under its title or its number', () => {
     const html = dataTable('Shops', shops);
 

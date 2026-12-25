@@ -15,6 +15,12 @@ let countries: Topology | undefined;
 export async function loadCountries() {
   countries ??= (await import('@borrowdale/geo/countries-110m')).countries;
 }
+/** The country map, once loadCountries has loaded it. */
+export function countryMap(): Topology {
+  // Shown in place of the map when loadCountries failed, so it is written for the reader.
+  if (!countries) throw new Error('The country map did not load. Reload the page to try again.');
+  return countries;
+}
 /** How a map lies flat: by its projection, or as a plan. */
 export const layingOf = ({ map, spec }: MapExample): string => (INVENTED[map]?.type === 'Plan' ? 'plan' : spec.projection?.type ?? 'equalEarth');
 // One spec for each map, the same every time: its layout is kept by it.
@@ -22,10 +28,7 @@ const specs = new Map<string, MapSpec>();
 export function mapSpec({ name, map, spec }: MapExample): MapSpec {
   const known = specs.get(name);
   if (known) return known;
-  const drawn = map === 'countries' ? countries : INVENTED[map];
-  // Shown in place of the map when loadCountries failed, so it is written for the reader.
-  if (!drawn) throw new Error('The country map did not load. Reload the page to try again.');
-  const whole = { ...spec, map: drawn };
+  const whole = { ...spec, map: map === 'countries' ? countryMap() : INVENTED[map]! };
   specs.set(name, whole);
   return whole;
 }

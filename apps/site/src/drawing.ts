@@ -1,5 +1,5 @@
 import { sketch, toSvgSketch, type Shape, type SketchOptions } from '@borrowdale/core';
-import { layoutChart, layoutPanels, toSvgChart, drawChart, type ChartLayout, type ChartSpec, type ChartImage, type PanelsSpec } from '@borrowdale/charts';
+import { layoutChart, layoutPanels, toSvgChart, drawChart, type ChartLayout, type ChartSpec, type ChartImage, type LayoutPanelsOptions, type PanelsSpec } from '@borrowdale/charts';
 import { pattern, type PatternOptions } from '@borrowdale/fills';
 import { layoutMap, type MapSpec } from '@borrowdale/geo';
 import { layoutText, textBounds, toSvgText, type LayoutTextOptions } from '@borrowdale/text';
@@ -58,22 +58,23 @@ export function chart(spec: ChartSpec, renderer: 'svg' | 'canvas' = 'svg', asset
   const images = new Map(Object.entries(assets).map(([name, dataUrl]) => [name, { dataUrl }]));
   return drawn({ ...spec, seed }, 'Chart preview', layoutChart, renderer, images);
 }
-export function panels(spec: PanelsSpec, renderer: 'svg' | 'canvas' = 'svg') {
-  return drawn({ ...spec, seed }, 'Preview of several charts', layoutPanels, renderer);
-}
 // Every letter typed into the collection's search shows its maps again, and laying them all out takes a quarter of a
-// second: each is kept until the seed changes.
-const laidOut = new WeakMap<MapSpec, { at: number; layout: ChartLayout }>();
-function layoutOnce(spec: MapSpec, at: number): ChartLayout {
+// second: each map, and each figure that may hold some, is kept until the seed changes.
+const laidOut = new WeakMap<object, { at: number; layout: ChartLayout }>();
+function layoutOnce(spec: object, at: number, lay: () => ChartLayout): ChartLayout {
   const known = laidOut.get(spec);
   if (known?.at === at) return known.layout;
-  const layout = layoutMap({ ...spec, seed: at });
+  const layout = lay();
   laidOut.set(spec, { at, layout });
   return layout;
 }
 export function map(spec: MapSpec, renderer: 'svg' | 'canvas' = 'svg') {
   const at = seed;
-  return drawn(spec, 'Map preview', () => layoutOnce(spec, at), renderer);
+  return drawn(spec, 'Map preview', () => layoutOnce(spec, at, () => layoutMap({ ...spec, seed: at })), renderer);
+}
+export function panels(spec: PanelsSpec, renderer: 'svg' | 'canvas' = 'svg', drawings?: LayoutPanelsOptions['drawings']) {
+  const at = seed;
+  return drawn(spec, 'Preview of several charts', () => layoutOnce(spec, at, () => layoutPanels({ ...spec, seed: at }, { drawings })), renderer);
 }
 // A chart's or a map's markup. A canvas is only a place for one: hydrateDrawings draws it once it is on the page.
 function drawn<Spec extends { width: number; height: number; title?: string | undefined }>(

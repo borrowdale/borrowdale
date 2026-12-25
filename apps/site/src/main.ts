@@ -97,11 +97,11 @@ function render() {
     bindEditor();
   }
 }
-// What a page is drawn from, where not every page needs it. The maps open without the country map when it
-// cannot be loaded: the few that draw it say so.
+// What a page is drawn from, where not every page needs it. The maps, and the figures that hold some, open without the
+// country map when it cannot be loaded: the few that draw it say so.
 async function loadData(category: Category) {
   if (isDashboard(route())) await loadDashboards();
-  if (route() === 'gallery' && category === 'maps') await loadCountries().catch(() => undefined);
+  if (route() === 'gallery' && (category === 'maps' || category === 'panels')) await loadCountries().catch(() => undefined);
 }
 function bind() {
   document.getElementById('resketch')!.onclick = () => {

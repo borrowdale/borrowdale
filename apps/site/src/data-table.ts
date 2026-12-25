@@ -1,4 +1,4 @@
-import { bumpRanks, hierarchyPath, type BumpSeries, type CellPlace, type ChartSpec, type ChartValue, type HistogramSeries, type PanelsSpec, type ParallelDimension, type RelationshipSeries, type StackBaseline, type TreeNode } from '@borrowdale/charts';
+import { bumpRanks, hierarchyPath, type BumpSeries, type CellPlace, type ChartSpec, type ChartValue, type HistogramSeries, type InsetSpec, type PanelSpec, type PanelsSpec, type ParallelDimension, type RelationshipSeries, type StackBaseline, type TreeNode } from '@borrowdale/charts';
 import { escape } from './drawing';
 
 type FitMethod = NonNullable<Extract<RelationshipSeries, { display: 'regression' }>['method']>;
@@ -266,15 +266,19 @@ export function tableHtml(
   const captionTag = captionClass ? `<caption class="${escape(captionClass)}">` : '<caption>';
   return `<table>${captionTag}${escape(caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
+/** A chart that is part of a figure. */
+type PartChart = PanelSpec | Extract<InsetSpec, { series: unknown }>;
+
+/** Every chart of a figure, each panel's before those of its insets. A finished drawing is none: its data are not in the spec. */
+export const chartsIn = ({ panels }: PanelsSpec): PartChart[] =>
+  panels.flatMap((panel) => [panel, ...(panel.insets ?? [])]).flatMap((part) => ('series' in part ? [part] : []));
 // A chart's numbers as a collapsed table beside it, or those of each chart of a figure, under its title.
 export function dataTable(title: string, spec: ChartSpec | PanelsSpec) {
   const columns = ['Series', 'Point', 'Value'];
   const tables = 'panels' in spec
-    ? spec.panels.flatMap((panel, i) => {
-        // A finished drawing brings its own data, which the figure's spec does not hold.
-        if ('drawing' in panel) return [];
-        const name = panel.title ?? `Chart ${i + 1}`;
-        return `<h3>${escape(name)}</h3>${tableHtml(`${title}, ${name} data`, columns, dataRows(panel), 'visually-hidden')}`;
+    ? chartsIn(spec).map((chart, i) => {
+        const name = chart.title ?? `Chart ${i + 1}`;
+        return `<h3>${escape(name)}</h3>${tableHtml(`${title}, ${name} data`, columns, dataRows(chart), 'visually-hidden')}`;
       })
     : [tableHtml(`${title} data`, columns, dataRows(spec), 'visually-hidden')];
   return `<details class="dashboard-code dashboard-data"><summary>View data</summary><div class="table-scroll">${tables.join('')}</div></details>`;

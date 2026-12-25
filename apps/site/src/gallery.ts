@@ -9,11 +9,11 @@ import type { Shape, SketchOptions } from '@borrowdale/core';
 import type { ChartSpec, ChordLinks, ContourDisplay, StackBaseline, VectorDisplay, VoronoiDisplay } from '@borrowdale/charts';
 import type { LayoutTextOptions } from '@borrowdale/text';
 import type { PatternOptions } from '@borrowdale/fills';
-import { axisOf } from './data-table';
+import { axisOf, chartsIn } from './data-table';
 import { examplePath } from './routing';
-import { patternCode, recipeCode, shapeCode, specCode, textCode } from './example-code';
+import { figureCode, patternCode, recipeCode, shapeCode, specCode, textCode } from './example-code';
 import { layingOf, mapCode, mapExamples, mapSpec } from './map-examples';
-import { panelExamples } from './panel-examples';
+import { drawingsOf, panelExamples } from './panel-examples';
 import { chart, map, panels, shapeSvg, textSvg, patternSvg, scribble, escape, seed } from './drawing';
 type CategoryInfo = {
   /** The heading of the group, on its tab and in the index. */
@@ -213,14 +213,18 @@ const charts: Example[] = chartExamples.map((e) => ({
   render: (renderer) => chart(e.spec, renderer, e.images),
   code: () => specCode(e.spec, e.images),
 }));
-const severalCharts: Example[] = panelExamples.map(({ name, spec }) => ({
-  name,
-  category: 'panels',
-  tag: `${spec.panels.length} charts`,
-  families: [...new Set(spec.panels.flatMap((panel) => ('drawing' in panel ? [] : panel.series.map((s) => s.type))))],
-  render: (renderer) => panels(spec, renderer),
-  code: () => specCode(spec),
-}));
+const counted = (count: number, what: string): string[] => (count === 0 ? [] : [count === 1 ? what : `${count} ${what}s`]);
+const severalCharts: Example[] = panelExamples.map((e) => {
+  const maps = Object.values(e.drawings ?? {});
+  return {
+    name: e.name,
+    category: 'panels',
+    tag: [...counted(chartsIn(e.spec).length, 'chart'), ...counted(maps.length, 'map')].join(' + '),
+    families: [...new Set([...chartsIn(e.spec), ...maps].flatMap(({ series = [] }) => series.map((s) => s.type)))],
+    render: (renderer) => panels(e.spec, renderer, drawingsOf(e)),
+    code: () => figureCode(e),
+  };
+});
 const maps: Example[] = mapExamples.map((e) => ({
   name: e.name,
   category: 'maps',
