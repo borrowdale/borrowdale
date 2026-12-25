@@ -2,8 +2,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import corpus from '../../../packages/geo/test/golden/corpus.json';
 import { docs } from '../src/documents';
 import { findExample } from '../src/editor';
+import { mapCode } from '../src/example-code';
 import { examples, galleryState } from '../src/gallery';
-import { loadCountries, mapCode, mapExamples } from '../src/map-examples';
+import { loadCountries, mapExamples } from '../src/map-examples';
 import { metadata } from '../src/metadata';
 import { pageHtml } from '../src/pages';
 

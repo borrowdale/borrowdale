@@ -11,8 +11,8 @@ import type { LayoutTextOptions } from '@borrowdale/text';
 import type { PatternOptions } from '@borrowdale/fills';
 import { axisOf, chartsIn } from './data-table';
 import { examplePath } from './routing';
-import { figureCode, patternCode, recipeCode, shapeCode, specCode, textCode } from './example-code';
-import { layingOf, mapCode, mapExamples, mapSpec } from './map-examples';
+import { figureCode, mapCode, patternCode, recipeCode, shapeCode, specCode, textCode } from './example-code';
+import { layingOf, mapExamples, mapSpec } from './map-examples';
 import { drawingsOf, panelExamples } from './panel-examples';
 import { chart, map, panels, shapeSvg, textSvg, patternSvg, scribble, escape, seed } from './drawing';
 type CategoryInfo = {

@@ -1,23 +1,56 @@
 // The code the playground shows for an example: it draws what the example's card shows, and hands it to `render`.
-import type { ChartSpec, PanelsSpec } from '@borrowdale/charts';
+import type { ChartSpec } from '@borrowdale/charts';
+import type { GeoJson, Plan, Topology } from '@borrowdale/geo';
 import { exampleSeed, seed } from './drawing';
-import { rows } from './map-examples';
+import { INVENTED, type MapExample } from './map-examples';
 import type { PanelExample } from './panel-examples';
 
 const json = (x: unknown) => JSON.stringify(x, null, 2);
 
-/** A chart, or a figure of several, laid out by the function for it. */
-export function specCode(spec: ChartSpec | PanelsSpec, images?: Record<string, string>) {
-  const layout = 'panels' in spec ? 'layoutPanels' : 'layoutChart';
-  const assets = images ? `const images = new Map(Object.entries(${json(images)}).map(([name, dataUrl]) => [name, { dataUrl }]));\n\n` : '';
-  return `import { ${layout}, toSvgChart } from '@borrowdale/charts';\nimport { excalifontFiles } from '@borrowdale/text/excalifont-files';\n\n${assets}const spec = ${json({ ...spec, seed })};\n\nconst svg = toSvgChart(${layout}(spec), { ${images ? 'images, ' : ''}fontFiles: excalifontFiles });\nrender(svg);`;
+const COUNTRIES = "import { countries } from '@borrowdale/geo/countries-110m';";
+
+/** A program that lays a drawing out by the call `layout` and renders it, after its imports and what it sets up: a blank line between each two parts. */
+function program(imports: readonly string[], setup: readonly string[], layout: string, options = ''): string {
+  const head = [...imports, "import { excalifontFiles } from '@borrowdale/text/excalifont-files';"].join('\n');
+  return [head, ...setup, `const svg = toSvgChart(${layout}, { ${options}fontFiles: excalifontFiles });\nrender(svg);`].join('\n\n');
+}
+
+// A region a line: indented like a spec, its coordinates would fill hundreds of lines.
+function written(map: GeoJson | Topology | Plan): string {
+  const [list, regions] = map.type === 'FeatureCollection' ? ['features', map.features] : map.type === 'Plan' ? ['regions', map.regions] : [];
+  return regions === undefined
+    ? JSON.stringify(map)
+    : `{\n  type: '${map.type}',\n  ${list}: [\n${regions.map((region) => `    ${JSON.stringify(region)},\n`).join('')}  ],\n}`;
+}
+// Two or three values on one line, such as a region's id and its value: indented like the rest, each would take a line.
+const rows = (json: string): string =>
+  json.replace(/\[\n\s+(?:"[^"]*"|-?[\d.]+)(?:,\s+(?:-?[\d.]+|null)){1,2}\s+\]/g, (row) => row.replace(/\n\s*/g, ' ').replace(/^\[ /, '[').replace(/ \]$/, ']'));
+
+export function specCode(spec: ChartSpec, images?: Record<string, string>) {
+  const assets = images ? [`const images = new Map(Object.entries(${json(images)}).map(([name, dataUrl]) => [name, { dataUrl }]));`] : [];
+  return program(["import { layoutChart, toSvgChart } from '@borrowdale/charts';"], [...assets, `const spec = ${json({ ...spec, seed })};`], 'layoutChart(spec)', images ? 'images, ' : '');
 }
 /** A figure of several charts, with the maps that its spec names: the country map is imported, as it holds thousands of positions. */
 export function figureCode({ spec, drawings }: PanelExample) {
-  if (!drawings) return specCode(spec);
-  const maps = Object.entries(drawings).map(([name, map]) => `const ${name} = ${rows(json(map))};\n\n`).join('');
+  const charts = "import { layoutPanels, toSvgChart } from '@borrowdale/charts';";
+  const figure = `const spec = ${json({ ...spec, seed })};`;
+  if (!drawings) return program([charts], [figure], 'layoutPanels(spec)');
+  const maps = Object.entries(drawings).map(([name, map]) => `const ${name} = ${rows(json(map))};`);
   const functions = Object.keys(drawings).map((name) => `  ['${name}', (box) => layoutMap({ map: countries, ...${name}, ...box })],\n`).join('');
-  return `import { layoutPanels, toSvgChart } from '@borrowdale/charts';\nimport { layoutMap } from '@borrowdale/geo';\nimport { countries } from '@borrowdale/geo/countries-110m';\nimport { excalifontFiles } from '@borrowdale/text/excalifont-files';\n\n${maps}const spec = ${json({ ...spec, seed })};\n\n// Each map is laid out in the size of its place in the figure.\nconst drawings = new Map([\n${functions}]);\n\nconst svg = toSvgChart(layoutPanels(spec, { drawings }), { fontFiles: excalifontFiles });\nrender(svg);`;
+  return program(
+    [charts, "import { layoutMap } from '@borrowdale/geo';", COUNTRIES],
+    [...maps, figure, `// Each map is laid out in the size of its place in the figure.\nconst drawings = new Map([\n${functions}]);`],
+    'layoutPanels(spec, { drawings })',
+  );
+}
+/** A map: the country map is imported, as it holds thousands of positions, and an invented one is written out. */
+export function mapCode({ map, spec }: MapExample) {
+  const imported = map === 'countries';
+  return program(
+    ["import { layoutMap, toSvgChart } from '@borrowdale/geo';", ...(imported ? [COUNTRIES] : [])],
+    [...(imported ? [] : [`const map = ${written(INVENTED[map]!)};`]), `const spec = ${rows(json({ ...spec, seed }))};`],
+    `layoutMap({ ...spec, map: ${imported ? 'countries' : 'map'} })`,
+  );
 }
 export function shapeCode(shape: object, options: { seed?: string | number }) {
   return `import { sketch, toSvgSketch } from '@borrowdale/core';\n\nconst shape = ${json(shape)};\nconst options = ${json({ ...options, seed: exampleSeed(options.seed) })};\n\nconst drawing = sketch(shape, options);\nrender(\`<svg data-fit viewBox="0 0 300 240">\${toSvgSketch(drawing)}</svg>\`);\n// data-fit fits the preview to the drawn strokes.`;

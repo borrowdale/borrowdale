@@ -56,36 +56,39 @@ const pending = new Map<string, { layout: () => ChartLayout; images: Map<string,
 let chartId = 0;
 export function chart(spec: ChartSpec, renderer: 'svg' | 'canvas' = 'svg', assets: Record<string, string> = {}) {
   const images = new Map(Object.entries(assets).map(([name, dataUrl]) => [name, { dataUrl }]));
-  return drawn({ ...spec, seed }, 'Chart preview', layoutChart, renderer, images);
+  const seeded = { ...spec, seed };
+  return drawn(seeded, 'Chart preview', () => layoutChart(seeded), renderer, images);
 }
 // Every letter typed into the collection's search shows its maps again, and laying them all out takes a quarter of a
 // second: each map, and each figure that may hold some, is kept until the seed changes.
 const laidOut = new WeakMap<object, { at: number; layout: ChartLayout }>();
-function layoutOnce(spec: object, at: number, lay: () => ChartLayout): ChartLayout {
-  const known = laidOut.get(spec);
-  if (known?.at === at) return known.layout;
-  const layout = lay();
-  laidOut.set(spec, { at, layout });
-  return layout;
+function kept(spec: object, lay: (seed: number) => ChartLayout): () => ChartLayout {
+  // Read as the markup is made: a canvas is drawn after that.
+  const at = seed;
+  return () => {
+    const known = laidOut.get(spec);
+    if (known?.at === at) return known.layout;
+    const layout = lay(at);
+    laidOut.set(spec, { at, layout });
+    return layout;
+  };
 }
 export function map(spec: MapSpec, renderer: 'svg' | 'canvas' = 'svg') {
-  const at = seed;
-  return drawn(spec, 'Map preview', () => layoutOnce(spec, at, () => layoutMap({ ...spec, seed: at })), renderer);
+  return drawn(spec, 'Map preview', kept(spec, (at) => layoutMap({ ...spec, seed: at })), renderer);
 }
 export function panels(spec: PanelsSpec, renderer: 'svg' | 'canvas' = 'svg', drawings?: LayoutPanelsOptions['drawings']) {
-  const at = seed;
-  return drawn(spec, 'Preview of several charts', () => layoutOnce(spec, at, () => layoutPanels({ ...spec, seed: at }, { drawings })), renderer);
+  return drawn(spec, 'Preview of several charts', kept(spec, (at) => layoutPanels({ ...spec, seed: at }, { drawings })), renderer);
 }
 // A chart's or a map's markup. A canvas is only a place for one: hydrateDrawings draws it once it is on the page.
-function drawn<Spec extends { width: number; height: number; title?: string | undefined }>(
-  spec: Spec, untitled: string, layout: (spec: Spec) => ChartLayout, renderer: 'svg' | 'canvas', images = new Map<string, ChartImage>(),
+function drawn(
+  spec: Pick<ChartSpec, 'width' | 'height' | 'title'>, untitled: string, layout: () => ChartLayout, renderer: 'svg' | 'canvas', images = new Map<string, ChartImage>(),
 ) {
   if (renderer === 'canvas') {
     const id = `chart-${++chartId}`;
-    pending.set(id, { layout: () => layout(spec), images });
+    pending.set(id, { layout, images });
     return `<canvas id="${id}" width="${spec.width * 2}" height="${spec.height * 2}" role="img" aria-label="${escape(spec.title ?? untitled)}"></canvas>`;
   }
-  return toSvgChart(layout(spec), { images, idPrefix: `site-chart-${++chartId}` });
+  return toSvgChart(layout(), { images, idPrefix: `site-chart-${++chartId}` });
 }
 export function hydrateDrawings() {
   for (const [id, { layout, images }] of pending) {
