@@ -5,7 +5,7 @@ import {
 } from '@borrowdale/charts/internal';
 import type { Font } from '@borrowdale/text';
 import type { Added } from './added.js';
-import { checkMapSeries, seriesOf, type CheckedMapSeries } from './map-series.js';
+import { checkMapSeries, seriesOf, VALUED_TYPES, valuedSeries, type CheckedMapSeries } from './map-series.js';
 import { readMap } from './map-source.js';
 import { PROJECTION_TYPES } from './projections.js';
 import type { Fit, View } from './projection.js';
@@ -121,7 +121,7 @@ export function checkMap(spec: MapSpec, font: Font, added: Added): CheckedMap {
   if (base.legend !== undefined && base.legend !== 'none' && series.length === 0) fail('legend', 'needs series: a map without any has nothing for it to show');
   const colors = colorsOf(r, base, land, series);
   const labels = r.optional('labels', oneOf(LABELS)) ?? 'none';
-  if (labels === 'value' && colors === undefined) fail('labels', 'is value, which needs a choropleth: without one, no region has a value');
+  if (labels === 'value' && !valuedSeries(series)) fail('labels', `is value, which needs a ${VALUED_TYPES}: without one, no region has a value`);
   return {
     ...base,
     color: colors,
@@ -143,6 +143,13 @@ function colorsOf(r: Fields, base: CheckedChartBase, land: string | undefined, s
     const given = [...values.values()].filter((value) => value !== null);
     return { path, style, color: own, values: given, defaults: { scale: 'sequential' as const }, paints: 'fill' as const };
   });
-  if (land !== undefined && encoded[0]) fail('color', `is not allowed: ${encoded[0].path} colours the regions by value, and one with no value is grey`);
+  const valued = valuedSeries(series);
+  if (land !== undefined && valued) fail('color', `is not allowed: ${valued.path} colours the regions by value, and one with no value is grey`);
+  // One without a colour axis, whose colours the same paint would hide.
+  for (const { path, style, color: own } of seriesOf(series, 'bivariate')) {
+    if (base.style.fill !== undefined) fail('style.fill', `is not allowed: ${path} is coloured by its two values`);
+    if (style.fill !== undefined) fail(`${path}.style.fill`, 'is not allowed: its two values colour it');
+    if (own !== undefined) fail(`${path}.color`, 'is not allowed: its two values colour it');
+  }
   return sharedColors(r, base.style, encoded, ['choropleth']);
 }

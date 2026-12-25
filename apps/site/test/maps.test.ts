@@ -3,7 +3,7 @@ import corpus from '../../../packages/geo/test/golden/corpus.json';
 import { docs } from '../src/documents';
 import { findExample } from '../src/editor';
 import { examples, galleryState } from '../src/gallery';
-import { loadCountries, mapExamples } from '../src/map-examples';
+import { loadCountries, mapCode, mapExamples } from '../src/map-examples';
 import { metadata } from '../src/metadata';
 import { pageHtml } from '../src/pages';
 
@@ -49,6 +49,21 @@ describe('maps in the playground', () => {
     expect(code.split('\n').length).toBeLessThan(230);
   });
 
+  it('writes two values of a region on its line too', () => {
+    const code = example('life-expectancy-and-gdp').code();
+
+    expect(code).toContain('        ["HUN", 76.7, 23305],\n');
+    expect(code).toContain('        ["GRL", 70.3, null],\n');
+    expect(code.split('\n').length).toBeLessThan(250);
+  });
+
+  it('writes texts as they are, spaces and brackets included', () => {
+    const spec = { width: 300, height: 200, title: 'Rain [ 1,  2 ] mm', series: [{ type: 'choropleth' as const, name: 'Rain', data: [['a  b', 1], ['c ]d', 2]] as [string, number][] }] };
+
+    expect(mapCode({ name: 'odd-texts', map: 'island', spec })).toContain('        ["a  b", 1],\n        ["c ]d", 2]\n');
+    expect(mapCode({ name: 'odd-texts', map: 'island', spec })).toContain('"title": "Rain [ 1,  2 ] mm"');
+  });
+
   it('draws countries by their coastlines alone', () => {
     expect(countryBorders).toEqual(['coast']);
   });
@@ -68,9 +83,16 @@ describe('maps in the playground', () => {
     expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/life-expectancy/', '/playground/maps/island-by-value/']);
   });
 
-  it('credits the values of a map under the datasets of the examples', () => {
+  it('finds maps of two values', () => {
+    galleryState.category = 'maps';
+    galleryState.search = 'bivariate';
+
+    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/life-expectancy-and-gdp/', '/playground/maps/island-two-values/']);
+  });
+
+  it.each(['SP.DYN.LE00.IN', 'NY.GDP.PCAP.CD'])('credits the values of a map under the datasets of the examples: %s', (indicator) => {
     const page = pageHtml('/license/');
-    const credit = page.indexOf('SP.DYN.LE00.IN');
+    const credit = page.indexOf(indicator);
 
     expect(credit).toBeGreaterThan(page.indexOf('id="example-datasets"'));
     expect(credit).toBeLessThan(page.indexOf('id="data-stories"'));

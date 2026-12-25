@@ -1,7 +1,7 @@
 # @borrowdale/geo
 
 Hand-drawn maps for SVG and canvas: the regions of GeoJSON and TopoJSON files, laid flat in seven projections, a globe
-among them, and coloured by value or in groups. The same map draws the same strokes: every reference map is byte
+among them, and coloured by one value or two, or in groups. The same map draws the same strokes: every reference map is byte
 for byte alike in Node, Chromium, Firefox and WebKit.
 
 ```sh
@@ -46,11 +46,11 @@ font every text of the map is measured and drawn in, Excalifont by default.
 | `borders` | `'all'`, `'coast'`, `'none'` | `'all'` | Which outlines are drawn |
 | `sphere` | boolean | `true` | Whether the edge of the globe is drawn, and the drawing's own edge where it cuts the globe |
 | `graticule` | boolean or `{ step: [longitude, latitude] }` | `true` | Lines of longitude and latitude, every 10 degrees or every `step`, each 1 to 90 |
-| `color` | colour | a pale green | The colour of land in no series |
+| `color` | colour | a pale green | The colour of land in no series. An error on a map that shows values |
 | `series` | 1 to 100 series | none | What the regions show; see [regions by value and in groups](#regions-by-value-and-in-groups) |
 | `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth` |
 | `legend` | `'top'`, `'bottom'`, `'right'`, `'none'` | see below | Where the legend stands. All but `'none'` need `series` |
-| `labels` | `'none'`, `'name'`, `'value'` | `'none'` | What is written on the regions, where it fits. `'value'` needs a `choropleth` |
+| `labels` | `'none'`, `'name'`, `'value'` | `'none'` | What is written on the regions, where it fits. `'value'` needs a `choropleth` or a `bivariate` series |
 | `title`, `seed`, `fontSize`, `style` | as for a chart | as for a chart | See the [charts reference](../charts/README.md) |
 
 `fit: 'sphere'` shows the whole globe, `'map'` the regions given, and `{ west, south, east, north }` a box in
@@ -65,9 +65,9 @@ other, which turns a map of countries into a map of coastlines.
 other than `solid` hatches the regions. With coastlines only, hatching shows where the borders left out run.
 
 A region's tooltip is its name, or its id when it has no name, then what it shows: its value, as in
-`Hungary: 76.7 years`, "no value", or the name of its group. A region with neither a name nor an id has no tooltip.
-Both are text on one line of at most 1,000 characters, or a number, and no two regions may have the same id. A `key`
-or a `nameKey` that no region has is an error.
+`Hungary: 76.7 years`, its two values by their titles, "no value", or the name of its group. A region with neither a
+name nor an id has no tooltip. Both are text on one line of at most 1,000 characters, or a number, and no two regions
+may have the same id. A `key` or a `nameKey` that no region has is an error.
 
 A graticule also has the equator and the meridians at 0°, 90° E, 90° W and 180°, whatever its step. Those meridians
 run to the poles, and the others stop at 80° north and south. With `sphere: false`, a map of the world shows the
@@ -108,10 +108,12 @@ Releases add series types, so code that switches over them needs a default branc
 |---|---|---|
 | `choropleth` | `[id, value]` rows; `null` for no value | Each region in the colour of its value, on the colour axis |
 | `regions` | ids | A group of regions in one colour, hatched over a pale tint of it, with its name in the legend |
+| `bivariate` | `[id, x, y]` rows; `null` for no value | Each region in the colour of two values; see [two values on a region](#two-values-on-a-region) |
 
 Every series has a `name` of at most 100 characters, unique in the map, and may have a `style`, over the map's, with no
 `stroke`: a border belongs to two regions, and is drawn in the style of the map. The name of a `choropleth` is not
-shown: say what the values are in `colorAxis.title`. The series of a map have at most 100,000 rows in all.
+shown: say what the values are in `colorAxis.title`. Nor is that of a `bivariate` series, whose values have a title
+each. The series of a map have at most 100,000 rows in all.
 
 A `regions` series may have a `color`. Without one it takes the next of the palette's 28 pairs of colour and hatching,
 and a 29th such group is an error. A `fillStyle` of `solid` fills a group flat. The tint is left out where the colour is
@@ -121,25 +123,78 @@ not a hex code.
   error that names the row: that is `unmatched: 'refuse'`, the default. For a table that covers more than the map does,
   `unmatched: 'leave-out'` leaves such rows out.
 - **A region stands in one series at most,** and once in it.
-- **No value is drawn as such.** On a map with a `choropleth`, a region with `null`, or in no series, is hatched in
+- **No value is drawn as such.** On a map that shows values, a region with `null`, or in no series, is hatched in
   grey, and the legend shows it where such a region is in view. Zero is a value. On a map of groups alone, the other
-  regions keep the land's `color`.
+  regions keep the land's `color`, which is an error beside values.
 - **The colour axis** is that of charts, with its scales, classes, schemes and formats: see
-  [colour by value](../charts/README.md#colour-by-value). Every `choropleth` of a map shares it. On a map with one, a
-  `color` of the land, or a `fill` in the map's `style` or in the `choropleth`'s own, would hide the colours, and is an
-  error.
-- **The legend** stands at the `top` by default with a `choropleth` or two groups, and is left out otherwise. The map
+  [colour by value](../charts/README.md#colour-by-value). Every `choropleth` of a map shares it.
+- **Where values colour the regions,** one each or two, a `fill` in the map's `style` or the series' own would hide the
+  colours, and is an error. So is a `color` on the series.
+- **The legend** stands at the `top` by default with a `choropleth` or two groups, on the `right` with a `bivariate`
+  series, and is left out otherwise. The map
   takes the room it leaves. To put the SVG strings of several maps into one document, give each its own `idPrefix` in
   `toSvgChart`, or their colour ramps all show the colours of the first.
-- **`labels`** writes on each region its name, or its id where it has no name; or its value, as the tooltips do. A label
-  stands in the middle of the region's largest area, or at the nearest of some 500 places tried across it, clear of the
-  region's borders and of the holes in it. It is left out where none of them has room: on a world map 800 units wide,
-  most countries are too small. It is white on a dark colour, and stands on a white plate over hatching and over a
-  colour that is not a hex code. Labels are never cut short.
+- **`labels`** writes on each region its name, or its id where it has no name; or its value, or both of its values
+  without their titles, in the format of the tooltips. A label stands in the middle of the region's largest area, or at
+  the nearest of some 500 places tried across it, clear of the region's borders and of the holes in it. It is left out
+  where none of them has room: on a world map 800 units wide, most countries are too small. It is white on a dark
+  colour, and stands on a white plate over hatching and over a colour that is not a hex code. Labels are never cut
+  short.
 - **Regions should not overlap.** A label looks at its own region alone, so a region drawn over it can cover it. Cut a
   country that lies inside another out of the one around it, as a hole.
 
 Not every reader can tell the colours apart: give the values in a table beside the map too.
+
+### Two values on a region
+
+```js
+const layout = layoutMap({
+  width: 520,
+  height: 520,
+  title: 'South America, 2024',
+  map: countries,
+  projection: { type: 'azimuthalEqualArea', rotate: [60, 20] },
+  fit: { west: -82, south: -56, east: -34, north: 13 },
+  borders: 'coast',
+  graticule: false,
+  series: [{
+    type: 'bivariate',
+    name: 'Life expectancy and GDP',
+    x: { title: 'Life expectancy', format: { suffix: ' years' } },
+    y: { title: 'GDP per person', format: { prefix: '$' } },
+    data: [
+      ['ARG', 77.5, 13981], ['BOL', 68.7, 4421], ['BRA', 76, 10311], ['CHL', 81.4, 16659],
+      ['COL', 77.9, 7951], ['ECU', 77.6, 6827], ['GUY', 70.3, 29675], ['PER', 77.9, 8526],
+      ['PRY', 74, 6457], ['SUR', 73.8, 6705], ['URY', 78.3, 24308], ['VEN', 72.7, 4244],
+    ],
+  }],
+});
+```
+
+It too takes the place of `layout` in the example at the top. The values are the World Bank's
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): Brazil's tooltip says
+`Brazil: Life expectancy 76 years, GDP per person $10,311`.
+
+`x` and `y` each fall into three classes, which makes nine colours. The legend shows them as a square: `x` grows to the
+right, and `y` upwards.
+
+| Field of `x` and `y` | Type | Default | Meaning |
+|---|---|---|---|
+| `title` | string, at most 100 characters | required | What the value is, in the legend and in tooltips |
+| `breaks` | 2 rising numbers | thirds | What divides the three classes. A value equal to a break is in the class above it |
+| `format` | as for an axis | plain numbers | How the value is written in tooltips, labels and the legend |
+
+- **Without `breaks`** each class holds about a third of the regions that have both values. Fewer than three different
+  values are an error, and so are equal ones that leave a class empty: give `breaks`. The legend writes these breaks
+  rounded, so a value close to one can seem to be in the wrong class. Two that it would write alike are an error too:
+  give more `decimals` in the `format`. Where no region has both values, every region is drawn as one with no value, and
+  the square stands without breaks.
+- **`colors`** replaces the nine colours: three for the lowest class of `y`, from low to high in `x`, then three for the
+  middle class, then three for the highest. The default ones stay apart in the common forms of colour blindness, and
+  grow darker as both values grow.
+- **A region without one of the two values** is drawn as one with no value.
+- **One such series a map,** with groups beside it if you like, but no `choropleth`: the colours of two scales on one
+  map could not be told apart.
 
 ## Projections
 

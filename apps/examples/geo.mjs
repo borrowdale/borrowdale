@@ -14,6 +14,19 @@ const maps = {
     colorAxis: { type: 'linear', title: 'Years' },
     series: [{ type: 'choropleth', name: 'Life expectancy', data: [['NOR', 83.2], ['SWE', 84.1], ['FIN', 82.3], ['DNK', 82.3], ['EST', 79.3], ['LVA', 76.4], ['LTU', 77.2]] }],
   },
+  // Life expectancy at birth in years and GDP per capita in current US dollars, 2024: from the same source.
+  'south-america': {
+    width: 520, height: 520, title: 'South America, 2024', borders: 'coast', graticule: false,
+    projection: { type: 'azimuthalEqualArea', rotate: [60, 20] }, fit: { west: -82, south: -56, east: -34, north: 13 },
+    series: [{
+      type: 'bivariate', name: 'Life expectancy and GDP',
+      x: { title: 'Life expectancy', format: { suffix: ' years' } }, y: { title: 'GDP per person', format: { prefix: '$' } },
+      data: [
+        ['ARG', 77.5, 13981], ['BOL', 68.7, 4421], ['BRA', 76, 10311], ['CHL', 81.4, 16659], ['COL', 77.9, 7951], ['ECU', 77.6, 6827],
+        ['GUY', 70.3, 29675], ['PER', 77.9, 8526], ['PRY', 74, 6457], ['SUR', 73.8, 6705], ['URY', 78.3, 24308], ['VEN', 72.7, 4244],
+      ],
+    }],
+  },
   globe: { width: 440, height: 480, title: 'A globe, turned to Europe', borders: 'coast', projection: { type: 'orthographic', rotate: [-19, -47] } },
 };
 
