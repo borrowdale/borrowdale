@@ -413,9 +413,9 @@ const figure = layoutPanels(
 writeFileSync('baltic.svg', toSvgChart(figure, { fontFiles: excalifontFiles }));
 ```
 
-Save it as an ES module (`baltic.mjs`) and run it as the first example. It writes `baltic.svg`, a map beside three bars. The box
-that the function gets holds `width`, `height`, `fontSize` and `seed`. The map keeps its own colours, legend and `style`;
-[finished drawings in a figure](../charts/README.md#finished-drawings-in-a-figure) has the rules.
+Save it as an ES module (`baltic.mjs`) and run it like the first example. It writes `baltic.svg`, a map beside three
+bars. The box that the function gets holds `width`, `height`, `fontSize` and `seed`. The map keeps its own colours,
+legend and `style`; [finished drawings in a figure](../charts/README.md#finished-drawings-in-a-figure) has the rules.
 
 A map can also stand on a chart, as a globe that shows where its numbers are from: name it in one of the panel's
 [insets](../charts/README.md#insets). And a chart can stand on a map: give the panel that holds the map an inset.

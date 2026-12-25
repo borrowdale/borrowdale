@@ -15,9 +15,9 @@ const map: PanelsSpec['panels'][number] = { drawing: 'north' };
 const chart: PanelSpec = linePanel('A', { title: 'x' }, { title: 'y', format: { suffix: ' units' } });
 
 /** The finished drawing of this map in the box it is asked for. */
-const drawnAs = (spec: object) => ({ north: (box: object) => layoutMap({ ...(spec as MapSpec), ...box }) });
-const figureWith = (panels: PanelsSpec['panels'], spec: object = north) => figure(panels, size, drawnAs(spec));
-const layingWith = (panels: unknown[], spec: object = north) => layingPanels(panels, size, drawnAs(spec));
+const northAs = (spec: object) => ({ north: (box: object) => layoutMap({ ...(spec as MapSpec), ...box }) });
+const figureWith = (panels: PanelsSpec['panels'], spec: object = north) => figure(panels, size, northAs(spec));
+const layingWith = (panels: unknown[], spec: object = north) => layingPanels(panels, size, northAs(spec));
 
 /** The edges of the frame of a map, which is its last shape, in the figure. */
 function frameOf(layout: ChartLayout): { left: number; right: number; top: number; bottom: number } {
