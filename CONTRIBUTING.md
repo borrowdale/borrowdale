@@ -26,7 +26,7 @@ and `npm run typecheck` cover the website too. To work on it, run `npm run site`
 | Path | What it holds |
 |---|---|
 | `packages/core`, `packages/fills`, `packages/text`, `packages/charts`, `packages/geo` | The published packages: `src/`, `test/`, and a `README.md` that is the package's reference |
-| `packages/*/test/golden/` | The golden corpora: `corpus.json` lists the inputs, `goldens.json` the expected output. Charts also read `apps/examples/statistical-cases.json` and, for figures of several charts, `packages/charts/test/golden/panels.json`; maps read `packages/geo/test/golden/maps.json` |
+| `packages/*/test/golden/` | The golden corpora: `corpus.json` lists the inputs, `goldens.json` the expected output. Charts also read `apps/examples/statistical-cases.json` and, for figures of several charts, `packages/charts/test/golden/panels.json`; maps read `packages/geo/test/golden/maps.json` and, for figures that hold maps, `packages/geo/test/golden/panels.json` |
 | `apps/examples` | Runnable examples that load the built packages, and in `data-stories/` the code of each data story, pinned to a release on npm |
 | `apps/site` | The website: the guides in `content/`, and pages built from the package READMEs, the golden corpora and `apps/examples/statistical-cases.json` |
 | `scripts/` | Recording the goldens, generating the bundled font modules and country map, and preparing the manifests the release publishes |

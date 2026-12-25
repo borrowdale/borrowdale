@@ -1,0 +1,27 @@
+[
+  { "name": "map-beside-bars",
+    "drawings": {
+      "north": { "borders": "coast", "projection": {"type": "conicEqualArea", "rotate": [-17, 0], "parallels": [56, 68]}, "fit": {"west": 4, "south": 54, "east": 32, "north": 71.5}, "colorAxis": {"type": "linear", "title": "Years", "min": 76, "max": 85}, "series": [{"type": "choropleth", "name": "Life expectancy", "data": [["NOR", 83.2], ["SWE", 84.1], ["FIN", 82.3], ["DNK", 82.3], ["EST", 79.3], ["LVA", 76.4], ["LTU", 77.2]]}] }
+    },
+    "spec": { "width": 820, "height": 480, "title": "Life expectancy at birth, 2024", "legend": "none", "columns": [1.2, 1], "panels": [
+      { "drawing": "north" },
+      { "column": 1,
+        "axes": {"x": {"type": "linear", "title": "Years", "min": 0}, "y": {"type": "band", "categories": ["Sweden", "Norway", "Denmark", "Finland", "Estonia", "Lithuania", "Latvia"]}},
+        "series": [
+          {"type": "bar", "name": "Years", "dataLabels": true, "data": [84.1, 83.2, 82.3, 82.3, 79.3, 77.2, 76.4]}
+        ] }
+    ] } },
+  { "name": "chart-with-a-globe",
+    "drawings": {
+      "globe": { "legend": "none", "borders": "none", "projection": {"type": "orthographic", "rotate": [55, 15]}, "series": [{"type": "regions", "name": "Brazil", "color": "#e03131", "data": ["BRA"]}] }
+    },
+    "spec": { "width": 760, "height": 440, "title": "Life expectancy at birth in Brazil", "legend": "none", "panels": [
+      { "axes": {"x": {"type": "linear", "format": {"thousandsSeparator": ""}}, "y": {"type": "linear", "title": "Years", "min": 68, "max": 78}},
+        "series": [
+          {"type": "xyLine", "name": "Brazil", "color": "#e03131", "symbol": "circle", "data": [[2010, 73.8], [2011, 74.0], [2012, 74.3], [2013, 74.6], [2014, 74.8], [2015, 75.1], [2016, 75.1], [2017, 75.4], [2018, 75.6], [2019, 75.8], [2020, 74.5], [2021, 73.0], [2022, 74.9], [2023, 75.8], [2024, 76.0]]}
+        ],
+        "insets": [
+          { "left": 0.02, "right": 0.72, "top": 0.55, "bottom": 0.02, "drawing": "globe" }
+        ] }
+    ] } }
+]

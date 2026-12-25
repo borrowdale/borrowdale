@@ -52,12 +52,16 @@ const recorders = {
   },
   async geo() {
     const { layoutMap, toSvgChart } = await import('@borrowdale/geo');
+    const { layoutPanels } = await import('@borrowdale/charts');
     const { countries } = await import('@borrowdale/geo/countries-110m');
     const { default: maps } = await import('../packages/geo/test/golden/maps.json', { with: { type: 'json' } });
-    record('../packages/geo/test/golden', ({ map, spec }) => {
-      const layout = layoutMap({ ...spec, map: { countries, ...maps }[map] });
+    // Figures whose drawings are maps of the bundled countries.
+    const { default: figures } = await import('../packages/geo/test/golden/panels.json', { with: { type: 'json' } });
+    const drawn = (drawings) => new Map(Object.entries(drawings).map(([name, map]) => [name, (box) => layoutMap({ map: countries, ...map, ...box })]));
+    record('../packages/geo/test/golden', ({ map, spec, drawings }) => {
+      const layout = drawings ? layoutPanels(spec, { drawings: drawn(drawings) }) : layoutMap({ ...spec, map: { countries, ...maps }[map] });
       return { svg: toSvgChart(layout), missing: layout.missing };
-    });
+    }, figures);
   },
 };
 
