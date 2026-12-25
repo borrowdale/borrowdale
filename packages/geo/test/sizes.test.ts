@@ -44,6 +44,14 @@ const MANY_ASIDE = Array.from({ length: 500 }, (): Given => [3e8, [inDetail(BAY.
 const nested = (count: number): Rings => Array.from({ length: count }, (_, i) => box(i / count, i / count, 1000 - i / count, 1000 - i / count));
 /** `count` outlines beside one another, in rows of so many. */
 const besides = (count: number, row: number): Rings => Array.from({ length: count }, (_, i) => box(3 * (i % row), 3 * Math.floor(i / row), 3 * (i % row) + 2, 3 * Math.floor(i / row) + 2));
+/** How often the places of a large outline are read, of which so many slivers are in view beside it. */
+const readsBeside = (slivers: number): number => {
+  let reads = 0;
+  const outline = inDetail(box(-1100, 0, -100, 1000), 100);
+  const counted = new Proxy(outline, { get: (ring, key) => { reads += /^\d+$/.test(String(key)) ? 1 : 0; return Reflect.get(ring, key); } });
+  resized(listed([[1, [outline]], DENSEST]), (rings) => (rings[0] === outline ? [counted, ...besides(slivers, 100)] : rings));
+  return reads;
+};
 
 describe('regions drawn by size', () => {
   it('have areas in proportion to their sizes, the densest its own', () => {
@@ -70,6 +78,12 @@ describe('regions drawn by size', () => {
 
   it('shrink about much the same point on a map of more detail', () => {
     expect(middleOf(sized(...DETAILED, DENSEST).get(0)![0]!)).toEqual(near(middleOf(first(3e8, [BAY])[0]!), 0));
+  });
+
+  // The edge of the drawing can cut one outline into thousands. Measuring the largest again for each took 11 s on a map of 4 MB.
+  it('measure an outline once, however many are in view', () => {
+    expect(readsBeside(4)).toBeGreaterThan(400);
+    expect(readsBeside(400)).toBe(readsBeside(4));
   });
 
   // 100,000 places are the most a map may have, and each place tried is held against them.

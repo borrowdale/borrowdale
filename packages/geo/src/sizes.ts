@@ -109,7 +109,8 @@ function shrunk(rings: Rings, seen: Rings, scale: number, steps: number): Rings 
  * point of a grid inside it that keeps the most, the nearest to the centre first.
  */
 function pointFor(outline: readonly Point[], seen: Rings, scale: number, steps: number): Point {
-  const largest = seen.reduce((a, b) => (Math.abs(polygonArea(b)) > Math.abs(polygonArea(a)) ? b : a));
+  // Each measured once: the edge of the drawing can cut one outline into thousands.
+  const [largest] = seen.map((ring) => [ring, Math.abs(polygonArea(ring))] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
   const centre = centreOf(largest, extentOf([largest]));
   const around = seen.map((ring) => some(ring, MOST_PLACES));
   const probes = some(outline, PROBES);
