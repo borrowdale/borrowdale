@@ -1,13 +1,13 @@
 // Reading a map's spec: every field checked once, with its defaults, into what the layout draws from.
 import {
-  BASE_KEYS, boolean, color, fail, fields, number, oneOf, readChartBase, sharedColors, shortText, show,
+  BASE_KEYS, boolean, color, enumerated, fail, fields, number, oneOf, readChartBase, sharedColors, shortText, show,
   type Check, type CheckedChartBase, type Fields,
 } from '@borrowdale/charts/internal';
 import type { Font } from '@borrowdale/text';
 import type { Added } from './added.js';
 import { checkMapSeries, seriesOf, VALUED_TYPES, valuedSeries, type CheckedMapSeries } from './map-series.js';
 import { formatOf, readMap } from './map-source.js';
-import { PROJECTION_TYPES } from './projections.js';
+import { PROJECTION_TYPES, PROJECTIONS } from './projections.js';
 import type { Fit, View } from './projection.js';
 import type { Region } from './shapes.js';
 import { wound } from './winding.js';
@@ -142,6 +142,11 @@ export function checkMap(spec: MapSpec, font: Font, added: Added): CheckedMap {
   const borders = r.optional('borders', oneOf(BORDERS)) ?? 'all';
   const land = r.optional('color', color);
   const series = checkMapSeries(r, regions, globe !== undefined);
+  const [sized] = seriesOf(series, 'cartogram');
+  if (sized && globe && !PROJECTIONS[globe.view.type].equalArea) {
+    const equal = PROJECTION_TYPES.filter((type) => PROJECTIONS[type].equalArea);
+    fail('projection', `must keep areas in proportion for ${sized.path}, a cartogram series: ${enumerated(equal, 'or')}, got ${globe.view.type}`);
+  }
   if (base.legend !== undefined && base.legend !== 'none' && series.length === 0) fail('legend', 'needs series: a map without any has nothing for it to show');
   const colors = colorsOf(r, base, land, series);
   // The places of a plan are known by their names, and few enough to have room for them.
@@ -159,19 +164,19 @@ export function checkMap(spec: MapSpec, font: Font, added: Added): CheckedMap {
   };
 }
 
-/** The colours of a map's values, or `undefined` for a map with none. */
+/** The colours of a map's values, or `undefined` for a map with none on a colour axis. */
 function colorsOf(r: Fields, base: CheckedChartBase, land: string | undefined, series: readonly CheckedMapSeries[]): CheckedChartBase['color'] {
-  const encoded = seriesOf(series, 'choropleth').map(({ path, style, color: own, values }) => {
-    const given = [...values.values()].filter((value) => value !== null);
-    return { path, style, color: own, values: given, defaults: { scale: 'sequential' as const }, paints: 'fill' as const };
-  });
+  const encoded = series.flatMap(({ path, style, color: own, values }) => (
+    values ? [{ path, style, color: own, values: [...values.values()], defaults: { scale: 'sequential' as const }, paints: 'fill' as const }] : []));
   const valued = valuedSeries(series);
-  if (land !== undefined && valued) fail('color', `is not allowed: ${valued.path} colours the regions by value, and one with no value is grey`);
+  if (land !== undefined && valued) {
+    fail('color', `is not allowed: ${valued.path} ${valued.type === 'cartogram' ? 'leaves the land blank' : 'colours the regions by value, and one with no value is grey'}`);
+  }
   // One without a colour axis, whose colours the same paint would hide.
   for (const { path, style, color: own } of seriesOf(series, 'bivariate')) {
     if (base.style.fill !== undefined) fail('style.fill', `is not allowed: ${path} is coloured by its two values`);
     if (style.fill !== undefined) fail(`${path}.style.fill`, 'is not allowed: its two values colour it');
     if (own !== undefined) fail(`${path}.color`, 'is not allowed: its two values colour it');
   }
-  return sharedColors(r, base.style, encoded, ['choropleth']);
+  return sharedColors(r, base.style, encoded, ['choropleth', 'cartogram with a value in its rows']);
 }

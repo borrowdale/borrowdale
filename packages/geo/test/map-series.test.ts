@@ -30,7 +30,7 @@ const FOUR = mapOf(...['p', 'q', 'r', 's'].map((id, i) => square(id, undefined, 
 describe('the series of a map', () => {
   it.each([
     ['no series', [], {}, 'series must have 1 to 100 entries, got 0'],
-    ['a type no map has', [{ ...ONE, type: 'bar' }], {}, 'series[0].type must be one of choropleth, regions, bivariate, got "bar"'],
+    ['a type no map has', [{ ...ONE, type: 'bar' }], {}, 'series[0].type must be one of choropleth, regions, bivariate, cartogram, got "bar"'],
     ['a series without a name', [{ ...ONE, name: undefined }], {}, 'series[0].name is missing'],
     ['a name longer than one can be', [{ ...ONE, name: 'x'.repeat(101) }], {}, 'series[0].name must be a string of at most 100 characters'],
     ['a name with a character SVG cannot hold', [{ ...ONE, name: 'a\u0001b' }], {}, 'series[0].name is not valid'],
@@ -50,7 +50,7 @@ describe('the series of a map', () => {
     ['a 29th group without a colour of its own', groups(29), {}, 'series[28] needs a color: the 28 colour and hatching pairs of the palette are used up'],
     ['a name the series only inherits', [NAMED_BY_ITS_PROTOTYPE], {}, 'series[0].name is missing'],
     ['an own "__proto__" key, as JSON.parse makes it', [WITH_A_PROTO_KEY], {}, 'series[0] has an unknown key, "__proto__"'],
-    ['a stroke of its own', [{ ...ONE, style: { stroke: '#000000' } }], {}, 'series[0].style.stroke is not allowed: a border belongs to two regions, and is drawn in the style of the map'],
+    ['a stroke of its own', [{ ...ONE, style: { stroke: '#000000' } }], {}, 'series[0].style.stroke is not allowed: outlines are drawn in the style of the map'],
     ['more than 100,000 rows in all', [values(TWICE_AS_MANY, { unmatched: 'leave-out' }), values(TWICE_AS_MANY, { name: 'More', unmatched: 'leave-out' })], {}, 'series hold at least 100002 rows in all, more than 100000'],
     ['an unknown way with rows that match nothing', [{ ...ONE, unmatched: 'skip' }], {}, 'series[0].unmatched must be one of refuse, leave-out, got "skip"'],
   ])('refuses %s', (_, series, extra, problem) => {
@@ -120,13 +120,13 @@ describe('the series of a map', () => {
 
 describe('the colours of a map', () => {
   it.each([
-    ['a colour axis with nothing to colour', [group(['a'])], { colorAxis: { type: 'linear' } }, 'colorAxis needs a series coloured by value: choropleth'],
+    ['a colour axis with nothing to colour', [group(['a'])], { colorAxis: { type: 'linear' } }, 'colorAxis needs a series coloured by value: choropleth, cartogram with a value in its rows'],
     ['a colour of the land', [ONE], { color: '#ff0000' }, 'color is not allowed: series[0] colours the regions by value, and one with no value is grey'],
     ['a fill of the map', [group(['c']), ONE], { style: { fill: '#ff0000' } }, 'style.fill is not allowed: series[1] is coloured by value, through the colour axis'],
     ['a fill of the series', [{ ...ONE, style: { fill: '#ff0000' } }], {}, 'series[0].style.fill is not allowed: the colour axis colours it by value'],
     ['a colour of the series', [{ ...ONE, color: '#ff0000' }], {}, 'series[0].color is not allowed: the colour axis colours it by value'],
     ['classes with no values to divide', [values([['a', null]])], { colorAxis: { type: 'linear', scale: 'quantile', classes: 3 } }, 'colorAxis.classes is 3, but there are no values'],
-    ['values as labels where no region has one', [group(['a'])], { labels: 'value' }, 'labels is value, which needs a choropleth or bivariate: without one, no region has a value'],
+    ['values as labels where no region has one', [group(['a'])], { labels: 'value' }, 'labels is value, which needs a choropleth, bivariate or cartogram: without one, no region has a value'],
   ])('refuse %s', (_, series, extra, problem) => {
     expect(drawing(series, extra)).toThrow(`Invalid chart: ${problem}`);
   });

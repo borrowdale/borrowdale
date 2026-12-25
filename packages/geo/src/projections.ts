@@ -24,6 +24,8 @@ export interface Projection {
   clip: Clip;
   /** The map is cut to the square this far from its middle. */
   reach: number;
+  /** Whether it keeps areas in proportion, so that they can stand for values. */
+  equalArea: boolean;
 }
 
 // Equal Earth's polynomial: Šavrič, Patterson and Jenny, 2018.
@@ -79,14 +81,14 @@ function conicEqualArea(south: number, north: number): Forward {
 
 /** Every projection, by its type. */
 export const PROJECTIONS: Readonly<Record<ProjectionType, Projection>> = {
-  equalEarth: { forward: () => equalEarth, clip: clipAntimeridian, reach: Infinity },
-  naturalEarth: { forward: () => naturalEarth, clip: clipAntimeridian, reach: Infinity },
-  equirectangular: { forward: () => (place) => [place[0], place[1]], clip: clipAntimeridian, reach: Infinity },
+  equalEarth: { forward: () => equalEarth, clip: clipAntimeridian, reach: Infinity, equalArea: true },
+  naturalEarth: { forward: () => naturalEarth, clip: clipAntimeridian, reach: Infinity, equalArea: false },
+  equirectangular: { forward: () => (place) => [place[0], place[1]], clip: clipAntimeridian, reach: Infinity, equalArea: false },
   // As high as the globe is wide, which cuts it at 85.05113° N and S.
-  mercator: { forward: () => mercator, clip: clipAntimeridian, reach: PI },
+  mercator: { forward: () => mercator, clip: clipAntimeridian, reach: PI, equalArea: false },
   // A millionth of a degree past the horizon, so that a place on it can be seen.
-  orthographic: { forward: () => orthographic, clip: clipCircle((90 + EPSILON) * RADIANS), reach: Infinity },
+  orthographic: { forward: () => orthographic, clip: clipCircle((90 + EPSILON) * RADIANS), reach: Infinity, equalArea: false },
   // Short of the place opposite the middle, which would be drawn all round the edge.
-  azimuthalEqualArea: { forward: () => azimuthalEqualArea, clip: clipCircle((180 - 1e-3) * RADIANS), reach: Infinity },
-  conicEqualArea: { forward: conicEqualArea, clip: clipAntimeridian, reach: Infinity },
+  azimuthalEqualArea: { forward: () => azimuthalEqualArea, clip: clipCircle((180 - 1e-3) * RADIANS), reach: Infinity, equalArea: true },
+  conicEqualArea: { forward: conicEqualArea, clip: clipAntimeridian, reach: Infinity, equalArea: true },
 };

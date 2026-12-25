@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Point } from '@borrowdale/core';
 import { layoutMap, type ChartLayout, type GeoJson, type MapSpec } from '@borrowdale/geo';
 import { reaches } from '../src/region-labels.js';
-import { fills, reach, shapes, titles, written } from './support/layout.js';
+import { fills, reach, shapes, textsOn, titles, written } from './support/layout.js';
 import { box, mapOf, ROW, square } from './support/squares.js';
 
 const INK = '#333';
@@ -21,7 +21,6 @@ function writtenOn(map: GeoJson): [number, number, number, number] {
   const [across, up] = [30 / (right - left), 30 / (bottom - top)];
   return [(x - left) * across, (bottom - y - height) * up, (x + width - left) * across, (bottom - y) * up];
 }
-const textsOn = (layout: ChartLayout) => written(layout).map(({ text }) => text);
 const inksOf = (layout: ChartLayout) => written(layout).map(({ fill }) => fill);
 const platesOf = (layout: ChartLayout) => fills(layout).filter((fill) => fill === WHITE);
 /** Whether two boxes of degrees share any ground. */

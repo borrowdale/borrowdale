@@ -4,6 +4,8 @@ export type { ChartLayout, ChartRenderOptions, ColorAxis, LegendPosition, Number
 export type {
   BivariateSeries,
   BivariateValue,
+  CartogramSeries,
+  CartogramSize,
   ChoroplethSeries,
   GeoJson,
   GeoJsonFeature,

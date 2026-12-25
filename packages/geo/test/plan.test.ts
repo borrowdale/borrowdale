@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { layoutMap, type MapSpec } from '@borrowdale/geo';
 import { mapEdges, pathsOf } from '../src/borders.js';
 import { readMap } from '../src/map-source.js';
-import { fills, legendShapes, lines, reach, shapes, titles, withHole, written } from './support/layout.js';
+import { fills, legendShapes, lines, reach, shapes, textsOn, titles, withHole } from './support/layout.js';
 import { DEFAULT_NAMES } from './support/reading.js';
 
 const planOf = (...regions: unknown[]) => ({ type: 'Plan', regions });
@@ -146,8 +146,8 @@ describe('a drawn plan', () => {
   });
 
   it('writes names by default, and nothing where it is told so', () => {
-    expect(written(draw(ROOMS)).map(({ text }) => text)).toEqual(['Hall', 'Shop']);
-    expect(written(draw(ROOMS, { labels: 'none' }))).toEqual([]);
+    expect(textsOn(draw(ROOMS))).toEqual(['Hall', 'Shop']);
+    expect(textsOn(draw(ROOMS, { labels: 'none' }))).toEqual([]);
     expect(titles(draw(ROOMS))).toEqual(['Hall', 'Shop']);
   });
 

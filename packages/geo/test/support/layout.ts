@@ -1,8 +1,18 @@
 import type { ChartLayout } from '@borrowdale/charts';
-import { textBounds } from '@borrowdale/text';
+import { textBounds, type TextLayout } from '@borrowdale/text';
+import { expect } from 'vitest';
 
 type Node = ChartLayout['nodes'][number];
 type SketchNode = Extract<Node, { kind: 'sketch' }>;
+
+/** The hatching of a region with no value, and the ground under it. */
+export const GREY = '#b8b8b8';
+export const GROUND = '#ececec';
+/** A colour axis whose colours say how large a value from 0 to 10 is. */
+export const BLACK_TO_WHITE = { type: 'linear', min: 0, max: 10, stops: ['#000000', '#ffffff'] };
+
+/** Numbers that are to be matched but for rounding. */
+export const near = (numbers: readonly number[], digits: number): number[] => numbers.map((number) => expect.closeTo(number, digits) as number);
 
 /** The tooltips of a layout's marks, in the order they are drawn. */
 export const titles = (layout: ChartLayout): string[] => layout.nodes.flatMap((node) => (node.kind === 'mark' ? [node.title] : []));
@@ -17,6 +27,9 @@ export const lines = (layout: ChartLayout, stroke: string, strokeWidth: number) 
 
 /** The shapes whose first path is drawn in one colour. */
 export const strokedIn = (layout: ChartLayout, stroke: string) => shapes(layout).filter(({ paths }) => paths[0]!.stroke === stroke);
+
+/** The shapes whose first path is filled in one colour. */
+export const filledIn = (layout: ChartLayout, fill: string) => shapes(layout).filter(({ paths }) => paths[0]!.fill === fill);
 
 /** The shapes drawn as one path of two rings, the inner one left open. */
 export const withHole = (layout: ChartLayout) =>
@@ -48,6 +61,9 @@ export function strokesAcross({ paths }: SketchNode['sketch'], across: number): 
 export const written = (layout: ChartLayout) =>
   layout.nodes.flatMap((node) => (node.kind === 'mark' ? node.nodes : [])).flatMap((node) => (node.kind === 'text' ? [{ text: node.text.text, fill: node.fill, box: textBounds(node.text) }] : []));
 
+/** The texts written on the regions of a layout. */
+export const textsOn = (layout: ChartLayout) => written(layout).map(({ text }) => text);
+
 /** What a layout draws before its regions: its legend and what closes the seams, on a map without a title and a graticule. */
 const beforeRegions = (layout: ChartLayout): Node[] => layout.nodes.slice(0, layout.nodes.findIndex((node) => node.kind === 'mark'));
 
@@ -55,6 +71,12 @@ const beforeRegions = (layout: ChartLayout): Node[] => layout.nodes.slice(0, lay
 export const legendShapes = (layout: ChartLayout) => beforeRegions(layout).flatMap((node) => (node.kind === 'sketch' ? [node.sketch] : []))
   .filter(({ paths }) => paths.length > 1 || paths[0]!.fill !== 'none');
 
-/** How far up and down each text of a legend reaches. */
-export const legendTexts = (layout: ChartLayout) => beforeRegions(layout).flatMap((node) => (node.kind === 'text' ? [textBounds(node.text)] : []))
-  .map(({ y, height }) => ({ top: y, bottom: y + height }));
+function edgesOf(text: TextLayout) {
+  const { x, y, width, height } = textBounds(text);
+  return { text: text.text, left: x, top: y, right: x + width, bottom: y + height };
+}
+
+/** Each text of a legend, and how far it reaches. */
+export const legendTexts = (layout: ChartLayout) => beforeRegions(layout).flatMap((node) => (node.kind === 'text' ? [edgesOf(node.text)] : []));
+/** How far some texts of a legend reach, each by what it says. */
+export const legendTextsOf = (layout: ChartLayout, ...texts: string[]) => texts.map((text) => legendTexts(layout).find((found) => found.text === text)!);
