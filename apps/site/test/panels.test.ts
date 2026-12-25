@@ -40,7 +40,10 @@ describe('figures of several charts in the playground', () => {
   });
 
   it('says how many charts and maps a figure has, its insets among them', () => {
-    expect(['cities-on-one-scale', 'temperature-close-up', 'map-beside-bars', 'chart-with-a-globe'].map((name) => example(name).tag)).toEqual(['5 charts', '2 charts', 'chart + map', 'chart + map']);
+    expect(example('cities-on-one-scale').tag).toBe('5 charts');
+    expect(example('temperature-close-up').tag).toBe('2 charts');
+    expect(example('map-beside-bars').tag).toBe('chart + map');
+    expect(example('chart-with-a-globe').tag).toBe('chart + map');
   });
 
   it('imports the country map for the maps of a figure, and has each drawn in the size of its place', () => {
@@ -69,12 +72,14 @@ describe('figures of several charts in the playground', () => {
   });
 });
 
+const headingsOf = (html: string) => [...html.matchAll(/<h3>(.*?)<\/h3>/g)].map((match) => match[1]);
+
 describe('the data table of a figure', () => {
   it('has the charts of its insets, and leaves out finished drawings', () => {
     const [first, second] = shops.panels;
     const html = dataTable('Shops', { ...shops, panels: [{ ...first!, insets: [{ ...second!, title: 'Closer' } as InsetSpec, { drawing: 'map' }] }, { row: 1, drawing: 'plan' }] });
 
-    expect([...html.matchAll(/<h3>(.*?)<\/h3>/g)].map((match) => match[1])).toEqual(['North &lt;1&gt;', 'Closer']);
+    expect(headingsOf(html)).toEqual(['North &lt;1&gt;', 'Closer']);
   });
 
   it('is one table for each chart, under its title or its number', () => {

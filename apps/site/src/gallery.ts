@@ -24,16 +24,18 @@ type CategoryInfo = {
   described: string;
   /** Whether it is drawn by toSvgChart, and so on a canvas too. */
   canvas: boolean;
+  /** Whether some of it draws the country map, which has to be loaded first. */
+  countries: boolean;
 };
 /** The groups of the collection, in the order of their tabs. */
 export const categoryInfo = {
-  charts: { label: 'Charts', kind: 'Chart', described: 'charts', canvas: true },
-  panels: { label: 'Several panels', kind: 'Multi-panel', described: 'multi-panel', canvas: true },
-  maps: { label: 'Maps', kind: 'Map', described: 'maps', canvas: true },
-  shapes: { label: 'Shapes', kind: 'Shape', described: 'shapes', canvas: false },
-  text: { label: 'Text', kind: 'Text', described: 'text', canvas: false },
-  patterns: { label: 'Patterns', kind: 'Pattern', described: 'patterns', canvas: false },
-  components: { label: 'Components', kind: 'UI recipe', described: 'components', canvas: false },
+  charts: { label: 'Charts', kind: 'Chart', described: 'charts', canvas: true, countries: false },
+  panels: { label: 'Several panels', kind: 'Multi-panel', described: 'multi-panel', canvas: true, countries: true },
+  maps: { label: 'Maps', kind: 'Map', described: 'maps', canvas: true, countries: true },
+  shapes: { label: 'Shapes', kind: 'Shape', described: 'shapes', canvas: false, countries: false },
+  text: { label: 'Text', kind: 'Text', described: 'text', canvas: false, countries: false },
+  patterns: { label: 'Patterns', kind: 'Pattern', described: 'patterns', canvas: false, countries: false },
+  components: { label: 'Components', kind: 'UI recipe', described: 'components', canvas: false, countries: false },
 } satisfies Record<string, CategoryInfo>;
 export type Category = keyof typeof categoryInfo;
 export const categories = Object.keys(categoryInfo) as Category[];

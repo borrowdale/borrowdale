@@ -9,8 +9,8 @@ export const mapExamples = mapCases as unknown as MapExample[];
 
 /** The invented maps of the collection, by name. */
 export const INVENTED = maps as unknown as Record<string, GeoJson | Topology | Plan>;
-// The country map is as large as the dashboards and only a few examples draw it, so it loads when the maps
-// are shown: call loadCountries before rendering them.
+// The country map is as large as the dashboards and only a few examples draw it, so it loads when a group that
+// has some of them is shown: call loadCountries before rendering it.
 let countries: Topology | undefined;
 export async function loadCountries() {
   countries ??= (await import('@borrowdale/geo/countries-110m')).countries;

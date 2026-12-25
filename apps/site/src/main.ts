@@ -9,7 +9,7 @@ import './style.css';
 import { fontFaceCss, loadFont } from '@borrowdale/text';
 import { excalifontFiles } from '@borrowdale/text/excalifont-files';
 import { escape, hydrateDrawings, reseed, download, textSvg, seed } from './drawing';
-import { galleryState, categories, codeBlock, type Category } from './gallery';
+import { galleryState, categories, categoryInfo, codeBlock, type Category } from './gallery';
 import { forgetLoading, isLatest } from './latest';
 import { loadCountries } from './map-examples';
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -101,7 +101,7 @@ function render() {
 // country map when it cannot be loaded: the few that draw it say so.
 async function loadData(category: Category) {
   if (isDashboard(route())) await loadDashboards();
-  if (route() === 'gallery' && (category === 'maps' || category === 'panels')) await loadCountries().catch(() => undefined);
+  if (route() === 'gallery' && categoryInfo[category].countries) await loadCountries().catch(() => undefined);
 }
 function bind() {
   document.getElementById('resketch')!.onclick = () => {

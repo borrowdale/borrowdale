@@ -3,7 +3,7 @@ import corpus from '../../../packages/geo/test/golden/corpus.json';
 import { docs } from '../src/documents';
 import { findExample } from '../src/editor';
 import { mapCode } from '../src/example-code';
-import { examples, galleryState } from '../src/gallery';
+import { categories, categoryInfo, examples, galleryState } from '../src/gallery';
 import { loadCountries, mapExamples } from '../src/map-examples';
 import { metadata } from '../src/metadata';
 import { pageHtml } from '../src/pages';
@@ -15,7 +15,8 @@ afterEach(() => {
   Object.assign(galleryState, initialGallery);
 });
 
-const maps = examples.filter((example) => example.category === 'maps');
+const inGroup = (entries: typeof examples, category: string) => entries.filter((entry) => entry.category === category);
+const maps = inGroup(examples, 'maps');
 const names = corpus.map(({ name }) => name);
 const listed = maps.map(({ name }) => name);
 const named = <Entry extends { name: string }>(entries: readonly Entry[], name: string): Entry => entries.find((entry) => entry.name === name)!;
@@ -92,6 +93,18 @@ describe('maps in the playground', () => {
 
     expect(() => drawingsOf(named(panelExamples, 'map-beside-bars'))).toThrow('The country map did not load. Reload the page to try again.');
     expect(() => drawingsOf(named(panelExamples, 'stock-panels'))).not.toThrow();
+  });
+
+  // main.ts loads the country map with these groups, and with no other.
+  it('is loaded for the groups with an example that draws it', () => {
+    expect(categories.filter((category) => categoryInfo[category].countries)).toEqual(['panels', 'maps']);
+  });
+
+  it.each(['panels', 'maps'] as const)('has an example among the %s that cannot be drawn without it', async (category) => {
+    vi.resetModules();
+    const gallery = await import('../src/gallery');
+
+    expect(() => inGroup(gallery.examples, category).forEach((entry) => entry.render('svg'))).toThrow('The country map did not load.');
   });
 
   it('finds maps by the type of their series, as it finds charts', () => {

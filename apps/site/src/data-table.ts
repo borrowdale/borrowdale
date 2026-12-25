@@ -267,10 +267,10 @@ export function tableHtml(
   return `<table>${captionTag}${escape(caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 /** A chart that is part of a figure. */
-type PartChart = PanelSpec | Extract<InsetSpec, { series: unknown }>;
+type ChartInFigure = PanelSpec | Extract<InsetSpec, { series: unknown }>;
 
 /** Every chart of a figure, each panel's before those of its insets. A finished drawing is none: its data are not in the spec. */
-export const chartsIn = ({ panels }: PanelsSpec): PartChart[] =>
+export const chartsIn = ({ panels }: PanelsSpec): ChartInFigure[] =>
   panels.flatMap((panel) => [panel, ...(panel.insets ?? [])]).flatMap((part) => ('series' in part ? [part] : []));
 // A chart's numbers as a collapsed table beside it, or those of each chart of a figure, under its title.
 export function dataTable(title: string, spec: ChartSpec | PanelsSpec) {
