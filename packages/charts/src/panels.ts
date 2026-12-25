@@ -4,13 +4,14 @@ import { ownOptions } from '@borrowdale/core/internal';
 import { excalifont } from '@borrowdale/text';
 import { measurePlot, type Asked } from './cartesian-fit.js';
 import type { ColorScale } from './color-scale.js';
-import { checkPanels, labelCounter, sameSpan, TRACK_NAMES, type CheckedPanels, type GridAxis, type PanelChart, type Place, type SharedAxis } from './check-panels.js';
+import { checkPanels, labelCounter, sameSpan, TRACK_NAMES, type CheckedInset, type CheckedPanels, type GridAxis, type PanelChart, type Place, type SharedAxis } from './check-panels.js';
 import { Drawing } from './drawing.js';
-import { aChart, evenly, furthest, PAD, SAME_ROOM, type Reach, type Rect } from './frame.js';
+import { aChart, evenly, furthest, PAD, SAME_ROOM, SIDES, type Reach, type Rect } from './frame.js';
+import { drawInset } from './insets.js';
 import { lacksValues, LAYOUT_OPTIONS, type PaintedEntry } from './layout.js';
 import { colorItem, placeEntries, type PlacedLegend } from './legend.js';
 import { drawTitle, finished } from './page.js';
-import { chartOnAxes, drawContent, stageContent, type Content, type Stage } from './panel-content.js';
+import { chartOnAxes, drawContent, labelsOn, stageContent, type Content, type Stage } from './panel-content.js';
 import { inPanel } from './panel-errors.js';
 import { paintNames } from './panel-names.js';
 import { fail } from './read.js';
@@ -26,22 +27,23 @@ const PANELS_OPTIONS: Record<keyof LayoutPanelsOptions, true> = { ...LAYOUT_OPTI
 /**
  * Validates a figure of several charts and places every part of it, as `layoutChart` does for one chart. The plots
  * of each column and each row line up, a name has one colour in every panel, and one legend shows them all. A panel can
- * also hold a finished drawing, such as a map, which `options.drawings` lays out in the size of its place. Throws an
- * error naming the place in the spec for anything that cannot be drawn.
+ * also hold a finished drawing, such as a map, which `options.drawings` lays out in the size of its place, and insets on
+ * its plot. Throws an error naming the place in the spec for anything that cannot be drawn.
  */
 export function layoutPanels(spec: PanelsSpec, options: LayoutPanelsOptions = {}): ChartLayout {
   const { font = excalifont, drawings = new Map() } = ownOptions(options, PANELS_OPTIONS);
   const figure = checkPanels(spec, font, drawings);
   const drawing = new Drawing(figure);
-  const stage: Stage = { figure, drawing, names: paintNames(figure.charts), drawings };
+  const stage: Stage = { figure, drawing, names: paintNames(figure.charts), drawings, countLabels: labelCounter() };
   const legend = placeFigureLegend(stage, drawTitle(drawing, figure));
   legend.draw();
 
-  const panels = figure.panels.map(({ at, shows }): Panel => ({ at, content: stageContent(stage, shows) }));
+  const panels = figure.panels.map(({ at, shows, insets }): Panel => ({ at, insets, content: stageContent(stage, shows) }));
   const cells = fitGrid(figure, panels, legend.rest);
-  panels.forEach(({ content }, i) => {
+  panels.forEach(({ content, insets }, i) => {
     const { box, asked } = cells[i]!;
-    drawContent(stage, content, box, asked);
+    const host = drawContent(stage, content, box, asked);
+    for (const inset of insets) drawInset(stage, inset, host);
   });
   return finished(drawing, figure);
 }
@@ -71,6 +73,7 @@ function placeFigureLegend({ drawing, figure: { charts, legend }, names }: Stage
 interface Panel {
   at: Place;
   content: Content;
+  insets: readonly CheckedInset[];
 }
 
 /** A box of the same size where a chart of its own would have it: inside the padding. */
@@ -91,7 +94,6 @@ type Room = Record<keyof Rect, number[]>;
 
 /** Which of its columns or rows a panel's plot has each side in. */
 const TRACK_AT: Record<keyof Rect, (at: Place) => number> = { left: ({ x }) => x.first, right: ({ x }) => x.last, top: ({ y }) => y.first, bottom: ({ y }) => y.last };
-const SIDES = ['left', 'right', 'top', 'bottom'] as const;
 
 /** Where a panel goes: its box, and what the others ask of its plot. */
 interface Cell {
@@ -118,8 +120,9 @@ function fitGrid(figure: CheckedPanels, panels: readonly Panel[], rect: Rect): C
       if (!onAxes) return;
       const { panel, placed } = onAxes;
       const box = localBox(cells[i]!.box);
-      const { plot, guides } = inPanel(panel, () => measurePlot(placed, box, cells[i]!.asked));
-      count(`${panel.path}.axes`, guides.reduce((sum, { labels }) => sum + labels.length, 0));
+      const measured = inPanel(panel, () => measurePlot(placed, box, cells[i]!.asked));
+      count(`${panel.path}.axes`, labelsOn(measured));
+      const { plot } = measured;
       const needs: Rect = { left: plot.left - box.left, right: box.right - plot.right, top: plot.top - box.top + content.head, bottom: box.bottom - plot.bottom };
       for (const side of SIDES) {
         const track = TRACK_AT[side](at);

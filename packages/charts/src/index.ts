@@ -34,6 +34,7 @@ export type {
   PieBreakout,
   HeatmapSeries,
   HorizonSeries,
+  InsetSpec,
   LayoutChartOptions,
   LayoutPanelsOptions,
   LegendPosition,

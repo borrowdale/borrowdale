@@ -134,7 +134,7 @@ export type Annotation = AnnotationStyle & (
   | { type: 'label'; at: ChartPosition; text: string; axis?: 'y' | 'y2' | undefined }
 );
 
-/** A panel's place in the grid. */
+/** A panel's place in the grid, and what stands on it. */
 interface PanelPlace {
   /** The column it starts in, counted from 0. Defaults to 0. */
   column?: number | undefined;
@@ -144,6 +144,8 @@ interface PanelPlace {
   columnSpan?: number | undefined;
   /** How many rows it takes. Defaults to 1. */
   rowSpan?: number | undefined;
+  /** Charts and finished drawings on its plot, or on its whole box where it has no x and y axes, each over those before it. */
+  insets?: readonly InsetSpec[] | undefined;
 }
 
 /** A chart that is part of a figure: a chart's own fields. The figure sets the size, seed and font size of all of them. */
@@ -164,6 +166,24 @@ interface DrawingInFigure {
   title?: string | undefined;
 }
 
+/**
+ * Where an inset stands: the room kept free on each side of it, as a share of the width or the height of what it stands
+ * on, as CSS means its `inset`. Each is 0 to 1 and defaults to 0.03, and opposite sides must add up to less than 1. Two
+ * of them put it in a corner: `{ right: 0.6, bottom: 0.5 }` is at the top left.
+ */
+interface InsetPlace {
+  left?: number | undefined;
+  right?: number | undefined;
+  top?: number | undefined;
+  bottom?: number | undefined;
+}
+
+/**
+ * A chart or a finished drawing on the plot of a panel, on a white plate. Its x and y scales are its own, whatever its
+ * figure shares. Its names have the colours that they have in the panels, and it has no insets itself.
+ */
+export type InsetSpec = InsetPlace & (ChartInFigure | DrawingInFigure);
+
 /** One chart of a figure: a chart's own fields, and its place in the grid. */
 export interface PanelSpec extends ChartInFigure, PanelPlace {}
 
@@ -171,7 +191,7 @@ export interface PanelSpec extends ChartInFigure, PanelPlace {}
 export interface DrawingPanelSpec extends DrawingInFigure, PanelPlace {}
 
 /**
- * A figure of 1 to 100 charts in a grid, as plain data that can come from JSON. The plots of a column start
+ * A figure of 1 to 100 charts in a grid, their insets counted, as plain data that can come from JSON. The plots of a column start
  * and end at the same x, and those of a row at the same y, whatever room their labels need.
  */
 export interface PanelsSpec extends Pick<ChartSpec, 'width' | 'height' | 'title' | 'seed' | 'fontSize' | 'legend' | 'style'> {

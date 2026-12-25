@@ -1,6 +1,6 @@
-// Draws what a panel of a figure shows, a chart or a finished drawing, into its box.
+// Draws what a panel or an inset of a figure shows, a chart or a finished drawing, into its box.
 import { toSeed } from '@borrowdale/core';
-import { fitPlot, type Asked } from './cartesian-fit.js';
+import { fitPlot, type Asked, type FittedPlot } from './cartesian-fit.js';
 import { drawPlot, placeChart, type PlacedChart } from './cartesian.js';
 import type { CheckedPanels, NamedDrawing, PanelChart } from './check-panels.js';
 import type { Drawing } from './drawing.js';
@@ -18,6 +18,8 @@ export interface Stage {
   names: ReadonlyMap<PanelChart, PaintedEntry[]>;
   /** The finished drawings that the caller has. */
   drawings: ReadonlyMap<string, PanelDrawing>;
+  /** Counts the categories and ticks of the charts drawn so far, at the place of the next. */
+  countLabels: (path: string, count: number) => void;
 }
 
 /** A chart of a figure, in a drawing of its own. */
@@ -28,11 +30,11 @@ interface StagedChart {
   placed: PlacedChart | undefined;
 }
 
-/** What a panel shows, ready to be drawn. */
+/** What a panel or an inset shows, ready to be drawn. */
 export interface Content {
   shows: StagedChart | NamedDrawing;
   title: string | undefined;
-  /** The panel's place in the spec. */
+  /** The place of the panel or the inset in the spec. */
   path: string;
   /** The height of its title, with the gap under it. */
   head: number;
@@ -40,7 +42,7 @@ export interface Content {
 
 type Group = Extract<ChartNode, { kind: 'group' }>;
 
-/** What a panel shows, drawn: its nodes, moved to their place in the figure, and its plot, counted from the corner of the group. */
+/** What a panel or an inset shows, drawn: its nodes, moved to their place in the figure, and its plot, counted from the corner of the group. */
 export interface DrawnContent {
   group: Group;
   plot: Rect;
@@ -56,12 +58,15 @@ function stageChart(drawing: Drawing, panel: PanelChart): StagedChart {
   return { panel, drawing, placed: chart.system === 'cartesian' ? inPanel(panel, () => placeChart(drawing, chart)) : undefined };
 }
 
+/** How many categories and ticks the axes of a fitted plot show. */
+export const labelsOn = ({ guides }: Pick<FittedPlot, 'guides'>): number => guides.reduce((sum, { labels }) => sum + labels.length, 0);
+
 /** The chart of a panel, when it has x and y axes. */
 export function chartOnAxes({ shows }: Content): { panel: PanelChart; placed: PlacedChart } | undefined {
   return 'placed' in shows && shows.placed ? { panel: shows.panel, placed: shows.placed } : undefined;
 }
 
-/** Draws what a panel shows into `box`, under the panel's title. */
+/** Draws what a panel or an inset shows into `box`, under its title. */
 export function drawContent(stage: Stage, { shows, title, path, head }: Content, box: Rect, asked: Asked): DrawnContent {
   const { drawing } = stage;
   const drawn = 'placed' in shows ? drawChart(stage, shows, box, asked) : placeDrawing(stage, shows, box, asked);
@@ -77,10 +82,10 @@ export function drawContent(stage: Stage, { shows, title, path, head }: Content,
 export const hundredths = (value: number): number => Math.round(value * 100) / 100;
 
 /**
- * A panel's chart is laid out as a chart of its own is, padding included, and then moved to its place: by hundredths of
+ * A chart is laid out as a chart of its own is, padding included, and then moved to its place: by hundredths of
  * a unit, as places are written, with the rest kept inside, so that panels moved differently still line up.
  */
-function drawChart({ names }: Stage, { panel, drawing, placed }: StagedChart, box: Rect, asked: Asked): DrawnContent {
+function drawChart({ names, countLabels }: Stage, { panel, drawing, placed }: StagedChart, box: Rect, asked: Asked): DrawnContent {
   const [x, y] = [hundredths(box.left - PAD), hundredths(box.top - PAD)];
   const inside: Rect = { left: box.left - x, top: box.top - y, right: box.right - x, bottom: box.bottom - y };
   const entries = names.get(panel)!;
@@ -90,6 +95,7 @@ function drawChart({ names }: Stage, { panel, drawing, placed }: StagedChart, bo
       return inside;
     }
     const fitted = fitPlot(placed, inside, asked);
+    countLabels(`${panel.path}.axes`, labelsOn(fitted));
     drawPlot(placed, fitted, entries.map(({ paint }) => paint));
     return fitted.plot;
   });

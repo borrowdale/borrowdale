@@ -4,16 +4,19 @@ import type { Font } from '@borrowdale/text';
 import { BASE_KEYS, checkStyle, readChartBase, type CheckedChartBase } from './chart-base.js';
 import { MAX_NAME, MAX_WEIGHT, MIN_WEIGHT } from './check-axis.js';
 import { inPanel, type PanelSource } from './panel-errors.js';
+import { SIDES, type Rect } from './frame.js';
 import { MAX_DIMENSIONS } from './parallel-series.js';
 import { assertSameWeights, assertTitledScales, checkShare, groupsOf, PLAIN_COLORS, shareColors, shareOptions, type Share } from './panel-sharing.js';
 import { fail, fields, integer, list, number, shortText, show, text, type Fields } from './read.js';
 import type { PanelDrawing, PanelsSpec } from './types.js';
 import { checkContents, CONTENT_KEYS, pointCounter, type CheckedChart, type ReservePoints } from './validate.js';
 
-/** The most panels a figure may have, and so the most rows and columns. */
+/** The most panels a figure may have, insets counted, and so the most rows and columns. */
 const MAX_PANELS = 100;
 const MAX_GAP = 1_000;
 const DEFAULT_GAP = 12;
+// The share of the plot that an inset keeps free on a side that the spec leaves out.
+const DEFAULT_FREE = 0.03;
 // The categories and ticks that the axes of a figure's panels may have in all. Measuring their labels is work that
 // no other limit sees: measured, 12,000 of 100 characters take about 0.8 s. A chart with x and y axes can have 3,000,
 // and one of parallel axes 12,000, more than a figure takes.
@@ -25,7 +28,9 @@ const MAX_NETWORK_NODES = 7_500;
 const PLACE_KEYS = ['column', 'row', 'columnSpan', 'rowSpan'] as const;
 /** What a chart in a figure has beside its title. A finished drawing brings its own. */
 const CHART_KEYS = [...CONTENT_KEYS, 'legend', 'style'] as const;
-/** What a chart sets and a panel may not. */
+/** What a panel and an inset have in common. */
+const CONTENT_OPTIONS = ['title', 'drawing', ...CHART_KEYS] as const;
+/** What a chart sets, and a panel or an inset may not. */
 const FIGURE_KEYS = ['width', 'height', 'seed', 'fontSize'] as const;
 
 /** The first and the last of the columns, or of the rows, that a panel takes. */
@@ -46,12 +51,12 @@ export const TRACK_NAMES = { x: { one: 'column', many: 'columns' }, y: { one: 'r
 /** What a panel's chart shows, not yet checked. */
 type GivenContents = Partial<Record<(typeof CONTENT_KEYS)[number], unknown>>;
 
-/** What a panel has, whatever it shows. */
+/** What a panel or an inset has, whatever it shows. */
 interface PanelContent {
-  /** The panel's place in the spec. */
+  /** The place of the panel or the inset in the spec. */
   path: string;
   title: string | undefined;
-  /** The seed of its strokes: the figure's in the first cell, and one by its place in any other, so that no two panels wobble alike. */
+  /** The seed of its strokes: the figure's in the first cell, and one by its place anywhere else, so that no two of them wobble alike. */
   seed: string;
 }
 
@@ -72,16 +77,22 @@ export interface NamedDrawing extends PanelContent {
   drawing: string;
 }
 
-/** A panel as the spec gives it: its place is checked, its chart is not yet. */
-export interface GivenPanel {
-  at: Place;
-  shows: GivenChart | NamedDrawing;
+interface InsetOf<Chart> {
+  /** The share of its host's plot that it keeps free on each side. */
+  free: Rect;
+  shows: Chart | NamedDrawing;
 }
 
-export interface CheckedPanel {
+interface PanelOf<Chart> {
   at: Place;
-  shows: PanelChart | NamedDrawing;
+  shows: Chart | NamedDrawing;
+  insets: InsetOf<Chart>[];
 }
+
+/** A panel as the spec gives it: its place is checked, its chart and those of its insets are not yet. */
+export type GivenPanel = PanelOf<GivenChart>;
+export type CheckedPanel = PanelOf<PanelChart>;
+export type CheckedInset = InsetOf<PanelChart>;
 
 /** An axis with one scale in several panels, by their places in `panels`. */
 export interface SharedAxis {
@@ -94,7 +105,7 @@ export interface CheckedPanels extends CheckedChartBase {
   shares: Record<GridAxis, number[]>;
   gap: number;
   panels: CheckedPanel[];
-  /** The charts of the figure, in the order in which their names take colours. */
+  /** The charts of the figure, in the order in which their names take colours: those of the insets last, so that an inset changes no other colour. */
   charts: PanelChart[];
   /** The axes that several panels share. */
   shared: SharedAxis[];
@@ -110,7 +121,8 @@ export function checkPanels(spec: PanelsSpec, font: Font, drawings: ReadonlyMap<
   const given = r.required('panels', list(1, MAX_PANELS, (path, raw) => readPanel(path, raw, base)));
   const shares = { x: readShares(r, 'x', given), y: readShares(r, 'y', given) };
   assertApart(given);
-  const shown = given.map(({ shows }) => shows);
+  assertFewPanels(given);
+  const shown = [...given, ...given.flatMap(({ insets }) => insets)].map(({ shows }) => shows);
   assertDrawings(shown.filter((one) => 'drawing' in one), drawings);
   const givenCharts = shown.filter((one) => 'chart' in one);
   const shared = groupsOf(given, share);
@@ -127,8 +139,10 @@ export function checkPanels(spec: PanelsSpec, font: Font, drawings: ReadonlyMap<
   });
   const charts = share.color ? shareColors(givenCharts, alone) : alone;
   if (base.legend !== 'none') assertTitledScales(charts);
-  const checkedOf = new Map(givenCharts.map((chart, i) => [chart, charts[i]!]));
-  const panels = given.map(({ at, shows }): CheckedPanel => ({ at, shows: 'drawing' in shows ? shows : checkedOf.get(shows)! }));
+  const chartOf = new Map(givenCharts.map((chart, i) => [chart, charts[i]!]));
+  const checked = (shows: GivenChart | NamedDrawing) => ('drawing' in shows ? shows : chartOf.get(shows)!);
+  const panels = given.map(({ at, shows, insets }): CheckedPanel =>
+    ({ at, shows: checked(shows), insets: insets.map((inset) => ({ free: inset.free, shows: checked(inset.shows) })) }));
   shared.forEach(({ key, members }) => assertSameWeights(key, chartsAt(panels, members)));
   return { ...base, shares, gap, panels, charts, shared };
 }
@@ -141,21 +155,40 @@ export function chartsAt<T extends GivenChart | PanelChart>(panels: readonly { s
   });
 }
 
-/** Reads a panel: its place, and what it shows. */
-function readPanel(path: string, raw: unknown, base: CheckedChartBase): GivenPanel {
+/** The fields of a panel or an inset, which has these keys beside those of what it shows. */
+function partOf(path: string, raw: unknown, what: 'a panel' | 'an inset', keys: readonly string[]): Fields {
   const r = fields(path, raw);
   const set = FIGURE_KEYS.find((key) => r.has(key));
-  if (set) fail(`${path}.${set}`, `is not allowed: ${set} is an option of the figure, not of a panel`);
-  r.allow([...PLACE_KEYS, 'title', 'drawing', ...CHART_KEYS]);
+  if (set) fail(`${path}.${set}`, `is not allowed: ${set} is an option of the figure, not of ${what}`);
+  r.allow([...keys, ...CONTENT_OPTIONS]);
+  return r;
+}
+
+/** Reads a panel: its place, what it shows, and its insets. */
+function readPanel(path: string, raw: unknown, base: CheckedChartBase): GivenPanel {
+  const r = partOf(path, raw, 'a panel', [...PLACE_KEYS, 'insets']);
   const span = (one: 'column' | 'row'): Span => {
     const first = r.optional(one, integer(0, MAX_PANELS - 1)) ?? 0;
     return { first, last: first + (r.optional(`${one}Span`, integer(1, MAX_PANELS)) ?? 1) - 1 };
   };
   const at = { x: span('column'), y: span('row') };
-  return { at, shows: readContent(r, path, base, seedOf(at, base.seed)) };
+  const seed = seedOf(at, base.seed);
+  const insets = r.optional('insets', list(0, MAX_PANELS, (place, inset, i) => readInset(place, inset, base, `${seed}|inset|${i}`))) ?? [];
+  return { at, shows: readContent(r, path, base, seed), insets };
 }
 
-/** Reads what a panel shows, and its title and style. What a chart holds is only copied. */
+/** Reads an inset: where it stands on its host, and what it shows. */
+function readInset(path: string, raw: unknown, base: CheckedChartBase, seed: string): InsetOf<GivenChart> {
+  const r = partOf(path, raw, 'an inset', SIDES);
+  const side = (key: keyof Rect) => r.optional(key, number(0, 1)) ?? DEFAULT_FREE;
+  const free: Rect = { left: side('left'), top: side('top'), right: side('right'), bottom: side('bottom') };
+  for (const [what, one, other] of [['width', 'left', 'right'], ['height', 'top', 'bottom']] as const) {
+    if (free[one] + free[other] >= 1) fail(path, `has no ${what}: ${one}, ${free[one]}, and ${other}, ${free[other]}, must add up to less than 1`);
+  }
+  return { free, shows: readContent(r, path, base, seed) };
+}
+
+/** Reads what a panel or an inset shows, and its title and style. What a chart holds is only copied. */
 function readContent(r: Fields, path: string, base: CheckedChartBase, seed: string): GivenChart | NamedDrawing {
   const content: PanelContent = { path, title: r.optional('title', text()), seed };
   const drawing = r.optional('drawing', shortText(MAX_NAME));
@@ -173,6 +206,12 @@ function readContent(r: Fields, path: string, base: CheckedChartBase, seed: stri
     if (!(key in own)) origins.set(`style.${key}`, `style.${key}`);
   }
   return { ...content, style: { ...base.style, ...own }, namesInLegend: legend === undefined, chart, origins, figure: base };
+}
+
+function assertFewPanels(panels: readonly GivenPanel[]): void {
+  const count = figureCounter(MAX_PANELS, 'panels and insets');
+  count('panels', panels.length);
+  for (const { shows, insets } of panels) count(`${shows.path}.insets`, insets.length);
 }
 
 /** Fails for a drawing that the caller does not have, and for one named twice: each is drawn once, so that a spec cannot multiply the caller's work. */
