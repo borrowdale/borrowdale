@@ -118,6 +118,8 @@ class Tally {
 /** Draws shapes and text for one chart or one figure, with one budget, and keeps every label it laid out. */
 export class Drawing {
   readonly nodes: ChartNode[] = [];
+  /** The nodes that `note` drew, by what they are called. */
+  readonly noted = new Map<ChartNode, string>();
   readonly #chart: Drawn;
   readonly #tally: Tally;
 
@@ -341,6 +343,12 @@ export class Drawing {
 
   push(...nodes: ChartNode[]): void {
     this.nodes.push(...nodes);
+  }
+
+  /** Pushes nodes that say something of a place on their own, without being a mark or a label: an inset may not cover them unasked. */
+  note(name: string, ...nodes: ChartNode[]): void {
+    this.push(...nodes);
+    nodes.forEach((node) => this.noted.set(node, name));
   }
 
   /** Path data `d` scaled to fit, keeping its proportions, centred in the box; the work counts against this drawing. */

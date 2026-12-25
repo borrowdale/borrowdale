@@ -71,7 +71,7 @@ export function drawAnnotations(
       if (entry.label) drawing.push(drawing.label(entry.label, to[0], to[1], rect, entry.path));
     } else if (entry.type === 'arrow') {
       const from = point(entry.from), to = point(entry.to);
-      drawing.push(drawing.outline({ kind: 'linearPath', points: [from, to] }, style, key),
+      drawing.note(entry.path, drawing.outline({ kind: 'linearPath', points: [from, to] }, style, key),
         drawing.outline({ kind: 'linearPath', points: openHead(from, to) }, style, [...key, 'head']));
     } else {
       let from: Point, to: Point;
@@ -82,9 +82,12 @@ export function drawAnnotations(
         from = entry.axis === 'x' ? [a, rect.top] : [rect.left, a];
         to = entry.axis === 'x' ? [b, rect.bottom] : [rect.right, b];
       }
-      drawing.push(drawing.shape({ kind: 'rectangle', x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]),
+      const box = drawing.shape({ kind: 'rectangle', x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]),
         width: Math.abs(to[0] - from[0]), height: Math.abs(to[1] - from[1]) },
-        { stroke: 'none', fill: entry.color, fillStyle: 'solid' }, key));
+        { stroke: 'none', fill: entry.color, fillStyle: 'solid' }, key);
+      // A band runs across the whole plot, so what is covered of it can be read beside the inset.
+      if (entry.type === 'region') drawing.note(entry.path, box);
+      else drawing.push(box);
     }
   });
 }

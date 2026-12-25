@@ -46,6 +46,8 @@ type Group = Extract<ChartNode, { kind: 'group' }>;
 export interface DrawnContent {
   group: Group;
   plot: Rect;
+  /** The nodes that the chart notes, by what they are called: a finished drawing has none. */
+  noted: ReadonlyMap<ChartNode, string>;
 }
 
 export function stageContent({ drawing }: Stage, content: PanelChart | NamedDrawing): Content {
@@ -99,7 +101,7 @@ function drawChart({ names, countLabels }: Stage, { panel, drawing, placed }: St
     drawPlot(placed, fitted, entries.map(({ paint }) => paint));
     return fitted.plot;
   });
-  return { group: { kind: 'group', x, y, nodes: drawing.nodes }, plot };
+  return { group: { kind: 'group', x, y, nodes: drawing.nodes }, plot, noted: drawing.noted };
 }
 
 /**
@@ -115,6 +117,7 @@ function placeDrawing(stage: Stage, named: NamedDrawing, box: Rect, { least }: A
   return {
     group: { kind: 'group', x: hundredths(left - PAD), y: hundredths(top - PAD), nodes: layout.nodes },
     plot: { left: PAD, top: PAD, right: width - PAD, bottom: height - PAD },
+    noted: new Map(),
   };
 }
 

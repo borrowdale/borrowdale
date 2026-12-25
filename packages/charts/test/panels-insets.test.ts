@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ChartLayout, ChartSpec, DrawingBox, InsetSpec, PanelDrawing, PanelSpec, PanelsSpec } from '@borrowdale/charts';
-import { InvalidChartError, layoutChart, layoutPanels } from '@borrowdale/charts';
+import { InvalidChartError, layoutChart, layoutPanels, toSvgChart } from '@borrowdale/charts';
 import { charts } from './support/cases.js';
 import { markPaths, placedAs, texts } from './support/layout.js';
 import { EXACT, figure, groupsOf, layingPanels, linear, linePanel, panelsOf, plotsOf, strokesOf } from './support/panels.js';
 
 const pie = (name = 'Tea'): Pick<PanelSpec, 'series'> => ({ series: [{ type: 'pie', name: 'Share', data: [{ name, value: 3 }, { name: 'Milk', value: 1 }] }] });
-const corner = { right: 0.5, bottom: 0.5 };
+// Most of these insets cover part of the line under them: what that takes is in panels-covered.test.ts.
+const corner = { right: 0.5, bottom: 0.5, covered: 'hide' } as const;
 /** A line in a panel, with these insets on its plot. */
 const host = (...insets: InsetSpec[]): PanelSpec => ({ ...linePanel('A'), insets });
-const flat = { left: 0, right: 0, top: 0, bottom: 0 };
+const flat = { left: 0, right: 0, top: 0, bottom: 0, covered: 'hide' } as const;
 
 /** The white plates under the insets of a figure, by their corners. */
 const platesOf = (layout: ChartLayout): number[][] => layout.nodes.flatMap((node) => (node.kind === 'sketch' && node.sketch.paths[0]!.fill === '#ffffff'
@@ -24,8 +25,8 @@ const hostOf = ({ width, height, seed, fontSize, legend, title, ...panel }: Char
   layoutPanels({ width, height, seed, fontSize, legend: legend ?? 'none', title, panels: [{ ...panel, insets }] });
 /** The plot of the panel that is drawn first. */
 const hostPlot = (layout: ChartLayout) => plotsOf({ ...layout, nodes: groupsOf(layout).slice(0, 1) })[0]!;
-/** Everything a figure draws but its one inset: a plate and a group, which come last. */
-const withoutInset = (layout: ChartLayout) => layout.nodes.slice(0, -2);
+/** What these nodes of a figure are drawn as. */
+const drawnFrom = (layout: ChartLayout, nodes: ChartLayout['nodes']): string => toSvgChart({ ...layout, nodes });
 
 const EMPTY: PanelDrawing = ({ width, height }) => ({ width, height, family: 'Excalifont', nodes: [], labels: [], missing: [] });
 /** This chart as an inset over the whole of an empty panel, which leaves it the size it has alone. */
@@ -37,21 +38,25 @@ const hosts = charts.filter(({ name }) => name !== 'sparkline-bars');
 
 describe('every recorded chart', () => {
   it.each(hosts)('$name is drawn under an inset as it is without', ({ spec }) => {
-    expect(withoutInset(hostOf(spec, [{ ...corner, legend: 'none', ...pie() }]))).toEqual(hostOf(spec, []).nodes);
+    const [layout, without] = [hostOf(spec, [{ ...corner, legend: 'none', ...pie() }]), hostOf(spec, [])];
+
+    // The plate and the group of the inset come last.
+    expect(drawnFrom(layout, layout.nodes.slice(0, -2))).toBe(toSvgChart(without));
   });
 
   // The figure adds the place of an inset to its seed.
   it.each(charts)('$name is drawn as an inset stroke by stroke as it is alone', ({ spec }) => {
     const alone = layoutChart({ ...spec, title: undefined, legend: 'none', seed: `${spec.seed ?? 1}|inset|0` });
-    const group = groupsOf(insetOf(spec)).at(-1);
+    const group = groupsOf(insetOf(spec)).at(-1)!;
 
-    expect(group).toEqual({ kind: 'group', x: 8, y: 8, nodes: alone.nodes });
+    expect(drawnFrom(alone, group.nodes)).toBe(toSvgChart(alone));
+    expect([group.x, group.y]).toEqual([8, 8]);
   });
 });
 
 describe('the place of an inset', () => {
   it('is what its sides keep free of the plot', () => {
-    const layout = figure([host({ left: 0.1, right: 0.4, top: 0.2, bottom: 0.3, ...pie() })]);
+    const layout = figure([host({ ...flat, left: 0.1, right: 0.4, top: 0.2, bottom: 0.3, ...pie() })]);
     const plot = hostPlot(layout);
     const { left, right, top, bottom } = cornersOf(platesOf(layout)[0]!);
 
@@ -61,8 +66,16 @@ describe('the place of an inset', () => {
     expect((plot.bottom - bottom) / (plot.bottom - plot.top)).toBeCloseTo(0.3, 2);
   });
 
+  it('is on the plot of its own panel, wherever that is', () => {
+    const layout = figure([linePanel('A'), { column: 1, row: 1, ...host({ ...flat, ...pie() }) }]);
+    const [, plot] = plotsOf({ ...layout, nodes: groupsOf(layout).slice(0, 2) });
+    const plate = cornersOf(platesOf(layout)[0]!);
+
+    expect([plate.left, plate.right, plate.top, plate.bottom]).toEqual([plot!.left, plot!.right, plot!.top, plot!.bottom].map((edge) => expect.closeTo(edge, 1) as number));
+  });
+
   it('is 3% from a side that the spec leaves out', () => {
-    expect(platesOf(figure([host(pie())]))).toEqual(platesOf(figure([host({ left: 0.03, right: 0.03, top: 0.03, bottom: 0.03, ...pie() })])));
+    expect(platesOf(figure([host({ covered: 'hide', ...pie() })]))).toEqual(platesOf(figure([host({ covered: 'hide', left: 0.03, right: 0.03, top: 0.03, bottom: 0.03, ...pie() })])));
   });
 
   it('is a share of the box where the host has no x and y axes', () => {
@@ -88,7 +101,7 @@ const coloursOf = (layout: ChartLayout) => markPaths(layout).map(({ stroke, fill
 
 describe('an inset', () => {
   it('stands on its host, on a white plate, in the order of the spec', () => {
-    const layout = figure([host({ ...corner, ...pie() }, { left: 0.6, top: 0.6, ...pie() }), { column: 1, ...linePanel('B') }], { legend: 'none' });
+    const layout = figure([host({ ...corner, ...pie() }, { left: 0.6, top: 0.6, covered: 'hide', ...pie() }), { column: 1, ...linePanel('B') }], { legend: 'none' });
 
     expect(layout.nodes.map(({ kind }) => kind)).toEqual(['group', 'sketch', 'group', 'sketch', 'group', 'group']);
     expect(platesOf(layout)).toHaveLength(2);
@@ -196,7 +209,7 @@ const mistakes: { what: string; insets: unknown[]; path: string; problem: string
   { what: 'sides that leave no width', insets: [{ left: 0.6, right: 0.4, ...pie() }], path: 'panels[0].insets[0]', problem: 'has no width: left, 0.6, and right, 0.4, must add up to less than 1' },
   { what: 'a side that leaves no height with the default of the other', insets: [{ top: 0.98, ...pie() }], path: 'panels[0].insets[0]', problem: 'has no height: top, 0.98, and bottom, 0.03, must add up to less than 1' },
   { what: 'an option of its chart', insets: [pie(), linePanel('B', { step: -1 })], path: 'panels[0].insets[1].axes.x.step', problem: 'must be a number above 0 and at most 1e15, got -1' },
-  { what: 'no room for its plot', insets: [{ right: 0.95, ...linePanel('B') }], path: 'panels[0].insets[0]', problem: 'cannot be drawn: a 600 × 400 figure leaves no room for the plot after its title, legend and labels' },
+  { what: 'no room for its plot', insets: [{ right: 0.95, covered: 'hide', ...linePanel('B') }], path: 'panels[0].insets[0]', problem: 'cannot be drawn: a 600 × 400 figure leaves no room for the plot after its title, legend and labels' },
   { what: 'colours that differ from those of a panel', insets: [{ ...linePanel('A'), style: { stroke: '#123456' } }], path: 'panels[0].insets[0].series[0]', problem: 'draws "A" with style.stroke "#123456", but panels[0].series[0] with no style.stroke: a name has one colour in every panel' },
   { what: 'series beside a drawing', insets: [{ drawing: 'globe', ...pie() }], path: 'panels[0].insets[0].series', problem: 'is not allowed beside drawing: a finished drawing brings its own' },
   { what: 'more than 100 panels and insets', insets: Array(100).fill(pie()), path: 'panels[0].insets', problem: 'bring the figure to at least 101 panels and insets, more than the 100 it may have' },
@@ -212,10 +225,10 @@ describe('an error of an inset', () => {
   it('comes for more categories and ticks than a figure may have, listed or made by a step', () => {
     const large = { width: 5000, height: 2000 };
 
-    expect(layingPanels([host(...Array<InsetSpec>(9).fill(listed))], large)).not.toThrow();
+    expect(layingPanels([host(...Array<InsetSpec>(9).fill({ ...flat, ...listed }))], large)).not.toThrow();
     expect(layingPanels([{ ...listed, insets: Array(10).fill(listed) }], large)).toThrow(
       new InvalidChartError('panels[0].insets[9].axes', 'bring the figure to at least 11000 categories and ticks, more than the 10000 it may have'));
-    expect(layingPanels([host(...Array<InsetSpec>(10).fill(stepped))], large)).toThrow(/^Invalid chart: panels\[0\]\.insets\[9\]\.axes bring the figure to at least \d+ categories and ticks, more than the 10000 it may have/);
+    expect(layingPanels([host(...Array<InsetSpec>(10).fill({ ...flat, ...stepped }))], large)).toThrow(/^Invalid chart: panels\[0\]\.insets\[9\]\.axes bring the figure to at least \d+ categories and ticks, more than the 10000 it may have/);
   });
 
   it('names an option that it has from the figure at the figure', () => {

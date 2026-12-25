@@ -7,7 +7,7 @@ import { inPanel, type PanelSource } from './panel-errors.js';
 import { SIDES, type Rect } from './frame.js';
 import { MAX_DIMENSIONS } from './parallel-series.js';
 import { assertSameWeights, assertTitledScales, checkShare, groupsOf, PLAIN_COLORS, shareColors, shareOptions, type Share } from './panel-sharing.js';
-import { fail, fields, integer, list, number, shortText, show, text, type Fields } from './read.js';
+import { fail, fields, integer, list, number, oneOf, shortText, show, text, type Fields } from './read.js';
 import type { PanelDrawing, PanelsSpec } from './types.js';
 import { checkContents, CONTENT_KEYS, pointCounter, type CheckedChart, type ReservePoints } from './validate.js';
 
@@ -80,6 +80,8 @@ export interface NamedDrawing extends PanelContent {
 interface InsetOf<Chart> {
   /** The share of its host's plot that it keeps free on each side. */
   free: Rect;
+  /** Whether it may hide what its host shows, where the spec says so. */
+  covered: 'refuse' | 'hide' | undefined;
   shows: Chart | NamedDrawing;
 }
 
@@ -142,7 +144,7 @@ export function checkPanels(spec: PanelsSpec, font: Font, drawings: ReadonlyMap<
   const chartOf = new Map(givenCharts.map((chart, i) => [chart, charts[i]!]));
   const checked = (shows: GivenChart | NamedDrawing) => ('drawing' in shows ? shows : chartOf.get(shows)!);
   const panels = given.map(({ at, shows, insets }): CheckedPanel =>
-    ({ at, shows: checked(shows), insets: insets.map((inset) => ({ free: inset.free, shows: checked(inset.shows) })) }));
+    ({ at, shows: checked(shows), insets: insets.map((inset) => ({ ...inset, shows: checked(inset.shows) })) }));
   shared.forEach(({ key, members }) => assertSameWeights(key, chartsAt(panels, members)));
   return { ...base, shares, gap, panels, charts, shared };
 }
@@ -179,13 +181,13 @@ function readPanel(path: string, raw: unknown, base: CheckedChartBase): GivenPan
 
 /** Reads an inset: where it stands on its host, and what it shows. */
 function readInset(path: string, raw: unknown, base: CheckedChartBase, seed: string): InsetOf<GivenChart> {
-  const r = partOf(path, raw, 'an inset', SIDES);
+  const r = partOf(path, raw, 'an inset', [...SIDES, 'covered']);
   const side = (key: keyof Rect) => r.optional(key, number(0, 1)) ?? DEFAULT_FREE;
   const free: Rect = { left: side('left'), top: side('top'), right: side('right'), bottom: side('bottom') };
   for (const [what, one, other] of [['width', 'left', 'right'], ['height', 'top', 'bottom']] as const) {
     if (free[one] + free[other] >= 1) fail(path, `has no ${what}: ${one}, ${free[one]}, and ${other}, ${free[other]}, must add up to less than 1`);
   }
-  return { free, shows: readContent(r, path, base, seed) };
+  return { free, covered: r.optional('covered', oneOf(['refuse', 'hide'])), shows: readContent(r, path, base, seed) };
 }
 
 /** Reads what a panel or an inset shows, and its title and style. What a chart holds is only copied. */

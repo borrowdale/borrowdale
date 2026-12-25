@@ -15,6 +15,7 @@ import { LabelRoom, markNode, MOST_NAME_ROOM, widest, type Spot } from './label-
 import { POINT_SIZE, solid } from './marks.js';
 import { valueLabel } from './named-values.js';
 import { INK, type Paint } from './palette.js';
+import { show } from './read.js';
 import { unhandled } from './statistics/types.js';
 import { cluster, placedTree, radialSeparation, separation, tidy, type PlacedNode, type Separation } from './tree-geometry.js';
 
@@ -78,7 +79,7 @@ export function layoutTree(drawing: Drawing, series: TreeSeries, rect: Rect, pai
   const view = viewOf({ drawing, series, rect, root, nodes, name });
   const below = branches(root, paintOf);
   for (const { node, paint } of below) {
-    drawing.push(drawing.outline(view.link(node.parent!, node), { stroke: paint.color }, [series.name, node.item.path, 'link'], series.style));
+    drawing.note(`the link to ${show(node.item.name)}`, drawing.outline(view.link(node.parent!, node), { stroke: paint.color }, [series.name, node.item.path, 'link'], series.style));
   }
   // The root is drawn in ink, apart from its branches.
   const drawn = [{ node: root, color: INK, path: root.item.name }, ...below.map(({ node, paint, path }) => ({ node, color: paint.color, path }))];

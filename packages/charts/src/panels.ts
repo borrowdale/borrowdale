@@ -7,7 +7,7 @@ import type { ColorScale } from './color-scale.js';
 import { checkPanels, labelCounter, sameSpan, TRACK_NAMES, type CheckedInset, type CheckedPanels, type GridAxis, type PanelChart, type Place, type SharedAxis } from './check-panels.js';
 import { Drawing } from './drawing.js';
 import { aChart, evenly, furthest, PAD, SAME_ROOM, SIDES, type Reach, type Rect } from './frame.js';
-import { drawInset } from './insets.js';
+import { drawInsets } from './insets.js';
 import { lacksValues, LAYOUT_OPTIONS, type PaintedEntry } from './layout.js';
 import { colorItem, placeEntries, type PlacedLegend } from './legend.js';
 import { drawTitle, finished } from './page.js';
@@ -42,8 +42,7 @@ export function layoutPanels(spec: PanelsSpec, options: LayoutPanelsOptions = {}
   const cells = fitGrid(figure, panels, legend.rest);
   panels.forEach(({ content, insets }, i) => {
     const { box, asked } = cells[i]!;
-    const host = drawContent(stage, content, box, asked);
-    for (const inset of insets) drawInset(stage, inset, host);
+    drawInsets(stage, content, drawContent(stage, content, box, asked), insets);
   });
   return finished(drawing, figure);
 }
