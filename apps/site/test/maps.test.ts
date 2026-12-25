@@ -83,6 +83,16 @@ describe('maps in the playground', () => {
     expect(() => mapSpec(ofCountries[0]!)).toThrow('The country map did not load. Reload the page to try again.');
   });
 
+  // Before the figure is laid out: on a canvas that is too late to say more than that it failed.
+  it('says so in place of a figure with such a map too, and leaves the other figures alone', async () => {
+    vi.resetModules();
+    const { drawingsOf, panelExamples } = await import('../src/panel-examples');
+    const drawingsIn = (name: string) => () => drawingsOf(panelExamples.find((figure) => figure.name === name)!);
+
+    expect(drawingsIn('map-beside-bars')).toThrow('The country map did not load. Reload the page to try again.');
+    expect(drawingsIn('stock-panels')).not.toThrow();
+  });
+
   it('finds maps by the type of their series, as it finds charts', () => {
     galleryState.category = 'maps';
     galleryState.search = 'choropleth';

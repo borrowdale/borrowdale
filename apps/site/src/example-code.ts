@@ -1,6 +1,7 @@
 // The code the playground shows for an example: it draws what the example's card shows, and hands it to `render`.
 import type { ChartSpec, PanelsSpec } from '@borrowdale/charts';
 import { exampleSeed, seed } from './drawing';
+import { rows } from './map-examples';
 import type { PanelExample } from './panel-examples';
 
 const json = (x: unknown) => JSON.stringify(x, null, 2);
@@ -14,7 +15,7 @@ export function specCode(spec: ChartSpec | PanelsSpec, images?: Record<string, s
 /** A figure of several charts, with the maps that its spec names: the country map is imported, as it holds thousands of positions. */
 export function figureCode({ spec, drawings }: PanelExample) {
   if (!drawings) return specCode(spec);
-  const maps = Object.entries(drawings).map(([name, map]) => `const ${name} = ${json(map)};\n\n`).join('');
+  const maps = Object.entries(drawings).map(([name, map]) => `const ${name} = ${rows(json(map))};\n\n`).join('');
   const functions = Object.keys(drawings).map((name) => `  ['${name}', (box) => layoutMap({ map: countries, ...${name}, ...box })],\n`).join('');
   return `import { layoutPanels, toSvgChart } from '@borrowdale/charts';\nimport { layoutMap } from '@borrowdale/geo';\nimport { countries } from '@borrowdale/geo/countries-110m';\nimport { excalifontFiles } from '@borrowdale/text/excalifont-files';\n\n${maps}const spec = ${json({ ...spec, seed })};\n\n// Each map is laid out in the size of its place in the figure.\nconst drawings = new Map([\n${functions}]);\n\nconst svg = toSvgChart(layoutPanels(spec, { drawings }), { fontFiles: excalifontFiles });\nrender(svg);`;
 }

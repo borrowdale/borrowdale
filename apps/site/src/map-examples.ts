@@ -41,7 +41,7 @@ function written(map: GeoJson | Topology | Plan): string {
     : `{\n  type: '${map.type}',\n  ${list}: [\n${regions.map((region) => `    ${JSON.stringify(region)},\n`).join('')}  ],\n}`;
 }
 // Two or three values on one line, such as a region's id and its value: indented like the rest, each would take a line.
-const rows = (json: string): string =>
+export const rows = (json: string): string =>
   json.replace(/\[\n\s+(?:"[^"]*"|-?[\d.]+)(?:,\s+(?:-?[\d.]+|null)){1,2}\s+\]/g, (row) => row.replace(/\n\s*/g, ' ').replace(/^\[ /, '[').replace(/ \]$/, ']'));
 /**
  * The code of a map in the playground: the country map is imported, as it holds thousands of positions, and an

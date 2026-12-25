@@ -13,4 +13,8 @@ export const panelExamples = [...panelCases, ...mapCases] as unknown as PanelExa
 
 /** What lays out the maps of a figure, each in the size of its place. */
 export const drawingsOf = ({ drawings = {} }: PanelExample): Map<string, PanelDrawing> =>
-  new Map(Object.entries(drawings).map(([name, spec]) => [name, (box) => layoutMap({ map: countryMap(), ...spec, ...box })]));
+  new Map(Object.entries(drawings).map(([name, spec]) => {
+    // Asked for before the figure is laid out, which on a canvas is too late to say that the map did not load.
+    const map = countryMap();
+    return [name, (box) => layoutMap({ map, ...spec, ...box })];
+  }));

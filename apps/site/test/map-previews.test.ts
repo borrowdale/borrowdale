@@ -2,8 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { drawChart } from '@borrowdale/charts';
 import { layoutMap } from '@borrowdale/geo';
-import { hydrateDrawings, map, reseed, seed } from '../src/drawing';
-import { mapExamples, mapSpec } from '../src/map-examples';
+import { hydrateDrawings, map, panels, reseed, seed } from '../src/drawing';
+import { loadCountries, mapExamples, mapSpec } from '../src/map-examples';
+import { drawingsOf, panelExamples } from '../src/panel-examples';
 
 vi.mock('@borrowdale/charts', async (original) => ({ ...await original<typeof import('@borrowdale/charts')>(), drawChart: vi.fn() }));
 vi.mock('@borrowdale/geo', async (original) => {
@@ -40,5 +41,18 @@ it('lays a map out once, until it is sketched again', () => {
 
   reseed();
   map(island());
+  expect(layoutMap).toHaveBeenCalledTimes(2);
+});
+
+it('lays a figure with a map out once, until it is sketched again', async () => {
+  await loadCountries();
+  const figure = panelExamples.find(({ name }) => name === 'map-beside-bars')!;
+  reseed();
+  panels(figure.spec, 'svg', drawingsOf(figure));
+  panels(figure.spec, 'svg', drawingsOf(figure));
+  expect(layoutMap).toHaveBeenCalledTimes(1);
+
+  reseed();
+  panels(figure.spec, 'svg', drawingsOf(figure));
   expect(layoutMap).toHaveBeenCalledTimes(2);
 });

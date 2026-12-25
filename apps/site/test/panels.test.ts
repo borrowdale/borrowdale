@@ -48,6 +48,7 @@ describe('figures of several charts in the playground', () => {
 
     expect(code).toContain("import { countries } from '@borrowdale/geo/countries-110m';");
     expect(code).toContain("  ['north', (box) => layoutMap({ map: countries, ...north, ...box })],\n");
+    expect(code).toContain('        ["NOR", 83.2],\n');
     expect(code.length).toBeLessThan(4_000);
   });
 
