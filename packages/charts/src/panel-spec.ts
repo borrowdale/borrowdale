@@ -45,8 +45,8 @@ interface InsetPlace {
   top?: number | undefined;
   bottom?: number | undefined;
   /**
-   * Whether it may hide marks, labels and annotations: `refuse` makes that an error, and `hide` allows it. Gridlines,
-   * axes, and annotations across the whole plot are never missed. Defaults to `refuse` over a chart, and to `hide` over
+   * Whether it may hide marks, labels and annotations: `refuse` makes that an error, and `hide` allows it. Gridlines, the
+   * lines of axes, and annotations across the whole plot are never missed. Defaults to `refuse` over a chart, and to `hide` over
    * a finished drawing, whose data the figure cannot tell from the rest of it: there `refuse` finds marks and texts only.
    */
   covered?: 'refuse' | 'hide' | undefined;
@@ -65,8 +65,9 @@ export interface PanelSpec extends ChartInFigure, PanelPlace {}
 export interface DrawingPanelSpec extends DrawingInFigure, PanelPlace {}
 
 /**
- * A figure of 1 to 100 charts in a grid, their insets counted, as plain data that can come from JSON. The plots of a column start
- * and end at the same x, and those of a row at the same y, whatever room their labels need.
+ * A figure of 1 to 100 charts and finished drawings in a grid, those in insets counted, as plain data that can come from
+ * JSON. The plots of a column start and end at the same x, and those of a row at the same y, whatever room their labels
+ * need.
  */
 export interface PanelsSpec extends Pick<ChartSpec, 'width' | 'height' | 'title' | 'seed' | 'fontSize' | 'legend' | 'style'> {
   /** How the width left for the plots is divided between the columns: 1 to 100 numbers, each 0.000001 to 1,000,000. Defaults to equal shares, for as many columns as the panels use. */

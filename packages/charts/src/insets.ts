@@ -36,13 +36,13 @@ function plateOf(free: Rect, { group, plot }: DrawnContent): Rect {
 }
 
 /** Fails where an inset hides something of its panel, or of an inset before it. */
-function assertClear(path: string, plate: Rect, { path: below, visible }: DrawnContent): void {
-  const covered = visible().filter(({ touches }) => touches(plate));
+function assertClear(path: string, plate: Rect, { path: host, visible }: DrawnContent): void {
+  const hidden = visible().filter(({ touches }) => touches(plate));
   for (const kind of ['mark', 'noted', 'label'] as const) {
-    const [first, ...others] = covered.filter((one) => one.kind === kind);
+    const [first, ...others] = hidden.filter((one) => one.kind === kind);
     if (!first) continue;
-    const what = kind === 'noted' ? `${first.name} of ${below}`
-      : others.length === 0 ? `the ${kind} ${show(first.name)} of ${below}` : `${others.length + 1} ${kind}s of ${below}, such as ${show(first.name)}`;
+    const what = kind === 'noted' ? `${first.name} of ${host}`
+      : others.length === 0 ? `the ${kind} ${show(first.name)} of ${host}` : `${others.length + 1} ${kind}s of ${host}, such as ${show(first.name)}`;
     fail(path, `covers ${what}: move it, or allow it with covered: "hide"`);
   }
 }

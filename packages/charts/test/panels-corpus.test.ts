@@ -10,11 +10,13 @@ function figureOf(spec: ChartSpec, insets: InsetSpec[] = []): ChartLayout {
 }
 const layingOf = (spec: ChartSpec, insets: InsetSpec[]) => () => figureOf(spec, insets);
 
+/** The padding of a panel, on both sides. */
+const PADDING = 16;
 /** This chart as an inset over the whole of an empty panel, which leaves it the size it has alone. */
 function insetOf(spec: ChartSpec): ChartLayout {
   const { size, part } = asPart(spec);
   const panel = { drawing: 'nothing', insets: [{ ...part, ...whole }] };
-  return layoutPanels({ ...size, width: size.width + 16, height: size.height + 16, legend: 'none', panels: [panel] }, { drawings: new Map([['nothing', nothing]]) });
+  return layoutPanels({ ...size, width: size.width + PADDING, height: size.height + PADDING, legend: 'none', panels: [panel] }, { drawings: new Map([['nothing', nothing]]) });
 }
 
 const withNodes = (layout: ChartLayout, nodes: ChartLayout['nodes']): string => toSvgChart({ ...layout, nodes });

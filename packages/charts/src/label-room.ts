@@ -53,6 +53,7 @@ export class LabelRoom {
   }
 }
 
+/** Whether a box has any area. */
 export function hasArea(box: Rect): boolean {
   return box.right > box.left && box.bottom > box.top;
 }

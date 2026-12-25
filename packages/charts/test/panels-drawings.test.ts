@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { ChartLayout, DrawingPanelSpec, PanelDrawing, PanelSpec } from '@borrowdale/charts';
+import type { ChartLayout, DrawingPanelSpec, LayoutPanelsOptions, PanelDrawing, PanelSpec } from '@borrowdale/charts';
 import { InvalidChartError, layoutChart, layoutPanels, toSvgChart } from '@borrowdale/charts';
 import { handFont } from '../../text/test/support/hand-font.js';
 import { placedAs, texts } from './support/layout.js';
-import { askedOf, barPanel, drawnAs, figure, groupsOf, layingPanels, linear, linePanel, pie, plotsOf, strokesOf, type Drawings } from './support/panels.js';
+import { askedOf, barPanel, drawnAs, figure, groupsOf, layingPanels, linear, linePanel, nothing, pie, plotsOf, strokesOf, type Drawings } from './support/panels.js';
 
 /** The plot of a panel on axes, by its place in the figure. */
 const plotAt = (layout: ChartLayout, index: number) => plotsOf({ ...layout, nodes: [groupsOf(layout)[index]!] })[0]!;
@@ -123,6 +123,17 @@ const failing = (error: Error): PanelDrawing => () => {
   throw error;
 };
 
+/** A function that returns something else than a layout of the size it is asked for. */
+const giving = (given: object | undefined): PanelDrawing => () => given as ChartLayout;
+const noLayouts = [
+  { what: 'nothing', given: undefined, got: 'undefined' },
+  { what: 'a promise', given: Promise.resolve(nothing({ width: 600, height: 400, fontSize: 12, seed: 1 })), got: 'an object' },
+  { what: 'a layout without nodes', given: { width: 600, height: 400, family: 'Excalifont', labels: [], missing: [] }, got: 'an object' },
+  { what: 'a layout without labels', given: { width: 600, height: 400, family: 'Excalifont', nodes: [], missing: [] }, got: 'an object' },
+  { what: 'a layout without the characters its font lacks', given: { width: 600, height: 400, family: 'Excalifont', nodes: [], labels: [] }, got: 'an object' },
+];
+const layingWith = (drawings: unknown) => () => layoutPanels({ width: 600, height: 400, panels: [tea] }, { drawings } as LayoutPanelsOptions);
+
 const mistakes: { what: string; panels: unknown[]; drawings?: Drawings; path: string; problem: string }[] = [
   { what: 'a name that the caller does not have', panels: [{ drawing: 'coffee' }], drawings: teas, path: 'panels[0].drawing', problem: 'is "coffee", which is not in the drawings that layoutPanels was given' },
   { what: 'a name when the caller has no drawings', panels: [tea], path: 'panels[0].drawing', problem: 'is "tea", which is not in the drawings that layoutPanels was given' },
@@ -151,6 +162,14 @@ describe('an error of a finished drawing', () => {
 
   it('is a plain one for a layout in another font', () => {
     expect(layingPanels([tea], {}, { tea: inAnotherFont })).toThrow(/^The drawing "tea" must be in the font of the figure, "Excalifont", got "/);
+  });
+
+  it.each(noLayouts)('is a plain one for a function that returns $what', ({ given, got }) => {
+    expect(layingPanels([tea], {}, { tea: giving(given) })).toThrow(new Error(`The function of the drawing "tea" must return a layout, as layoutChart and layoutMap do, got ${got}`));
+  });
+
+  it('is a plain one for drawings that are no Map', () => {
+    expect(layingWith({ tea: drawnAs(pie) })).toThrow(new Error('The option drawings must be a Map of functions by name, got an object'));
   });
 
   it('is that of the caller where the caller fails', () => {

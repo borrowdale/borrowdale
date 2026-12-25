@@ -22,12 +22,14 @@ const laying = (panel: PanelsSpec['panels'][number], insets = quarter, drawings:
 /** These insets, each free to hide what it covers. */
 const hiding = (insets: InsetSpec[]) => insets.map((inset): InsetSpec => ({ ...inset, covered: 'hide' }));
 
-/** Bars and a line whose drawn parts are what lies under an inset, not their values. */
+/** Bars, a line and an area that reach under an inset, though none of their values lies there. */
 const tall: PanelSpec = { axes: { x: { type: 'band', categories: ['a', 'b'] }, y: linear(ten) }, series: [{ type: 'bar', name: 'B', data: [1, 9] }] };
 const crossing: PanelSpec = { axes, series: [{ type: 'xyLine', name: 'L', data: [[0, 8], [10, 8]] }] };
 const under: PanelSpec = { axes, series: [{ type: 'xyArea', name: 'F', style: { fillStyle: 'solid', stroke: 'none' }, data: [[0, 0, 10], [10, 0, 10]] }] };
 /** A point under the inset's corner, so that its data label alone can reach the inset. */
 const labelled = (dataLabels: boolean): PanelSpec => ({ axes, series: [{ type: 'scatter', name: 'A', dataLabels, data: [[4.9, 4.8]] }] });
+/** One cell as a solid circle: with its usual wobble it is filled from two outlines, one in the other. */
+const circle: PanelSpec = { axes: { x: { type: 'band', categories: ['a'] }, y: { type: 'band', categories: ['b'] } }, series: [{ type: 'heatmap', display: 'circle', name: 'H', data: [['a', 'b', 1]] }] };
 /** An upright line just beside the inset. */
 const upright = (strokeWidth: number): PanelSpec => ({ axes, series: [{ type: 'xyLine', name: 'L', data: [[4.9, 0], [4.9, 10]], style: { strokeWidth } }] });
 /** A tree whose links and leaves run across the plot. */
@@ -76,6 +78,7 @@ describe('an inset', () => {
     { what: 'gridlines and axes', panel: points([1, 1]) },
     { what: 'a line across the plot', panel: annotated({ type: 'line', axis: 'y', value: 8 }) },
     { what: 'a band across the plot', panel: annotated({ type: 'band', axis: 'x', from: 6, to: 8 }) },
+    { what: 'an annotation without any text', panel: annotated({ type: 'label', at: [7, 7], text: '' }) },
     { what: 'an empty corner beside a mark without a data label', panel: labelled(false) },
     { what: 'an empty corner beside marks that end at its edges', panel: points([4, 9], [9, 4]) },
   ])('may cover $what', ({ panel }) => {
@@ -92,6 +95,14 @@ describe('an inset', () => {
   it('covers a mark by the width of its stroke alone', () => {
     expect(laying(upright(1))).not.toThrow();
     expect(laying(upright(30))).toThrow(`covers the mark "L" of panels[0]${HINT}`);
+  });
+
+  it('covers a solid circle from its inside, whether that is drawn with a wobble or not', () => {
+    const panel = { ...circle, insets: [{ left: 0.45, right: 0.45, top: 0.45, bottom: 0.45, ...pie }] };
+    const covering = new InvalidChartError('panels[0].insets[0]', `covers the mark "H, a, b: 1" of panels[0]${HINT}`);
+
+    expect(layingPanels([panel], { style: {} })).toThrow(covering);
+    expect(layingPanels([panel])).toThrow(covering);
   });
 
   it('covers nothing that a mark leaves out', () => {
@@ -117,8 +128,9 @@ const box = (left: number, top: number, right: number, bottom: number) => ({ lef
 const path = (d: string, options: object = {}): ChartNode => ({ kind: 'sketch', sketch: { paths: [{ d, stroke: '#000', strokeWidth: 0, fill: 'none', ...options }] } } as unknown as ChartNode);
 const mark = (...nodes: ChartNode[]): ChartNode => ({ kind: 'mark', title: 'M', nodes });
 const filled = { stroke: 'none', fill: '#000' };
+const squares = 'M10 10 L90 10 L90 90 L10 90 Z M30 30 L70 30 L70 70 L30 70 Z';
 /** A square from 10 to 90 with a hole from 30 to 70. */
-const ring = mark(path('M10 10 L90 10 L90 90 L10 90 Z M30 30 L70 30 L70 70 L30 70 Z', filled));
+const ring = mark(path(squares, { ...filled, fillRule: 'evenodd' }));
 const image: ChartNode = { kind: 'image', asset: 'logo', x: 10, y: 10, width: 20, height: 20 };
 const line = mark(path('M0 50 L100 50'));
 
@@ -143,6 +155,7 @@ describe('what lies under a box', () => {
     { what: 'a curve whose control points alone reach it', node: mark(path('M0 0 C0 80 100 80 100 0')), at: box(40, 61, 60, 80), found: false },
     { what: 'a fill around it', node: ring, at: box(12, 12, 28, 28), found: true },
     { what: 'the hole of a fill', node: ring, at: box(40, 40, 60, 60), found: false },
+    { what: 'a fill that is drawn twice, one outline in the other', node: mark(path(squares, filled)), at: box(40, 40, 60, 60), found: true },
     { what: 'the edge of a hole', node: ring, at: box(60, 40, 80, 60), found: true },
     { what: 'the side that closes a fill', node: mark(path('M10 10 L90 10 L90 90 L10 90', filled)), at: box(0, 40, 18, 60), found: true },
     { what: 'an outline that leaves its last side open', node: mark(path('M10 10 L90 10 L90 90 L10 90')), at: box(0, 40, 18, 60), found: false },

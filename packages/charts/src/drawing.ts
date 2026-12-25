@@ -166,7 +166,7 @@ export class Drawing {
     return [...this.#tally.missing];
   }
 
-  /** The nodes that `note` drew, for any chart of the figure, by what they are called. */
+  /** What each node that `note` pushed is called, for every chart of the figure. */
   get noted(): ReadonlyMap<ChartNode, string> {
     return this.#tally.noted;
   }

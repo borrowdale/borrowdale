@@ -15,7 +15,7 @@ import { drawContent, labelsOn, stageContent, type Content, type Stage } from '.
 import { inPanel } from './panel-errors.js';
 import { paintNames } from './panel-names.js';
 import type { LayoutPanelsOptions, PanelsSpec } from './panel-spec.js';
-import { fail } from './read.js';
+import { fail, show } from './read.js';
 import { assertWithin, emptyExtent, scaleOf, type Scale } from './scale.js';
 import type { ChartLayout } from './types.js';
 
@@ -33,6 +33,7 @@ const PANELS_OPTIONS: Record<keyof LayoutPanelsOptions, true> = { ...LAYOUT_OPTI
  */
 export function layoutPanels(spec: PanelsSpec, options: LayoutPanelsOptions = {}): ChartLayout {
   const { font = excalifont, drawings = new Map() } = ownOptions(options, PANELS_OPTIONS);
+  if (typeof drawings?.get !== 'function' || typeof drawings.has !== 'function') throw new Error(`The option drawings must be a Map of functions by name, got ${show(drawings)}`);
   const figure = checkPanels(spec, font, drawings);
   const drawing = new Drawing(figure);
   const stage: Stage = { figure, drawing, names: paintNames(figure.charts), drawings, countLabels: labelCounter() };

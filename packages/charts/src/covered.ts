@@ -24,7 +24,7 @@ const FLATNESS = 0.1;
 
 /**
  * What these nodes show that has to stay in sight: marks, labels, and what `noted` names. The rest of a drawing is
- * there to read those by: gridlines, axes, tracks, and annotations that run across the whole plot. Every path is
+ * there to read those by: gridlines, the lines and ticks of axes, tracks, and annotations across the whole plot. Every path is
  * read once, when a box is first tried, for any number of boxes.
  */
 export function visibleIn(nodes: readonly ChartNode[], noted: ReadonlyMap<ChartNode, string>): Visible[] {
@@ -75,7 +75,11 @@ const anyOf = (each: readonly Touches[]): Touches => (box) => each.some((touches
 
 const edgesOf = ({ x, y, width, height }: { x: number; y: number; width: number; height: number }): Rect => ({ left: x, top: y, right: x + width, bottom: y + height });
 
-const boxTouching = (place: Parameters<typeof edgesOf>[0]): Touches => (box) => overlaps(edgesOf(place), box);
+function boxTouching(place: Parameters<typeof edgesOf>[0]): Touches {
+  const edges = edgesOf(place);
+  // An empty text has a height and no width.
+  return hasArea(edges) ? (box) => overlaps(edges, box) : () => false;
+}
 
 const movedBy = ({ x, y }: Extract<ChartNode, { kind: 'group' }>, touches: Touches): Touches =>
   ({ left, top, right, bottom }) => touches({ left: left - x, top: top - y, right: right - x, bottom: bottom - y });
@@ -90,7 +94,7 @@ function cutTo({ box: window }: Extract<ChartNode, { kind: 'clip' }>, touches: T
 }
 
 /** Whether the stroke of a path runs through a box, or its fill lies in it. A dash counts as a whole line, and hatching as its strokes. */
-function pathTouching({ d, stroke, strokeWidth, fill }: SketchPath): Touches {
+function pathTouching({ d, stroke, strokeWidth, fill, fillRule }: SketchPath): Touches {
   const [stroked, filled] = [stroke !== 'none', fill !== 'none'];
   if (!stroked && !filled) return () => false;
   const outlines = once(() => outlinesOf(d));
@@ -99,9 +103,12 @@ function pathTouching({ d, stroke, strokeWidth, fill }: SketchPath): Touches {
     const box: Rect = { left: left - reach, top: top - reach, right: right + reach, bottom: bottom + reach };
     const near = outlines().filter(({ extent }) => overlaps(extent, box));
     if (near.some(({ points }) => runsThrough(points(), box, filled))) return true;
-    // No edge runs through the box, so the fill holds all of it or nothing: where outlines lie in each other, an odd number of them.
+    if (!filled) return false;
+    // No edge runs through the box, so the fill holds all of it or nothing. Only the even-odd rule leaves holes: a circle
+    // drawn with a wobble is filled from two outlines, one in the other, and is solid.
     const middle: Point = [(left + right) / 2, (top + bottom) / 2];
-    return filled && near.filter(({ points }) => polygonContains(points(), middle)).length % 2 === 1;
+    const around = near.filter(({ points }) => polygonContains(points(), middle)).length;
+    return fillRule === 'evenodd' ? around % 2 === 1 : around > 0;
   };
 }
 

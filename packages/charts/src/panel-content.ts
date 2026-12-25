@@ -5,7 +5,7 @@ import { drawPlot, placeChart, type PlacedChart } from './cartesian.js';
 import type { CheckedPanels, NamedDrawing, PanelChart } from './check-panels.js';
 import { once, visibleIn, type Visible } from './covered.js';
 import type { Drawing } from './drawing.js';
-import { GAP, PAD, type Rect } from './frame.js';
+import { aChart, GAP, hasRoom, PAD, type Rect } from './frame.js';
 import { layoutSystem, type PaintedEntry } from './layout.js';
 import { inPanel } from './panel-errors.js';
 import type { PanelDrawing } from './panel-spec.js';
@@ -55,7 +55,7 @@ export interface DrawnContent extends PlacedContent, Pick<Content, 'path' | 'fin
   visible: () => readonly Visible[];
 }
 
-/** Whether it is a chart or a finished drawing is told here, and nowhere after. */
+/** Gets what a panel or an inset shows ready to be drawn. Whether that is a chart or a finished drawing is decided here. */
 export function stageContent(stage: Stage, shows: PanelChart | NamedDrawing): Content {
   const { path, title } = shows;
   const titled = { path, title, head: title === undefined ? 0 : stage.drawing.lineHeight() + GAP };
@@ -109,13 +109,15 @@ const chartPlacer = ({ names, countLabels }: Stage, panel: PanelChart, drawing: 
  * beside their plots. It has the padding of a chart of its own around that, so that its frame lines up with the plots.
  */
 const drawingPlacer = (stage: Stage, named: NamedDrawing): PlaceIn => (box, { least }) => {
-  const [left, top] = [box.left + least.left, box.top + least.top];
-  const width = hundredths(box.right - least.right - left + 2 * PAD);
-  const height = hundredths(box.bottom - least.bottom - top + 2 * PAD);
+  const room: Rect = { left: box.left + least.left, top: box.top + least.top, right: box.right - least.right, bottom: box.bottom - least.bottom };
+  const { figure } = stage;
+  if (!hasRoom(room)) fail(named.path, `cannot be drawn: ${aChart(figure.width, figure.height, 'figure')} leaves no room for the drawing ${show(named.drawing)}`);
+  const width = hundredths(room.right - room.left + 2 * PAD);
+  const height = hundredths(room.bottom - room.top + 2 * PAD);
   const layout = finishedDrawing(stage, named, width, height);
   stage.drawing.adopt(layout);
   return {
-    group: { kind: 'group', x: hundredths(left - PAD), y: hundredths(top - PAD), nodes: layout.nodes },
+    group: { kind: 'group', x: hundredths(room.left - PAD), y: hundredths(room.top - PAD), nodes: layout.nodes },
     plot: { left: PAD, top: PAD, right: width - PAD, bottom: height - PAD },
   };
 };
@@ -123,6 +125,9 @@ const drawingPlacer = (stage: Stage, named: NamedDrawing): PlaceIn => (box, { le
 /** Has the caller draw a finished drawing. A layout of another size cannot be scaled to fit: its strokes and text would change with it. */
 function finishedDrawing({ figure: { font, fontSize }, drawings }: Stage, { path, drawing: name, seed }: NamedDrawing, width: number, height: number): ChartLayout {
   const layout = inDrawing(`${path}.drawing`, name, () => drawings.get(name)!({ width, height, fontSize, seed: toSeed(seed) }));
+  if (!isLayout(layout)) {
+    throw new Error(`The function of the drawing ${show(name)} must return a layout, as layoutChart and layoutMap do, got ${show(layout)}`);
+  }
   if (layout.width !== width || layout.height !== height) {
     throw new Error(`The drawing ${show(name)} must be ${width} × ${height} units, as it is asked for, got ${layout.width} × ${layout.height}`);
   }
@@ -131,6 +136,9 @@ function finishedDrawing({ figure: { font, fontSize }, drawings }: Stage, { path
   }
   return layout;
 }
+
+/** Whether a function gave a layout: one written in JavaScript can return nothing, or a promise. */
+const isLayout = (given: Partial<ChartLayout> | undefined): boolean => [given?.nodes, given?.labels, given?.missing].every(Array.isArray);
 
 /** Runs the caller's function for a drawing. An error in the spec of a drawing names a place in that spec, which the figure's does not have. */
 function inDrawing(path: string, name: string, draw: () => ChartLayout): ChartLayout {

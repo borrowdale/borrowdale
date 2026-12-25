@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChartLayout, InsetSpec, PanelSpec, PanelsSpec } from '@borrowdale/charts';
+import type { ChartLayout, InsetSpec, PanelSpec } from '@borrowdale/charts';
 import { InvalidChartError } from '@borrowdale/charts';
 import { markPaths, placedAs, placedTexts, texts } from './support/layout.js';
 import { askedOf, figure, groupsOf, layingPanels, linear, linePanel, nothing, panelsOf, pie, plotsOf, strokesOf } from './support/panels.js';
@@ -173,6 +173,13 @@ describe('a finished drawing', () => {
     expect(groupsOf(layout)[1]).toMatchObject({ x: expect.closeTo(left, 1), y: expect.closeTo(top, 1) });
   });
 
+  it('is not asked for where its inset has no room for it', () => {
+    const low = { top: 0, bottom: 0.95, covered: 'hide', title: 'Where', drawing: 'globe' };
+
+    expect(layingPanels([{ ...linePanel('A'), insets: [low] }], {}, { globe: nothing })).toThrow(
+      new InvalidChartError('panels[0].insets[0]', 'cannot be drawn: a 600 × 400 figure leaves no room for the drawing "globe"'));
+  });
+
   it('can have a chart on it, inside its padding', () => {
     const layout = figure([{ drawing: 'map', insets: [{ ...flat, right: 0.5, ...linePanel('A') }] }], {}, { map: nothing });
 
@@ -190,7 +197,7 @@ const cells: InsetSpec = { axes: { x: { type: 'band', categories: ['a'] }, y: { 
 const longLine: InsetSpec = { axes: { x: linear(), y: linear() }, series: [{ type: 'xyLine', name: 'A', data: Array.from({ length: 60_000 }, (_, i) => [i, 0]) }] };
 const network: InsetSpec = { series: [{ type: 'graph', display: 'network', name: 'G', nodes: Array.from({ length: 300 }, (_, i) => ({ name: `n${i}` })), data: [{ source: 'n0', target: 'n1' }] }] };
 
-const mistakes: { what: string; insets: unknown[]; path: string; problem: string; options?: Partial<PanelsSpec> }[] = [
+const mistakes: { what: string; insets: unknown[]; path: string; problem: string }[] = [
   { what: 'an inset on an inset', insets: [host(pie)], path: 'panels[0].insets[0]', problem: 'has an unknown key, "insets"' },
   { what: 'a place in the grid', insets: [{ column: 1, ...pie }], path: 'panels[0].insets[0]', problem: 'has an unknown key, "column"' },
   { what: 'a size of its own', insets: [{ width: 100, ...pie }], path: 'panels[0].insets[0].width', problem: 'is not allowed: width is an option of the figure, not of an inset' },
@@ -202,13 +209,14 @@ const mistakes: { what: string; insets: unknown[]; path: string; problem: string
   { what: 'colours that differ from those of a panel', insets: [{ ...linePanel('A'), style: { stroke: '#123456' } }], path: 'panels[0].insets[0].series[0]', problem: 'draws "A" with style.stroke "#123456", but panels[0].series[0] with no style.stroke: a name has one colour in every panel' },
   { what: 'series beside a drawing', insets: [{ drawing: 'globe', ...pie }], path: 'panels[0].insets[0].series', problem: 'is not allowed beside drawing: a finished drawing brings its own' },
   { what: 'more than 100 panels and insets', insets: Array(100).fill(pie), path: 'panels[0].insets', problem: 'bring the figure to at least 101 panels and insets, more than the 100 it may have' },
+  { what: 'more than 100 panels and insets, before what is in them', insets: Array(100).fill({ width: 1 }), path: 'panels[0].insets', problem: 'bring the figure to at least 101 panels and insets, more than the 100 it may have' },
   { what: 'more points than a figure may have', insets: [longLine, longLine], path: 'panels[0].insets[1].series', problem: 'bring the figure to at least 120002 data points in all, more than 100000' },
   { what: 'more nodes of networks than a figure may have', insets: Array(26).fill(network), path: 'panels[0].insets[25].series', problem: 'bring the figure to at least 7800 nodes of networks, more than the 7500 it may have' },
 ];
 
 describe('an error of an inset', () => {
-  it.each(mistakes)('names its place for $what', ({ insets, path, problem, options }) => {
-    expect(layingPanels([{ ...linePanel('A'), insets }], options)).toThrow(new InvalidChartError(path, problem));
+  it.each(mistakes)('names its place for $what', ({ insets, path, problem }) => {
+    expect(layingPanels([{ ...linePanel('A'), insets }])).toThrow(new InvalidChartError(path, problem));
   });
 
   it('comes for more categories and ticks than a figure may have, listed or made by a step', () => {

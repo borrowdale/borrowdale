@@ -3,8 +3,8 @@ import type { SketchStyle } from '@borrowdale/core';
 import type { Font } from '@borrowdale/text';
 import { BASE_KEYS, checkStyle, readChartBase, type CheckedChartBase } from './chart-base.js';
 import { MAX_NAME, MAX_WEIGHT, MIN_WEIGHT } from './check-axis.js';
-import { inPanel, type PanelSource } from './panel-errors.js';
 import { SIDES, type Rect } from './frame.js';
+import { inPanel, type PanelSource } from './panel-errors.js';
 import { MAX_DIMENSIONS } from './parallel-series.js';
 import { assertSameWeights, assertTitledScales, checkShare, groupsOf, PLAIN_COLORS, shareColors, shareOptions, type Share } from './panel-sharing.js';
 import { fail, fields, integer, list, number, oneOf, shortText, show, text, type Fields } from './read.js';
@@ -29,7 +29,7 @@ const PLACE_KEYS = ['column', 'row', 'columnSpan', 'rowSpan'] as const;
 /** What a chart in a figure has beside its title. A finished drawing brings its own. */
 const CHART_KEYS = [...CONTENT_KEYS, 'legend', 'style'] as const;
 /** What a panel and an inset have in common. */
-const CONTENT_OPTIONS = ['title', 'drawing', ...CHART_KEYS] as const;
+const PART_OPTIONS = ['title', 'drawing', ...CHART_KEYS] as const;
 /** What a chart sets, and a panel or an inset may not. */
 const FIGURE_KEYS = ['width', 'height', 'seed', 'fontSize'] as const;
 
@@ -52,7 +52,7 @@ export const TRACK_NAMES = { x: { one: 'column', many: 'columns' }, y: { one: 'r
 type GivenContents = Partial<Record<(typeof CONTENT_KEYS)[number], unknown>>;
 
 /** What a panel or an inset has, whatever it shows. */
-interface PanelContent {
+interface PanelPart {
   /** The place of the panel or the inset in the spec. */
   path: string;
   title: string | undefined;
@@ -61,7 +61,7 @@ interface PanelContent {
 }
 
 /** A chart of a figure as the spec gives it: not yet checked. */
-export interface GivenChart extends PanelContent, PanelSource {
+export interface GivenChart extends PanelPart, PanelSource {
   /** Whether the legend lists its names. */
   namesInLegend: boolean;
   style: SketchStyle;
@@ -73,7 +73,7 @@ export interface PanelChart extends Omit<GivenChart, 'chart'> {
 }
 
 /** A finished drawing of a figure, by its name in the caller's `drawings`. */
-export interface NamedDrawing extends PanelContent {
+export interface NamedDrawing extends PanelPart {
   drawing: string;
 }
 
@@ -120,10 +120,11 @@ export function checkPanels(spec: PanelsSpec, font: Font, drawings: ReadonlyMap<
   const base = readChartBase(r, font);
   const share = r.optional('share', checkShare) ?? { x: undefined, y: undefined, color: undefined };
   const gap = r.optional('gap', number(0, MAX_GAP)) ?? DEFAULT_GAP;
-  const given = r.required('panels', list(1, MAX_PANELS, (path, raw) => readPanel(path, raw, base)));
+  // Counted before they are read: to read a title is to measure it.
+  const count = figureCounter(MAX_PANELS, 'panels and insets');
+  const given = r.required('panels', list(1, MAX_PANELS, (path, raw) => readPanel(path, raw, base, count), (panels) => count('panels', panels)));
   const shares = { x: readShares(r, 'x', given), y: readShares(r, 'y', given) };
   assertApart(given);
-  assertFewPanels(given);
   const shown = [...given, ...given.flatMap(({ insets }) => insets)].map(({ shows }) => shows);
   assertDrawings(shown.filter((one) => 'drawing' in one), drawings);
   const givenCharts = shown.filter((one) => 'chart' in one);
@@ -163,12 +164,12 @@ function partOf(path: string, raw: unknown, what: 'a panel' | 'an inset', keys: 
   const r = fields(path, raw);
   const set = FIGURE_KEYS.find((key) => r.has(key));
   if (set) fail(`${path}.${set}`, `is not allowed: ${set} is an option of the figure, not of ${what}`);
-  r.allow([...keys, ...CONTENT_OPTIONS]);
+  r.allow([...keys, ...PART_OPTIONS]);
   return r;
 }
 
 /** Reads a panel: its place, what it shows, and its insets. */
-function readPanel(path: string, raw: unknown, base: CheckedChartBase): GivenPanel {
+function readPanel(path: string, raw: unknown, base: CheckedChartBase, count: FigureCounter): GivenPanel {
   const r = partOf(path, raw, 'a panel', [...PLACE_KEYS, 'insets']);
   const span = (one: 'column' | 'row'): Span => {
     const first = r.optional(one, integer(0, MAX_PANELS - 1)) ?? 0;
@@ -176,7 +177,7 @@ function readPanel(path: string, raw: unknown, base: CheckedChartBase): GivenPan
   };
   const at = { x: span('column'), y: span('row') };
   const seed = seedOf(at, base.seed);
-  const insets = r.optional('insets', list(0, MAX_PANELS, (place, inset, i) => readInset(place, inset, base, `${seed}|inset|${i}`))) ?? [];
+  const insets = r.optional('insets', list(0, MAX_PANELS, (place, inset, i) => readInset(place, inset, base, `${seed}|inset|${i}`), (insets) => count(`${path}.insets`, insets))) ?? [];
   return { at, shows: readContent(r, path, base, seed), insets };
 }
 
@@ -193,12 +194,12 @@ function readInset(path: string, raw: unknown, base: CheckedChartBase, seed: str
 
 /** Reads what a panel or an inset shows, and its title and style. What a chart holds is only copied. */
 function readContent(r: Fields, path: string, base: CheckedChartBase, seed: string): GivenChart | NamedDrawing {
-  const content: PanelContent = { path, title: r.optional('title', text()), seed };
+  const part: PanelPart = { path, title: r.optional('title', text()), seed };
   const drawing = r.optional('drawing', shortText(MAX_NAME));
   if (drawing !== undefined) {
     const own = CHART_KEYS.find((key) => r.has(key));
     if (own) fail(`${path}.${own}`, 'is not allowed beside drawing: a finished drawing brings its own');
-    return { ...content, drawing };
+    return { ...part, drawing };
   }
   const legend = r.optional('legend', (legendPath, value) => (value === 'none' ? value : fail(legendPath, `must be "none" or left out, got ${show(value)}: the figure has one legend`)));
   const chart: GivenContents = Object.fromEntries(CONTENT_KEYS.map((key) => [key, r.optional(key, (_path, value) => value)]));
@@ -208,13 +209,7 @@ function readContent(r: Fields, path: string, base: CheckedChartBase, seed: stri
   for (const key of Object.keys(base.style)) {
     if (!(key in own)) origins.set(`style.${key}`, `style.${key}`);
   }
-  return { ...content, style: { ...base.style, ...own }, namesInLegend: legend === undefined, chart, origins, figure: base };
-}
-
-function assertFewPanels(panels: readonly GivenPanel[]): void {
-  const count = figureCounter(MAX_PANELS, 'panels and insets');
-  count('panels', panels.length);
-  for (const { shows, insets } of panels) count(`${shows.path}.insets`, insets.length);
+  return { ...part, style: { ...base.style, ...own }, namesInLegend: legend === undefined, chart, origins, figure: base };
 }
 
 /** Fails for a drawing that the caller does not have, and for one named twice: each is drawn once, so that a spec cannot multiply the caller's work. */
@@ -265,7 +260,9 @@ function seedOf({ x: { first: column }, y: { first: row } }: Place, seed: string
 }
 
 /** Counts something over the panels of a figure, and fails at the place that passes the most it may have. */
-function figureCounter(most: number, what: string): (path: string, count: number) => void {
+type FigureCounter = (path: string, count: number) => void;
+
+function figureCounter(most: number, what: string): FigureCounter {
   let total = 0;
   return (path, count) => {
     total += count;
