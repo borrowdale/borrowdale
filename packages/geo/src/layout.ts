@@ -14,6 +14,7 @@ import { mapEdges, pathsOf, seamsOf } from './borders.js';
 import { graticule } from './graticule.js';
 import { seriesOf } from './map-series.js';
 import { checkMap, type CheckedMap } from './map-spec.js';
+import { placePlan } from './plan.js';
 import { projectInto, type Projected } from './projection.js';
 import { regionLabel, type DrawnArea } from './region-labels.js';
 import { MISSING, missingItem, paintedMap, paintedShape, type Look } from './region-paint.js';
@@ -63,13 +64,13 @@ export function layoutMap(spec: MapSpec, options: LayoutMapOptions = {}): ChartL
   const painted = paintedMap(map);
   const shown = placedWithLegend(drawing, map, painted, room, added);
   const { projected } = shown;
-  if (map.graticule) {
-    for (const line of graticule(...map.graticule)) {
+  if (map.globe?.graticule) {
+    for (const line of graticule(...map.globe.graticule)) {
       drawPath(drawing, projected, line, SMOOTH, { stroke: GRID, strokeWidth: GRID_WIDTH }, 'graticule');
     }
   }
   drawRegions(drawing, map, painted.regions, shown);
-  if (map.sphere) {
+  if (map.globe?.sphere) {
     projected.outline().forEach((ring, i) => {
       const points = thinned(ring, SMOOTH);
       if (points.length > 2) drawing.push(drawing.outline({ kind: 'polygon', points }, { stroke: INK }, ['sphere', i]));
@@ -107,12 +108,12 @@ function mapLegend(drawing: Drawing, map: CheckedMap, { legend }: MapPaint, room
   ]);
 }
 
-function placed(map: CheckedMap, given: Frame, added: Added): PlacedMap {
+function placed({ regions, globe, width, height }: CheckedMap, given: Frame, added: Added): PlacedMap {
   const frame = { left: given.left + MARGIN, top: given.top + MARGIN, right: given.right - MARGIN, bottom: given.bottom - MARGIN };
-  assertRoom(frame, map.width, map.height);
-  const padding = map.fit.kind === 'areas' ? PADDING * Math.min(frame.right - frame.left, frame.bottom - frame.top) : 0;
+  assertRoom(frame, width, height);
+  const padding = !globe || globe.fit.kind === 'areas' ? PADDING * Math.min(frame.right - frame.left, frame.bottom - frame.top) : 0;
   const room = { left: frame.left + padding, top: frame.top + padding, right: frame.right - padding, bottom: frame.bottom - padding };
-  const projected = projectInto(map.view, map.fit, frame, room, added)
+  const projected = !globe ? placePlan(regions, room) : projectInto(globe.view, globe.fit, frame, room, added)
     ?? fail('fit', 'leaves nothing to fill the drawing with: it has no width or no height in this projection');
   const known = new Map<Region, readonly Drawn[]>();
   return {
@@ -126,7 +127,7 @@ function placed(map: CheckedMap, given: Frame, added: Added): PlacedMap {
 }
 
 function drawRegions(drawing: Drawing, map: CheckedMap, painted: MapPaint['regions'], { projected, areasOf }: PlacedMap): void {
-  const edges = mapEdges(map.regions);
+  const edges = mapEdges(map.regions, map.globe !== undefined);
   // Two flat fills side by side leave a hairline between them. Where no border covers it, a line in the colour of the
   // first lies under both and shows through it. It crosses no hatching and no text that way. Under see-through fills it
   // would show as a darker line.

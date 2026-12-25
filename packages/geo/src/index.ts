@@ -16,6 +16,8 @@ export type {
   MapSeriesBase,
   MapSeriesType,
   MapSpec,
+  Plan,
+  PlanRegion,
   Position,
   Projection,
   RegionsSeries,

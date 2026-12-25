@@ -269,6 +269,32 @@ describe('validation', () => {
   });
 });
 
+// SVG lets each flag of an arc, a single 0 or 1, stand without a space before or after it.
+describe('the flags of an arc in path data', () => {
+  const SPACED = 'M0 0 a10 5 0 0 1 20 5 a10 5 0 1 0 0.5 6 A10 5 0 1 1 40 30';
+
+  it.each([
+    ['without a space between or after them', 'M0 0a10 5 0 0120 5a10 5 0 10.5 6A10 5 0 1140 30'],
+    ['with a space between them alone', 'M0 0a10 5 0 0 120 5a10 5 0 1 0.5 6A10 5 0 1 140 30'],
+    ['with line breaks and tabs', 'M0 0a10 5 0 0\n1\t20 5a10 5 0 1\r\n00.5 6A10 5 0\n1\t140 30'],
+    ['with commas', 'M0,0a10,5,0,0,1,20,5a10,5,0,1,0,.5,6A10,5,0,1,1,40,30'],
+    ['in arcs that share one letter', 'M0 0a10 5 0 0120 5 10 5 0 10.5 6A10 5 0 1140 30'],
+    ['written as other numbers are', 'M0 0a10 5 0 0.0 1.0 20 5a10 5 0 1.0 0.0 0.5 6A10 5 0 1.0 1.0 40 30'],
+  ])('are read %s', (_, d) => {
+    expect(sketch({ kind: 'path', d }, { seed: 1 })).toEqual(sketch({ kind: 'path', d: SPACED }, { seed: 1 }));
+  });
+
+  // Seven such arcs have as many numbers as five with two more each.
+  it('are read in a long row of arcs', () => {
+    expect(sketch({ kind: 'path', d: `M0 0a9 5 0${' 011 1 9 5 0'.repeat(6)} 011 1` }, { seed: 1 }))
+      .toEqual(sketch({ kind: 'path', d: `M0 0${'a9 5 0 0 1 1 1'.repeat(7)}` }, { seed: 1 }));
+  });
+
+  it('must be there', () => {
+    expect(() => sketch({ kind: 'path', d: 'M0 0a10 5 0 0120' })).toThrow('Invalid shape: path.d ended in the middle of a command');
+  });
+});
+
 describe('work budget', () => {
   it.each<[string, Shape, SketchOptions]>([
     ['a dashed fill with no dash length', smallSquare, { fill: 'red', fillStyle: 'dashed', dashLength: 0, dashGap: 0 }],

@@ -33,22 +33,22 @@ export type Fit =
 
 type Lines = readonly (readonly Point[])[];
 
-/** A globe drawn into a frame. All that lies outside the frame is cut away. */
+/** A globe or a plan drawn into a frame. All that lies outside the frame is cut away. */
 export interface Projected {
   /**
-   * The area's rings on the drawing, clipped, none repeating its first point. Empty when out of view. The area
-   * must be as `wound` gives it: one whose rings run the other way is drawn as the rest of the globe.
+   * The area's rings on the drawing, clipped, none repeating its first point. Empty when out of view. On the
+   * globe the area must be as `wound` gives it: one whose rings run the other way is drawn as the rest of the globe.
    */
   area(area: Area): Lines;
   /** The visible stretches of a path. */
   path(path: Path): Lines;
-  /** The edge of the globe as projected: a ring, clipped to the frame. */
+  /** The edge of the globe as projected: a ring, clipped to the frame. A plan has none. */
   outline(): Lines;
   /** Where a place is drawn, or undefined when it is out of view. Nothing draws single places yet: the tests ask. */
   at(place: LonLat): Point | undefined;
 }
 
-/** Where the middle of the map is on the drawing, and how many units a radian there is. */
+/** Where the origin of a map laid flat is on the drawing, and how many units there one of its own takes. */
 interface Placement {
   scale: number;
   x: number;
@@ -76,18 +76,24 @@ export function projectInto(view: View, fit: Fit, frame: Frame, room: Frame, add
   const extent = extentOf(fitted(trial, fit));
   const [width, height] = [extent.right - extent.left, extent.bottom - extent.top];
   if (!(width > MIN_EXTENT && height > MIN_EXTENT)) return undefined;
-  const scale = Math.min((room.right - room.left) / width, (room.bottom - room.top) / height);
-  const { area, path, outline, at } = drawn(view, {
-    scale: TRIAL.scale * scale,
-    x: (room.left + room.right - scale * (extent.left + extent.right)) / 2,
-    y: (room.top + room.bottom - scale * (extent.top + extent.bottom)) / 2,
-  }, frame, added);
+  const { scale, x, y } = placementOf(extent, room);
+  const { area, path, outline, at } = drawn(view, { scale: TRIAL.scale * scale, x, y }, frame, added);
   const rings = (found: Lines): Point[][] => found.map((ring) => distinct(ring, true)).filter((ring) => ring.length > 2);
   return {
     area: (given) => rings(area(given)),
     path: (given) => path(given).map((line) => distinct(line, false)).filter((line) => line.length > 1),
     outline: () => rings(outline()),
     at,
+  };
+}
+
+/** How what reaches `extent` fills `room`, in proportion and centred: scaled about 0, then moved. */
+export function placementOf(extent: Frame, room: Frame): Placement {
+  const scale = Math.min((room.right - room.left) / (extent.right - extent.left), (room.bottom - room.top) / (extent.bottom - extent.top));
+  return {
+    scale,
+    x: (room.left + room.right - scale * (extent.left + extent.right)) / 2,
+    y: (room.top + room.bottom - scale * (extent.top + extent.bottom)) / 2,
   };
 }
 

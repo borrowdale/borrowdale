@@ -48,9 +48,9 @@ describe('a map spec', () => {
     ['a colour that is none', { color: '#12' }, 'color must be'],
     ['too long a key', { key: 'k'.repeat(101) }, 'key must be a string of at most 100 characters'],
     ['no room', { width: 10, height: 10 }, 'a 10 × 10 chart leaves no room for the plot'],
-    ['a mistake in the borders before one in the sphere', { sphere: 'yes', borders: 'some' }, 'borders must be one of'],
     ['a mistake in the sphere before one in the graticule', { graticule: 10, sphere: 'yes' }, 'sphere must be true or false'],
-    ['a mistake in the graticule before one in the colour', { color: 5, graticule: 10 }, 'graticule must be true, false or an object'],
+    ['a mistake in the graticule before one in the borders', { borders: 'some', graticule: 10 }, 'graticule must be true, false or an object'],
+    ['a mistake in the borders before one in the colour', { color: 5, borders: 'some' }, 'borders must be one of'],
   ])('refuses %s', (_, extra, problem) => {
     expect(drawing(extra)).toThrow(`Invalid chart: ${problem}`);
   });

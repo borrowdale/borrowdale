@@ -42,6 +42,13 @@ describe('maps in the playground', () => {
     expect(code.split('\n').length).toBeLessThan(60);
   });
 
+  it('writes an invented plan out, a region a line', () => {
+    const code = example('museum').code();
+
+    expect(code).toContain("const map = {\n  type: 'Plan',\n  regions: [\n    {\"id\":\"hall\",\"name\":\"Hall\",\"path\":\"M0 0H160V110");
+    expect(code.split('\n').length).toBeLessThan(60);
+  });
+
   it('writes the values of a map out, a region a line', () => {
     const code = example('life-expectancy').code();
 
@@ -80,7 +87,14 @@ describe('maps in the playground', () => {
     galleryState.category = 'maps';
     galleryState.search = 'choropleth';
 
-    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/life-expectancy/', '/playground/maps/island-by-value/']);
+    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/life-expectancy/', '/playground/maps/island-by-value/', '/playground/maps/theatre/']);
+  });
+
+  it('finds plans', () => {
+    galleryState.category = 'maps';
+    galleryState.search = 'plan';
+
+    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/theatre/', '/playground/maps/museum/']);
   });
 
   it('finds maps of two values', () => {

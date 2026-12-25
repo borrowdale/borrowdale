@@ -46,6 +46,25 @@ export interface Topology {
   readonly transform?: { readonly scale: readonly [number, number]; readonly translate: readonly [number, number] } | undefined;
 }
 
+/** One region of a plan. */
+export interface PlanRegion {
+  /** What a row of a series names it by. No two regions may have the same. */
+  id?: string | number | undefined;
+  /** Its name, for its tooltip and its label. */
+  name?: string | number | undefined;
+  /**
+   * Its outline as SVG path data, in the units of the plan: x to the right, y down. An outline inside another is a hole,
+   * and two side by side are one region in two parts. One left open is closed with a straight line.
+   */
+  path: string;
+}
+
+/** A map that is no globe, such as a floor or the seats of a theatre: outlines as a drawing program writes them. */
+export interface Plan {
+  type: 'Plan';
+  regions: readonly PlanRegion[];
+}
+
 /** How the globe is laid flat. */
 export interface Projection {
   /**
@@ -175,7 +194,7 @@ export interface BivariateSeries extends MapSeriesBase {
 export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries;
 export type MapSeriesType = MapSeries['type'];
 
-/** A map: its regions on a globe laid flat, as outlines, coloured by value or in groups. */
+/** A map: its regions on a globe laid flat, or on a plan, as outlines, coloured by value or in groups. */
 export interface MapSpec {
   /** From 1 to 10,000. */
   width: number;
@@ -192,8 +211,12 @@ export interface MapSpec {
    * regions. It takes no `seed`.
    */
   style?: SketchStyle | undefined;
-  /** The regions: GeoJSON or TopoJSON, at most 100,000 positions and 5,000 regions. */
-  map: GeoJson | Topology;
+  /**
+   * The regions: GeoJSON, TopoJSON or a plan, at most 100,000 positions and 5,000 regions. Those of a plan are counted
+   * once its curves are lines, and reading its paths may take at most 1,000,000 units of work. A plan fills the drawing,
+   * and takes no `object`, `key`, `nameKey`, `projection`, `sphere` or `graticule`, nor a `fit` but `map`.
+   */
+  map: GeoJson | Topology | Plan;
   /** Which of a TopoJSON map's `objects` to draw, by a name of at most 100 characters. May be left out when it has only one. */
   object?: string | undefined;
   /**
@@ -236,8 +259,9 @@ export interface MapSpec {
   legend?: LegendPosition | undefined;
   /**
    * What is written on each region, where it fits clear of its borders: its `name` (its id where it has none), or
-   * its `value`, or both of its values, which needs a `choropleth` or a `bivariate` series. Defaults to `none`. A region too small for it keeps its tooltip. A
-   * label looks at its own region alone, so a region drawn over it can cover it.
+   * its `value`, or both of its values, which needs a `choropleth` or a `bivariate` series. Defaults to `name` on a
+   * plan and to `none` otherwise. A region too small for it keeps its tooltip. A label looks at its own region alone,
+   * so a region drawn over it can cover it.
    */
   labels?: MapLabels | undefined;
 }

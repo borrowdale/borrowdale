@@ -245,18 +245,18 @@ export const coordinate: Check<number> = (path, value) =>
   typeof value === 'string' ? (shortText(MAX_TIME_TEXT)(path, value) as unknown as number) : number(-MAX_VALUE, MAX_VALUE)(path, value);
 
 /**
- * Runs another package's own check, reporting its error at `path`. The other package writes what it
+ * What another package's own check gives, its error reported at `path`. The other package writes what it
  * rejects with `show`, but a list it rejects can make its message long, so the message is cut short
  * here, and escaped in case something else threw it.
  */
-export function probe(path: string, check: () => unknown): void {
+export function probe<T>(path: string, check: () => T): T {
   try {
-    check();
+    return check();
   } catch (error) {
     const message = escaped(error instanceof Error ? error.message : show(error));
     // Cut so as not to leave half of a surrogate pair at the end.
     const short = `${message.slice(0, MAX_MESSAGE).replace(/[\ud800-\udbff]$/, '')}…`;
-    fail(path, `is not valid: ${message.length > MAX_MESSAGE ? short : message}`);
+    return fail(path, `is not valid: ${message.length > MAX_MESSAGE ? short : message}`);
   }
 }
 

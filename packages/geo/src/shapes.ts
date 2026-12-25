@@ -1,12 +1,15 @@
 // The shapes a map is made of, before and after projection.
 
-/** A place on the globe, in degrees: longitude, east positive, then latitude, north positive. */
+/**
+ * A place on the globe, in degrees: longitude, east positive, then latitude, north positive. Or a place on a plan, in its
+ * own units: across, then down.
+ */
 export type LonLat = readonly [longitude: number, latitude: number];
 
 /** A closed ring of places, its first not repeated at the end: at least 3. */
 export type Ring = readonly LonLat[];
 
-/** An area: its outer ring, then a ring for each hole in it. */
+/** An area: its outer ring, then a ring for each hole in it. On a plan, all the rings of a path, as they come. */
 export type Area = readonly Ring[];
 
 /** Places joined in order: at least 2. */

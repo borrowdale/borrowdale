@@ -37,7 +37,7 @@ export function fitPath(d: string, box: FitBox, budget: Budget): { d: string; bo
  * The smallest box holding the path: the ends of its segments, and the points where a curve turns
  * back along either axis. Exact, so it does not depend on the units the path is written in.
  */
-function extentOf(segments: readonly Segment[]): [number, number, number, number] {
+export function extentOf(segments: readonly Segment[]): [number, number, number, number] {
   // One pass, not a spread: a long path has more points than an engine takes as arguments.
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
   const add = (x: number, y: number) => {

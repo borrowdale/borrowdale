@@ -6,7 +6,7 @@ import {
 import type { Font } from '@borrowdale/text';
 import type { Added } from './added.js';
 import { checkMapSeries, seriesOf, VALUED_TYPES, valuedSeries, type CheckedMapSeries } from './map-series.js';
-import { readMap } from './map-source.js';
+import { formatOf, readMap } from './map-source.js';
 import { PROJECTION_TYPES } from './projections.js';
 import type { Fit, View } from './projection.js';
 import type { Region } from './shapes.js';
@@ -21,14 +21,20 @@ const MAX_KEY = 100;
 const MAX_PARALLEL = 89;
 const MIN_CONE = 1;
 
-export interface CheckedMap extends CheckedChartBase {
-  regions: readonly Region[];
+/** What a map of the globe shows of it, and how. */
+export interface Globe {
   view: View;
   fit: Fit;
-  borders: MapBorders;
   sphere: boolean;
   /** The steps of the graticule in degrees, or `undefined` for none. */
   graticule: readonly [longitude: number, latitude: number] | undefined;
+}
+
+export interface CheckedMap extends CheckedChartBase {
+  regions: readonly Region[];
+  /** `undefined` for a plan, which is flat as it is. */
+  globe: Globe | undefined;
+  borders: MapBorders;
   land: string;
   series: readonly CheckedMapSeries[];
   labels: MapLabels;
@@ -93,6 +99,37 @@ function turned(region: Region, added: Added): Region {
   };
 }
 
+/** What of a spec is of no use to a plan, and why. */
+const NOT_ON_PLANS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(['projection', 'sphere', 'graticule'].map((key) => [key, 'which is flat as it is'])),
+  ...Object.fromEntries(['object', 'key', 'nameKey'].map((key) => [key, 'whose regions say their own id and name'])),
+};
+
+/** The regions of the map at `path`, and for a map of the globe what is shown of it. */
+function readRegions(path: string, raw: unknown, r: Fields, { width, height }: CheckedChartBase, added: Added): Pick<CheckedMap, 'regions' | 'globe'> {
+  const format = formatOf(path, raw);
+  if (format === 'plan') {
+    for (const [key, why] of Object.entries(NOT_ON_PLANS)) if (r.has(key)) fail(key, `must be left out: ${path} is a plan, ${why}`);
+    r.optional('fit', (at, given) => (given === 'map' ? given : fail(at, `must be map or left out, as ${path} is a plan, which fills the drawing, got ${show(given)}`)));
+  }
+  const name = shortText(MAX_KEY);
+  const names = { id: r.optional('key', name), name: r.optional('nameKey', name) };
+  const options = { object: r.optional('object', name), names, width, height };
+  if (format === 'plan') return { regions: readMap(path, raw, format, options), globe: undefined };
+  const view = r.optional('projection', checkView) ?? checkView('projection', { type: 'equalEarth' });
+  const regions = readMap(path, raw, format, options).map((region) => turned(region, added));
+  const wholeMap = (): Fit => ({ kind: 'areas', areas: regions.flatMap(({ areas }) => areas) });
+  const fit = r.optional('fit', (at, given): Fit => {
+    if (given === 'sphere') return { kind: 'sphere' };
+    if (given === 'map') return wholeMap();
+    if (typeof given !== 'object' || given === null || Array.isArray(given)) fail(at, `must be sphere, map or a box, got ${show(given)}`);
+    return checkBox(at, given);
+  }) ?? (view.type === 'conicEqualArea' ? wholeMap() : { kind: 'sphere' });
+  const sphere = r.optional('sphere', boolean) ?? true;
+  const graticule = r.has('graticule') ? r.optional('graticule', checkGraticule) : checkGraticule('graticule', true);
+  return { regions, globe: { view, fit, sphere, graticule } };
+}
+
 /**
  * The spec, read once, through its own properties only. Throws an error naming the place of anything that cannot
  * be drawn. `added` counts the places added along edges.
@@ -101,36 +138,21 @@ export function checkMap(spec: MapSpec, font: Font, added: Added): CheckedMap {
   const r = fields('', spec);
   r.allow(KEYS);
   const base = readChartBase(r, font);
-  const name = shortText(MAX_KEY);
-  const names = { id: r.optional('key', name), name: r.optional('nameKey', name) };
-  const object = r.optional('object', name);
-  const view = r.optional('projection', checkView) ?? checkView('projection', { type: 'equalEarth' });
-  const regions = r.required('map', (path, raw) => readMap(path, raw, { object, names }).map((region) => turned(region, added)));
-  const wholeMap = (): Fit => ({ kind: 'areas', areas: regions.flatMap(({ areas }) => areas) });
-  const fit = r.optional('fit', (path, raw): Fit => {
-    if (raw === 'sphere') return { kind: 'sphere' };
-    if (raw === 'map') return wholeMap();
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) fail(path, `must be sphere, map or a box, got ${show(raw)}`);
-    return checkBox(path, raw);
-  }) ?? (view.type === 'conicEqualArea' ? wholeMap() : { kind: 'sphere' });
+  const { regions, globe } = r.required('map', (path, raw) => readRegions(path, raw, r, base, added));
   const borders = r.optional('borders', oneOf(BORDERS)) ?? 'all';
-  const sphere = r.optional('sphere', boolean) ?? true;
-  const lines = r.has('graticule') ? r.optional('graticule', checkGraticule) : checkGraticule('graticule', true);
   const land = r.optional('color', color);
-  const series = checkMapSeries(r, regions);
+  const series = checkMapSeries(r, regions, globe !== undefined);
   if (base.legend !== undefined && base.legend !== 'none' && series.length === 0) fail('legend', 'needs series: a map without any has nothing for it to show');
   const colors = colorsOf(r, base, land, series);
-  const labels = r.optional('labels', oneOf(LABELS)) ?? 'none';
+  // The places of a plan are known by their names, and few enough to have room for them.
+  const labels = r.optional('labels', oneOf(LABELS)) ?? (globe ? 'none' : 'name');
   if (labels === 'value' && !valuedSeries(series)) fail('labels', `is value, which needs a ${VALUED_TYPES}: without one, no region has a value`);
   return {
     ...base,
     color: colors,
     regions,
-    view,
-    fit,
+    globe,
     borders,
-    sphere,
-    graticule: lines,
     land: land ?? LAND,
     series,
     labels,
