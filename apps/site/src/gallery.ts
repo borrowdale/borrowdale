@@ -217,7 +217,7 @@ const severalCharts: Example[] = panelExamples.map(({ name, spec }) => ({
   name,
   category: 'panels',
   tag: `${spec.panels.length} charts`,
-  families: [...new Set(spec.panels.flatMap((panel) => panel.series.map((s) => s.type)))],
+  families: [...new Set(spec.panels.flatMap((panel) => ('drawing' in panel ? [] : panel.series.map((s) => s.type))))],
   render: (renderer) => panels(spec, renderer),
   code: () => specCode(spec),
 }));

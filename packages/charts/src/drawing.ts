@@ -4,7 +4,7 @@ import { fitText, layoutText, measureText, textBounds, type LayoutTextOptions } 
 import type { CheckedChartBase } from './chart-base.js';
 import { INK } from './palette.js';
 import { fail } from './read.js';
-import type { ChartNode } from './types.js';
+import type { ChartLayout, ChartNode } from './types.js';
 import { rectangle, type Rect } from './frame.js';
 
 // Bounds the stroke engine's work for a whole chart or figure: twice what one `sketch` call may do. Measured,
@@ -129,6 +129,12 @@ export class Drawing {
   /** A drawing of its own for another chart of the same figure: the limits, labels and measured text are the figure's. */
   beside(chart: Drawn): Drawing {
     return new Drawing(chart, this.#tally);
+  }
+
+  /** Takes over the labels of a finished drawing: the fonts that a figure needs are found from the labels it has. */
+  adopt({ labels, missing }: Pick<ChartLayout, 'labels' | 'missing'>): void {
+    labels.forEach((label) => this.#tally.labels.add(label));
+    missing.forEach((character) => this.#tally.missing.add(character));
   }
 
   /** The steps that placing words has taken. */

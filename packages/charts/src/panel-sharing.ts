@@ -1,7 +1,7 @@
 // What the panels of a figure share: the scale of an axis, or of their colours. An option that one of them gives holds
 // for all of them, and what they give has to agree.
 import { checkXYAxis, type CheckedBandAxis, type CheckedLinearAxis } from './check-axis.js';
-import type { CheckedPanel, GivenPanel, GridAxis, SharedAxis } from './check-panels.js';
+import type { GivenChart, GivenPanel, GridAxis, PanelChart, SharedAxis } from './check-panels.js';
 import { checkColorAxis, COLOR_AXIS_KEYS, colorsOfAll } from './color-axis.js';
 import { inPanel } from './panel-errors.js';
 import { fail, fields, oneOf, show, type Check } from './read.js';
@@ -31,8 +31,8 @@ export function groupsOf(panels: readonly GivenPanel[], share: Share): SharedAxi
     const how = share[key];
     if (how === undefined) return [];
     const groups = new Map<string, number[]>();
-    panels.forEach(({ at, chart }, i) => {
-      const axes = chart.axes;
+    panels.forEach(({ at, shows }, i) => {
+      const axes = 'chart' in shows ? shows.chart.axes : undefined;
       // A field set to `undefined` counts as not set, as everywhere in a spec.
       if (typeof axes !== 'object' || axes === null || !Object.hasOwn(axes, key) || (axes as Record<string, unknown>)[key] === undefined) return;
       const place = how === 'all' ? 'all' : `${at[key].first} to ${at[key].last}`;
@@ -78,14 +78,14 @@ const HANDED_ON = new Set(Object.values(SHARING).flatMap(({ option, rule }) => (
 
 /** What a panel gives of an axis that several share, `at` its place in a chart: the options as given, and as checked. */
 interface GivenAxis {
-  panel: GivenPanel;
+  panel: GivenChart;
   at: string;
   raw: Record<string, unknown>;
   checked: Readonly<Partial<Record<string, unknown>>>;
 }
 
 /** Reads a panel's axis as it stands, so that an error in it names the panel it is in. */
-function givenAxis(panel: GivenPanel, at: string, value: unknown, check: Check<object>): GivenAxis {
+function givenAxis(panel: GivenChart, at: string, value: unknown, check: Check<object>): GivenAxis {
   const path = `${panel.path}.${at}`;
   const raw = ownEntries(path, value);
   return { panel, at, raw, checked: { ...check(path, raw) } };
@@ -113,7 +113,7 @@ function handOn(axes: readonly GivenAxis[], option: string): void {
 }
 
 /** Gives every panel of a group the options of the shared axis that one of them has. */
-export function shareOptions(key: GridAxis, panels: readonly GivenPanel[]): void {
+export function shareOptions(key: GridAxis, panels: readonly GivenChart[]): void {
   const axes = panels.map((panel) => givenAxis(panel, `axes.${key}`, (panel.chart.axes as Record<string, unknown>)[key], checkXYAxis));
   for (const [field, { option, rule }] of Object.entries(SHARING)) {
     if (rule !== 'own') assertAgree(rule === 'same' ? axes : axes.filter(gives(option)), option, field);
@@ -144,7 +144,7 @@ export const PLAIN_COLORS = { type: 'linear' };
  * Gives every panel with series coloured by value one scale, over the values of all of them. An option that one of
  * them gives holds for all, and those that give it must agree.
  */
-export function shareColors(given: readonly GivenPanel[], panels: readonly CheckedPanel[]): CheckedPanel[] {
+export function shareColors(given: readonly GivenChart[], panels: readonly PanelChart[]): PanelChart[] {
   const colored = panels.filter(({ chart }) => chart.color);
   const axes = given.filter((_, i) => panels[i]!.chart.color).map((panel) => givenAxis(panel, 'colorAxis', panel.chart.colorAxis === undefined ? PLAIN_COLORS : panel.chart.colorAxis, checkColorAxis));
   if (axes.length === 0) return [...panels];
@@ -159,7 +159,7 @@ export function shareColors(given: readonly GivenPanel[], panels: readonly Check
 }
 
 /** Fails when a figure has several colour scales that no title tells apart: the same colour then stands for other values in each. */
-export function assertTitledScales(panels: readonly CheckedPanel[]): void {
+export function assertTitledScales(panels: readonly PanelChart[]): void {
   const colored = panels.filter(({ chart }) => chart.color);
   const scales = new Set(colored.map(({ chart }) => chart.color)).size;
   const untitled = colored.find(({ chart }) => chart.color!.title === undefined);
@@ -169,15 +169,15 @@ export function assertTitledScales(panels: readonly CheckedPanel[]): void {
 }
 
 /** Fails unless panels that share a band axis make each category as wide. */
-export function assertSameWeights(key: GridAxis, panels: readonly CheckedPanel[]): void {
-  const bandsOf = ({ chart }: CheckedPanel) => {
+export function assertSameWeights(key: GridAxis, panels: readonly PanelChart[]): void {
+  const bandsOf = ({ chart }: PanelChart) => {
     const axis = chart.system === 'cartesian' ? chart[key] : undefined;
     return axis?.type === 'band' ? axis : undefined;
   };
   const first = panels[0]!;
   const other = panels.find((panel) => !alike(bandsOf(panel)?.weights, bandsOf(first)?.weights));
   if (!other) return;
-  const given = (panel: CheckedPanel): GivenOption => ({ path: `${panel.path}.axes.${key}.weights`, value: bandsOf(panel)?.weights ?? [] });
+  const given = (panel: PanelChart): GivenOption => ({ path: `${panel.path}.axes.${key}.weights`, value: bandsOf(panel)?.weights ?? [] });
   if (bandsOf(first)?.weightsByStacks && bandsOf(other)?.weightsByStacks) fail(given(other).path, `is "stacks", which gives other widths than in ${first.path}: they share one scale`);
   disagree(given(other), given(first));
 }

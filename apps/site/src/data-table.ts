@@ -270,7 +270,9 @@ export function tableHtml(
 export function dataTable(title: string, spec: ChartSpec | PanelsSpec) {
   const columns = ['Series', 'Point', 'Value'];
   const tables = 'panels' in spec
-    ? spec.panels.map((panel, i) => {
+    ? spec.panels.flatMap((panel, i) => {
+        // A finished drawing brings its own data, which the figure's spec does not hold.
+        if ('drawing' in panel) return [];
         const name = panel.title ?? `Chart ${i + 1}`;
         return `<h3>${escape(name)}</h3>${tableHtml(`${title}, ${name} data`, columns, dataRows(panel), 'visually-hidden')}`;
       })

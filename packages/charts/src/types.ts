@@ -134,11 +134,8 @@ export type Annotation = AnnotationStyle & (
   | { type: 'label'; at: ChartPosition; text: string; axis?: 'y' | 'y2' | undefined }
 );
 
-/**
- * One chart of a figure: a chart's own fields, and its place in the grid. The figure sets the size, seed
- * and font size of all of them.
- */
-export interface PanelSpec extends Pick<ChartSpec, 'axes' | 'annotations' | 'colorAxis' | 'series'> {
+/** A panel's place in the grid. */
+interface PanelPlace {
   /** The column it starts in, counted from 0. Defaults to 0. */
   column?: number | undefined;
   /** The row it starts in, counted from 0. Defaults to 0. */
@@ -147,6 +144,10 @@ export interface PanelSpec extends Pick<ChartSpec, 'axes' | 'annotations' | 'col
   columnSpan?: number | undefined;
   /** How many rows it takes. Defaults to 1. */
   rowSpan?: number | undefined;
+}
+
+/** A chart that is part of a figure: a chart's own fields. The figure sets the size, seed and font size of all of them. */
+interface ChartInFigure extends Pick<ChartSpec, 'axes' | 'annotations' | 'colorAxis' | 'series'> {
   /** Written above its plot, in the size of its labels, and cut short to its width. */
   title?: string | undefined;
   /** `none` keeps its names out of the figure's legend, unless another panel lists them; its colour scale stays in it. Its names are listed by default. */
@@ -154,6 +155,20 @@ export interface PanelSpec extends Pick<ChartSpec, 'axes' | 'annotations' | 'col
   /** As a chart's `style`, over the figure's. */
   style?: SketchStyle | undefined;
 }
+
+/** A finished drawing that is part of a figure, such as a map. It brings its own legend, colours and style. */
+interface DrawingInFigure {
+  /** Its name in the `drawings` of `layoutPanels`, whose function draws it. Each drawing stands in one place of a figure. */
+  drawing: string;
+  /** Written above it, in the size of the figure's labels, and cut short to its width. */
+  title?: string | undefined;
+}
+
+/** One chart of a figure: a chart's own fields, and its place in the grid. */
+export interface PanelSpec extends ChartInFigure, PanelPlace {}
+
+/** A finished drawing in the grid of a figure, in the room that a chart there has for its plot. */
+export interface DrawingPanelSpec extends DrawingInFigure, PanelPlace {}
 
 /**
  * A figure of 1 to 100 charts in a grid, as plain data that can come from JSON. The plots of a column start
@@ -174,13 +189,33 @@ export interface PanelsSpec extends Pick<ChartSpec, 'width' | 'height' | 'title'
    * of its own.
    */
   share?: { x?: 'column' | 'all' | undefined; y?: 'row' | 'all' | undefined; color?: 'all' | undefined } | undefined;
-  panels: readonly PanelSpec[];
+  panels: readonly (PanelSpec | DrawingPanelSpec)[];
 }
 
 /** What the caller, not the spec, decides: trusted, so never taken from chart data. */
 export interface LayoutChartOptions {
   /** The font every label is measured and drawn in. Defaults to Excalifont. */
   font?: Font | undefined;
+}
+
+/** What `layoutPanels` asks of a finished drawing. All four are fields of a chart's and of a map's spec, and stay the only ones. */
+export interface DrawingBox {
+  /** In user units, with the padding that every chart and map keeps at its edges. */
+  width: number;
+  height: number;
+  /** The figure's. */
+  fontSize: number;
+  /** From the figure's `seed` and the place of the drawing, so that no two parts of a figure wobble alike. */
+  seed: number;
+}
+
+/** Lays out a finished drawing of the size it is asked for, in the font of the figure, as `(box) => layoutMap({ ...map, ...box })` does. */
+export type PanelDrawing = (box: DrawingBox) => ChartLayout;
+
+/** As for a chart, and the finished drawings of a figure. */
+export interface LayoutPanelsOptions extends LayoutChartOptions {
+  /** The finished drawings that the spec names. Each function is called once, when the size of its place is known. */
+  drawings?: ReadonlyMap<string, PanelDrawing> | undefined;
 }
 
 export const LEGEND_POSITIONS = ['top', 'bottom', 'right', 'none'] as const;

@@ -17,7 +17,7 @@ const names = figures.map(({ name }) => name);
 const listed = examples.filter((example) => example.category === 'panels').map(({ name }) => name);
 const families = (name: string) => examples.find((example) => example.name === name)?.families;
 /** Every chart of every example figure. */
-const charts = panelExamples.flatMap(({ name, spec }) => spec.panels.map((panel, i) => ({ name: `${name}, chart ${i + 1}`, spec: panel })));
+const charts = panelExamples.flatMap(({ name, spec }) => spec.panels.flatMap((panel, i) => ('drawing' in panel ? [] : [{ name: `${name}, chart ${i + 1}`, spec: panel }])));
 
 /** Two charts, the first with a title of its own. */
 const shops: PanelsSpec = { width: 400, height: 300, panels: [
