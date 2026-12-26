@@ -1,5 +1,20 @@
 # @borrowdale/geo
 
+## 0.22.0
+
+### Minor Changes
+
+- 332167f: Show how many places lie where on a map with two new series: `hexbin` counts them in hexagons, coloured by their number or by the sum or the mean of a value, and `density` draws filled bands or lines at shares of the highest density. Both lie under the borders, and need a projection that keeps areas in proportion.
+- 082bc1c: Draw a small pie on each place of a map with the new series `pie`. `parts` names what the pies are divided into, and the legend shows them. Pies have one size, or with `area: 'total'` areas that follow the totals of their values.
+- 94b0c16: Put places on a map with three new series: `points` draws dots, `bubble` circles whose areas follow a size, and `spike` spikes whose heights do. A row gives a longitude and a latitude, or the id of a region to stand in the middle of it, or on a plan an `x` and a `y`. `sizeAxis` is the one scale of the sizes of a map, which the legend shows with round numbers. `labels` writes the names of places beside them where there is room, and a `value` in the rows colours them through the colour axis.
+
+### Patch Changes
+
+- 204aa52: Measure what a map is fitted to once. A map that is placed again to make room for its legend, as where a region has no value, takes less time for it, and less of the limit on places along its edges.
+- @borrowdale/charts@0.22.0
+  - @borrowdale/core@0.22.0
+  - @borrowdale/text@0.22.0
+
 ## 0.21.0
 
 ### Patch Changes
