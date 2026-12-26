@@ -172,6 +172,10 @@ describe('an error of a finished drawing', () => {
     expect(layingWith({ tea: drawnAs(pie) })).toThrow(new Error('The option drawings must be a Map of functions by name, got an object'));
   });
 
+  it('is a plain one for a drawing that is no function, such as a layout', () => {
+    expect(layingWith(new Map([['tea', nothing({ width: 600, height: 400, fontSize: 12, seed: 1 })]]))).toThrow(new Error('The drawing "tea" must be a function that returns a layout, got an object'));
+  });
+
   it('is that of the caller where the caller fails', () => {
     expect(layingPanels([tea], {}, { tea: failing(new RangeError('no map today')) })).toThrow(new RangeError('no map today'));
   });

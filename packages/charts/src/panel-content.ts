@@ -124,7 +124,9 @@ const drawingPlacer = (stage: Stage, named: NamedDrawing): PlaceIn => (box, { le
 
 /** Has the caller draw a finished drawing. A layout of another size cannot be scaled to fit: its strokes and text would change with it. */
 function finishedDrawing({ figure: { font, fontSize }, drawings }: Stage, { path, drawing: name, seed }: NamedDrawing, width: number, height: number): ChartLayout {
-  const layout = inDrawing(`${path}.drawing`, name, () => drawings.get(name)!({ width, height, fontSize, seed: toSeed(seed) }));
+  const draw = drawings.get(name);
+  if (typeof draw !== 'function') throw new Error(`The drawing ${show(name)} must be a function that returns a layout, got ${show(draw)}`);
+  const layout = inDrawing(`${path}.drawing`, name, () => draw({ width, height, fontSize, seed: toSeed(seed) }));
   if (!isLayout(layout)) {
     throw new Error(`The function of the drawing ${show(name)} must return a layout, as layoutChart and layoutMap do, got ${show(layout)}`);
   }
