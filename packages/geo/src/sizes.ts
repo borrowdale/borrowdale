@@ -2,7 +2,7 @@
 // densest one to be seen, with the most to show for its area, keeps its own, so that none grows over its neighbours.
 import { polygonArea, polygonContains, Steps } from '@borrowdale/charts/internal';
 import type { Point } from '@borrowdale/core';
-import { centreOf, extentOf, gridOver, insideOf, isWithin, nearestFirst, type Rings } from './rings.js';
+import { centreOf, extentOf, gridOver, insideOf, isWithin, largestOf, nearestFirst, type Rings } from './rings.js';
 import type { Frame } from './shapes.js';
 
 // The least area that sets how large the others are, in square units: one of half a unit across cannot be seen, and
@@ -108,8 +108,7 @@ function shrunk(rings: Rings, seen: Rings, scale: number, steps: number): Rings 
  * point of a grid inside it that keeps the most, the nearest to the centre first.
  */
 function pointFor(outline: readonly Point[], seen: Rings, scale: number, steps: number): Point {
-  // Each measured once: the edge of the drawing can cut one outline into thousands.
-  const [largest] = seen.map((ring) => [ring, Math.abs(polygonArea(ring))] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
+  const largest = largestOf(seen, (ring) => ring);
   const centre = centreOf(largest, extentOf([largest]));
   const around = seen.map((ring) => some(ring, MOST_PLACES));
   const probes = some(outline, PROBES);

@@ -1,5 +1,5 @@
 // Rings on the drawing: the box round them, their middle, and what lies inside them.
-import { polygonCentroid, polygonContains } from '@borrowdale/charts/internal';
+import { polygonArea, polygonCentroid, polygonContains } from '@borrowdale/charts/internal';
 import type { Point } from '@borrowdale/core';
 import type { Frame } from './shapes.js';
 
@@ -25,6 +25,11 @@ export function extentOf(rings: Rings): Frame {
 export function centreOf(ring: readonly Point[], { left, top, right, bottom }: Frame): Point {
   const [x, y] = polygonCentroid(ring);
   return x >= left && x <= right && y >= top && y <= bottom ? [x, y] : [(left + right) / 2, (top + bottom) / 2];
+}
+
+/** The one of `items` whose ring is the largest, the first of those as large. Each is measured once: a map can cut one outline into thousands. */
+export function largestOf<T>(items: readonly T[], ringOf: (item: T) => readonly Point[]): T {
+  return items.map((item) => [item, Math.abs(polygonArea(ringOf(item)))] as const).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
 }
 
 /** How far across the edges of a ring lie where they cross a height, as `polygonContains` tells it. */

@@ -1,9 +1,9 @@
 // Writing on a region: where its name or its value fits inside it, clear of its borders and of the holes in it.
-import { boxAt, CENTRED, inkOn, isHex, polygonArea, type ChartNode, type Drawing, type Extent, type SeedKey } from '@borrowdale/charts/internal';
+import { boxAt, CENTRED, inkOn, isHex, type ChartNode, type Drawing, type Extent, type SeedKey } from '@borrowdale/charts/internal';
 import type { Point } from '@borrowdale/core';
 import type { Covered } from './covers.js';
 import { clearPlaces } from './places.js';
-import { centreOf, extentOf, nearestFirst, stepsBetween, type Rings } from './rings.js';
+import { centreOf, extentOf, largestOf, nearestFirst, stepsBetween, type Rings } from './rings.js';
 
 // The room kept between a text and the borders round it.
 const CLEAR = 2;
@@ -29,8 +29,7 @@ export function regionLabel(drawing: Drawing, areas: readonly Rings[], text: str
 /** Where a text that takes `room` about its middle has it, clear of every ring of the largest of `areas`, on ground not `covered`. */
 function spotIn(areas: readonly Rings[], room: Extent, covered?: Covered): Point | undefined {
   // An area cut in two at the edge of the drawing has an outer ring for each part: the largest ring decides.
-  const [area, ring] = areas.flatMap((rings) => rings.map((points) => [rings, points, Math.abs(polygonArea(points))] as const))
-    .reduce((a, b) => (b[2] > a[2] ? b : a));
+  const [area, ring] = largestOf(areas.flatMap((rings) => rings.map((points) => [rings, points] as const)), ([, points]) => points);
   const extent = extentOf([ring]);
   const { left, right, top, bottom } = extent;
   if (right - left < room.left + room.right || bottom - top < room.up + room.down) return undefined;
