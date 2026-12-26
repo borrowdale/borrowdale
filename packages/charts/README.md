@@ -1626,7 +1626,8 @@ Invalid chart: panels[0].insets[0] covers 12 marks of panels[0], such as "A: 6, 
 Marks count, and so do labels, arrows, regions, the links of a tree, the bands of a gauge and the lines from a slice to its
 parts. The same parts of an earlier inset count too, and its title. Gridlines, the lines and ticks of axes, and `line` and
 `band` annotations may be covered, as they run on beside the inset, but not their labels, such as those along the rim of
-a gauge.
+a gauge. An inset as wide or as high as the plot can hide the whole of a `line` or a `band` without an error: keep some
+room free beside it, or give a `line` a `label`, which it may not cover.
 
 A finished drawing is not checked unless you set `refuse`: every region of a map is a mark, and the figure cannot tell
 which of them matter. `refuse` finds the marks and the texts of a finished drawing, and none of its arrows, regions,
