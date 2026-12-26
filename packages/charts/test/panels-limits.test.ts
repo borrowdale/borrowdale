@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PanelSpec } from '@borrowdale/charts';
+import type { InsetSpec, PanelSpec } from '@borrowdale/charts';
 import { InvalidChartError } from '@borrowdale/charts';
 import { barPanel, layingPanels, linear, linePanel } from './support/panels.js';
 
@@ -22,6 +22,17 @@ const slowCloud: PanelSpec = { series: [{
 }] };
 /** 3,000 dots, whose rough strokes take more than half of what a figure may draw. */
 const manyDots: PanelSpec = { axes: { x: linear(), y: linear() }, series: [{ type: 'scatter', name: 'A', data: Array.from({ length: 3000 }, (_, i) => [i % 60, i / 60]) }] };
+
+/** 99 small insets in rows of ten, from the top left of a plot. */
+const manyInsets = Array.from({ length: 99 }, (_, i): InsetSpec => {
+  const [left, top] = [0.01 + (i % 10) * 0.045, 0.01 + Math.floor(i / 10) * 0.045];
+  return { left, top, right: 0.96 - left, bottom: 0.96 - top, series: [{ type: 'pie', name: 'P', data: [{ name: 'a', value: 1 }] }] };
+});
+const bare = { x: linear({ min: 0, max: 1.01, hidden: true }), y: linear({ min: 0, max: 1.01, hidden: true }) };
+/** 3,000 dots in the lower half of their plot. */
+const dotsBelow: PanelSpec = { axes: bare, series: [{ type: 'scatter', name: 'A', data: Array.from({ length: 3000 }, (_, i) => [(i % 60) / 60, i / 6000]) }] };
+/** A line of 80,000 points back and forth between two corners. The extent of each part has the insets in it, though no part comes near one. */
+const backAndForth: PanelSpec = { axes: bare, series: [{ type: 'xyLine', name: 'A', data: Array.from({ length: 80_000 }, (_, i) => (i % 2 === 0 ? [i / 8_000_000, 0] : [1, 1 - i / 8_000_000])) }] };
 
 /** 1,000 ticks in the first of 11 rows, which the others then have from it. */
 const handedTicks = Array.from({ length: 11 }, (_, row): PanelSpec => ({ row, ...linePanel('A', row === 0 ? { ticks: Array.from({ length: 1000 }, (_, i) => i / 200) } : {}) }));
@@ -115,6 +126,15 @@ describe('the limits of a figure', () => {
 
   it('lays out 10,000 categories, however often it measures them', () => {
     expect(layingPanels(tenThousand, { width: 2000, height: 2000 })).not.toThrow();
+  });
+
+  // Reading the dots again for every inset would take half a minute.
+  it('finds what insets cover without reading their panel again for each', () => {
+    expect(layingPanels([{ ...dotsBelow, insets: manyInsets }], { width: 1000, height: 1000, legend: 'none', style: {} })).not.toThrow();
+  });
+
+  it('has one limit for finding what its insets cover', { timeout: 30_000 }, () => {
+    expect(layingPanels([{ ...backAndForth, insets: manyInsets }], { width: 2000, height: 2000, legend: 'none' })).toThrow('Drawing too complex (more than 30000000 outlines and curves tried to find what insets cover)');
   });
 
   it('counts the ticks that its panels have from each other', () => {

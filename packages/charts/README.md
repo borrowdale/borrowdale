@@ -1683,9 +1683,14 @@ network. A figure can use up several limits at once, and so take longer than any
 fills in, traces and divides as much as it may beside a word cloud, 25 networks and 71 timelines of 1,000 ticks, took 14
 seconds of processor time in Node 24, where the slowest chart took 5 to 6.
 
-Finding what the insets of a panel cover adds to that: with 1 to 99 insets, up to 0.6 seconds over 3,000 dots and 0.7
-seconds over a line of 50,000 points. If you draw figures from people you do not trust, limit the number of panels and
-insets too.
+Finding what insets cover has a limit too, which no single chart needs: 30,000,000 outlines and curves tried, those of a
+panel again for each inset on it, and a curve that comes near an inset again for each part it is halved into. Past it a
+figure throws `Drawing too complex (more than 30000000 outlines and curves tried to find what insets cover)`. With 99
+insets, a line of 99,000 points stays below it, unless most of it runs slantwise past the insets. In Node 24 the search
+took up to 0.4 seconds of processor time over 3,000 dots, 0.5 over a line of 50,000 points, 1 second over one of 99,000,
+and 3.2 seconds until the limit stopped it. `covered: 'hide'` leaves it out.
+
+If you draw figures from people you do not trust, limit the number of panels and insets too.
 
 ## Rendering
 

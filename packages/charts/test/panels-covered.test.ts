@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Annotation, InsetSpec, PanelSpec, PanelsSpec } from '@borrowdale/charts';
 import { InvalidChartError, layoutChart } from '@borrowdale/charts';
 import { visibleIn } from '../src/covered.js';
+import { Steps } from '../src/drawing.js';
 import type { ChartNode } from '../src/types.js';
 import { drawnAs, layingPanels, linear, pie, type Drawings } from './support/panels.js';
 
@@ -125,7 +126,8 @@ describe('an inset', () => {
 });
 
 const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
-const path = (d: string, options: object = {}): ChartNode => ({ kind: 'sketch', sketch: { paths: [{ d, stroke: '#000', strokeWidth: 0, fill: 'none', ...options }] } } as unknown as ChartNode);
+/** A path with a stroke 2 units wide, unless these options say otherwise. */
+const path = (d: string, options: object = {}): ChartNode => ({ kind: 'sketch', sketch: { paths: [{ d, stroke: '#000', strokeWidth: 2, fill: 'none', ...options }] } } as unknown as ChartNode);
 const mark = (...nodes: ChartNode[]): ChartNode => ({ kind: 'mark', title: 'M', nodes });
 const filled = { stroke: 'none', fill: '#000' };
 const squares = 'M10 10 L90 10 L90 90 L10 90 Z M30 30 L70 30 L70 70 L30 70 Z';
@@ -133,29 +135,43 @@ const squares = 'M10 10 L90 10 L90 90 L10 90 Z M30 30 L70 30 L70 70 L30 70 Z';
 const ring = mark(path(squares, { ...filled, fillRule: 'evenodd' }));
 const image: ChartNode = { kind: 'image', asset: 'logo', x: 10, y: 10, width: 20, height: 20 };
 const line = mark(path('M0 50 L100 50'));
+const ARCH = 'M0 0 C0 80 100 80 100 0';
+/** An arch whose top is at (50, 60), and the same drawn with a stroke of a fifth of a unit. */
+const [arch, thinArch] = [mark(path(ARCH)), mark(path(ARCH, { strokeWidth: 0.2 }))];
+/** A line of 14,142 units across a square. */
+const across = mark(path('M0 0 L10000 10000'));
 
 const label = layoutChart({ width: 100, height: 100, title: 'Title', ...pie }).nodes.find(({ kind }) => kind === 'text')!;
 /** What these nodes show, each by its kind and what it is called. */
-const namesIn = (nodes: ChartNode[], noted = new Map<ChartNode, string>()) => visibleIn(nodes, noted).map(({ kind, name }) => [kind, name]);
+const namesIn = (nodes: ChartNode[], noted = new Map<ChartNode, string>()) => visibleIn(nodes, noted, new Steps(100, 'steps')).map(({ kind, name }) => [kind, name]);
 
-/** Whether a box touches anything that these nodes show. */
-const touched = (nodes: ChartNode[], place: ReturnType<typeof box>) => visibleIn(nodes, new Map()).some(({ touches }) => touches(place));
+/** Whether a box touches anything that these nodes show, found in as many steps at most. */
+const touched = (nodes: ChartNode[], place: ReturnType<typeof box>, most = 1000) => visibleIn(nodes, new Map(), new Steps(most, 'steps')).some(({ touches }) => touches(place));
 
 describe('what lies under a box', () => {
   it.each([
     { what: 'a line that runs through it', node: line, at: box(40, 40, 60, 60), found: true },
-    { what: 'a line beside it', node: line, at: box(40, 51, 60, 60), found: false },
-    { what: 'a line along its edge', node: line, at: box(40, 50, 60, 60), found: false },
-    { what: 'a line that turns away after running along its edge', node: mark(path('M0 50 L100 50 L100 100')), at: box(40, 50, 60, 60), found: false },
+    { what: 'a line whose edge is on its own', node: line, at: box(40, 51, 60, 60), found: false },
+    { what: 'the edge of a line beside it', node: line, at: box(40, 50.9, 60, 60), found: true },
+    { what: 'a line without any width', node: mark(path('M0 50 L100 50', { strokeWidth: 0 })), at: box(40, 40, 60, 60), found: false },
+    { what: 'a line that turns away after running along its edge', node: mark(path('M0 50 L100 50 L100 100')), at: box(40, 51, 60, 60), found: false },
     { what: 'a line that ends before it', node: line, at: box(101, 40, 120, 60), found: false },
     { what: 'a line that would run through it if it went on', node: mark(path('M0 50 L40 50 L100 100')), at: box(60, 40, 80, 60), found: false },
     { what: 'a slanted line whose extent alone reaches it', node: mark(path('M0 0 L100 100')), at: box(60, 10, 90, 40), found: false },
-    { what: 'a curve that bulges into it', node: mark(path('M0 0 C0 80 100 80 100 0')), at: box(40, 59, 60, 70), found: true },
-    { what: 'a curve on its way to the middle', node: mark(path('M0 0 C0 80 100 80 100 0')), at: box(20, 45, 30, 51), found: true },
-    { what: 'a curve whose control points alone reach it', node: mark(path('M0 0 C0 80 100 80 100 0')), at: box(40, 61, 60, 80), found: false },
+    { what: 'a curve that bulges into it', node: arch, at: box(40, 59, 60, 70), found: true },
+    { what: 'a curve beside its bulge, nearer than a line between two places on it', node: arch, at: box(31, 56.5, 33, 58), found: true },
+    // A quarter of the way along the arch is (15.625, 45), and three quarters (84.375, 45).
+    { what: 'a curve a quarter of its way', node: thinArch, at: box(15.5, 44.9, 15.75, 45.1), found: true },
+    { what: 'a curve three quarters of its way', node: thinArch, at: box(84.25, 44.9, 84.5, 45.1), found: true },
+    { what: 'a curve that bulges at its start alone', node: mark(path('M0 50 C0 120 90 50 100 50')), at: box(10, 75, 20, 84), found: true },
+    { what: 'a curve that bulges at its end alone', node: mark(path('M0 50 C10 50 100 120 100 50')), at: box(80, 75, 90, 84), found: true },
+    { what: 'a curve that goes past its end and back', node: mark(path('M0 50 C150 50 150 50 100 50')), at: box(110, 40, 120, 60), found: true },
+    { what: 'a curve on its way to the middle', node: arch, at: box(20, 45, 30, 51), found: true },
+    { what: 'a curve whose control points alone reach it', node: arch, at: box(40, 61, 60, 80), found: false },
     { what: 'a fill around it', node: ring, at: box(12, 12, 28, 28), found: true },
     { what: 'the hole of a fill', node: ring, at: box(40, 40, 60, 60), found: false },
     { what: 'a fill that is drawn twice, one outline in the other', node: mark(path(squares, filled)), at: box(40, 40, 60, 60), found: true },
+    { what: 'the gap between two arms of a fill', node: mark(path('M10 10 L30 10 L30 70 L70 70 L70 10 L90 10 L90 90 L10 90 Z', filled)), at: box(40, 20, 60, 60), found: false },
     { what: 'the edge of a hole', node: ring, at: box(60, 40, 80, 60), found: true },
     { what: 'the side that closes a fill', node: mark(path('M10 10 L90 10 L90 90 L10 90', filled)), at: box(0, 40, 18, 60), found: true },
     { what: 'an outline that leaves its last side open', node: mark(path('M10 10 L90 10 L90 90 L10 90')), at: box(0, 40, 18, 60), found: false },
@@ -170,6 +186,18 @@ describe('what lies under a box', () => {
     { what: 'what a clip inside a mark cuts away', node: mark({ kind: 'clip', box: { x: 0, y: 0, width: 50, height: 100 }, nodes: [path('M0 50 L100 50')] }), at: box(60, 40, 80, 60), found: false },
   ])('finds $what: $found', ({ node, at, found }) => {
     expect(touched([node], at)).toBe(found);
+  });
+
+  // One step for each outline, and one for each part of a curve that is looked at.
+  it.each([
+    { what: 'an outline that ends far from it', node: across, at: box(20_000, 0, 20_100, 100), steps: 1 },
+    { what: 'a straight line that runs far from it, however long', node: across, at: box(5000, 100, 9900, 2000), steps: 2 },
+    { what: 'a straight line that runs just beside it', node: across, at: box(5010, 4000, 6000, 5000), steps: 2 },
+    { what: 'an arch over it, halved until no part comes near', node: arch, at: box(45, 30, 55, 40), steps: 8 },
+    { what: 'a fill all round it, whose five sides are tried for an edge and then for what they enclose', node: ring, at: box(12, 12, 28, 28), steps: 12 },
+  ])('takes $steps steps to try $what', ({ node, at, steps }) => {
+    expect(() => touched([node], at, steps)).not.toThrow();
+    expect(() => touched([node], at, steps - 1)).toThrow(`Drawing too complex (more than ${steps - 1} steps)`);
   });
 
   it('is called by its tooltip, its asset or its text', () => {

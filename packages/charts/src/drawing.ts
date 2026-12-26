@@ -51,6 +51,12 @@ const MAX_FILLED = 9_000_000;
  * what one chart can take, of 2,000 nodes with at most 100 to a parent, divided twice in each of 50 rounds.
  */
 const MAX_COMPARED = 20_000_000;
+/**
+ * The most outlines and curves that insets try to find what they cover, each counted again for every inset, and a
+ * curve that comes near one again for every part it is halved into. The drawing budget lets a figure have some 200,000
+ * outlines, which 99 insets try 20 million times. Only lines that pass near many insets take much more.
+ */
+const MAX_TRIED = 30_000_000;
 
 /** Distances from a point, in each direction. */
 export interface Extent {
@@ -104,6 +110,7 @@ class Tally {
   readonly tracing = new Steps(MAX_TRACED, 'cells traced for contours');
   readonly filling = new Steps(MAX_FILLED, 'places filled in from samples');
   readonly dividing = new Steps(MAX_COMPARED, 'pairs of cells compared for Voronoi treemaps');
+  readonly covering = new Steps(MAX_TRIED, 'outlines and curves tried to find what insets cover');
   placed = 0;
   written = 0;
   styled = 0;
@@ -156,6 +163,11 @@ export class Drawing {
   /** The pairs of cells that Voronoi treemaps have compared. */
   get dividing(): Steps {
     return this.#tally.dividing;
+  }
+
+  /** The outlines and curves that insets have tried. */
+  get covering(): Steps {
+    return this.#tally.covering;
   }
 
   get labels(): string[] {

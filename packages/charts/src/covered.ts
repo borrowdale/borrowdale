@@ -1,11 +1,11 @@
 // Finds what a box drawn over a chart would hide from its reader: marks, labels, and the parts that a drawing notes.
 import { Budget, type Point, type SketchPath } from '@borrowdale/core';
-import { readPath } from '@borrowdale/core/internal';
+import { readPath, type Curve } from '@borrowdale/core/internal';
 import { textBounds } from '@borrowdale/text';
+import type { Steps } from './drawing.js';
 import type { Rect } from './frame.js';
 import { hasArea, overlaps } from './label-room.js';
 import { unknownNode } from './nodes.js';
-import { polygonContains } from './polygon.js';
 import type { ChartNode } from './types.js';
 
 /** Whether something drawn has a part in a box. */
@@ -19,29 +19,29 @@ export interface Visible {
   touches: Touches;
 }
 
-// How near a curve the lines are that stand for it, in user units: far less than a stroke is wide.
+// How near a curve the line is that stands for a part of it, in user units: far less than a stroke is wide.
 const FLATNESS = 0.1;
 
 /**
  * What these nodes show that has to stay in sight: marks, labels, and what `noted` names. The rest of a drawing is
  * there to read those by: gridlines, the lines and ticks of axes, tracks, and annotations across the whole plot. Every path is
- * read once, when a box is first tried, for any number of boxes.
+ * read once, when a box is first tried, for any number of boxes. What each box tries of it is counted in `tried`.
  */
-export function visibleIn(nodes: readonly ChartNode[], noted: ReadonlyMap<ChartNode, string>): Visible[] {
+export function visibleIn(nodes: readonly ChartNode[], noted: ReadonlyMap<ChartNode, string>, tried: Steps): Visible[] {
   return nodes.flatMap((node): Visible[] => {
     const name = noted.get(node);
-    if (name !== undefined) return [{ kind: 'noted', name, touches: touching(node) }];
+    if (name !== undefined) return [{ kind: 'noted', name, touches: touching(node, tried) }];
     switch (node.kind) {
       case 'mark':
-        return [{ kind: 'mark', name: node.title, touches: touching(node) }];
+        return [{ kind: 'mark', name: node.title, touches: touching(node, tried) }];
       case 'image':
-        return [{ kind: 'mark', name: node.asset, touches: touching(node) }];
+        return [{ kind: 'mark', name: node.asset, touches: touching(node, tried) }];
       case 'text':
-        return [{ kind: 'label', name: node.text.text, touches: touching(node) }];
+        return [{ kind: 'label', name: node.text.text, touches: touching(node, tried) }];
       case 'group':
-        return visibleIn(node.nodes, noted).map((one) => ({ ...one, touches: movedBy(node, one.touches) }));
+        return visibleIn(node.nodes, noted, tried).map((one) => ({ ...one, touches: movedBy(node, one.touches) }));
       case 'clip':
-        return visibleIn(node.nodes, noted).map((one) => ({ ...one, touches: cutTo(node, one.touches) }));
+        return visibleIn(node.nodes, noted, tried).map((one) => ({ ...one, touches: cutTo(node, one.touches) }));
       case 'sketch':
       case 'gradient':
         return [];
@@ -51,21 +51,21 @@ export function visibleIn(nodes: readonly ChartNode[], noted: ReadonlyMap<ChartN
   });
 }
 
-function touching(node: ChartNode): Touches {
+function touching(node: ChartNode, tried: Steps): Touches {
   switch (node.kind) {
     case 'sketch':
     case 'gradient':
-      return anyOf(node.sketch.paths.map(pathTouching));
+      return anyOf(node.sketch.paths.map((path) => pathTouching(path, tried)));
     case 'text':
       return boxTouching(textBounds(node.text));
     case 'image':
       return boxTouching(node);
     case 'mark':
-      return anyOf(node.nodes.map(touching));
+      return anyOf(node.nodes.map((one) => touching(one, tried)));
     case 'group':
-      return movedBy(node, anyOf(node.nodes.map(touching)));
+      return movedBy(node, anyOf(node.nodes.map((one) => touching(one, tried))));
     case 'clip':
-      return cutTo(node, anyOf(node.nodes.map(touching)));
+      return cutTo(node, anyOf(node.nodes.map((one) => touching(one, tried))));
     default:
       return unknownNode(node);
   }
@@ -94,40 +94,94 @@ function cutTo({ box: window }: Extract<ChartNode, { kind: 'clip' }>, touches: T
 }
 
 /** Whether the stroke of a path runs through a box, or its fill lies in it. A dash counts as a whole line, and hatching as its strokes. */
-function pathTouching({ d, stroke, strokeWidth, fill, fillRule }: SketchPath): Touches {
-  const [stroked, filled] = [stroke !== 'none', fill !== 'none'];
+function pathTouching({ d, stroke, strokeWidth, fill, fillRule }: SketchPath, tried: Steps): Touches {
+  const [stroked, filled] = [stroke !== 'none' && strokeWidth > 0, fill !== 'none'];
   if (!stroked && !filled) return () => false;
-  const outlines = once(() => outlinesOf(d));
+  const outlines = once(() => outlinesOf(d, filled));
   const reach = stroked ? strokeWidth / 2 : 0;
   return ({ left, top, right, bottom }) => {
     const box: Rect = { left: left - reach, top: top - reach, right: right + reach, bottom: bottom + reach };
+    tried.take(outlines().length);
     const near = outlines().filter(({ extent }) => overlaps(extent, box));
-    if (near.some(({ points }) => runsThrough(points(), box, filled))) return true;
+    if (near.some(({ curves }) => runsThrough(curves(), box, tried))) return true;
     if (!filled) return false;
     // No edge runs through the box, so the fill holds all of it or nothing. Only the even-odd rule leaves holes: a circle
     // drawn with a wobble is filled from two outlines, one in the other, and is solid.
     const middle: Point = [(left + right) / 2, (top + bottom) / 2];
-    const around = near.filter(({ points }) => polygonContains(points(), middle)).length;
+    const around = near.filter(({ curves }) => runsAround(curves(), middle, tried)).length;
     return fillRule === 'evenodd' ? around % 2 === 1 : around > 0;
   };
 }
 
-/** One outline of a path: how far it reaches, and points on it close enough to stand for its curves. */
+/** One outline of a path: how far it reaches, and its curves. */
 interface Outline {
   extent: Rect;
-  points: () => readonly Point[];
+  curves: () => readonly Curve[];
 }
 
-function outlinesOf(d: string): Outline[] {
-  // What is read here was drawn within the limits of a drawing, so reading it needs none of its own.
-  const budget = new Budget(Number.MAX_SAFE_INTEGER);
-  return readPath(d, budget).map(({ extent: [left, right, top, bottom], flattened }) => ({ extent: { left, right, top, bottom }, points: once(() => flattened(FLATNESS)) }));
+/** The outlines of a path. That of a fill is closed, whether the path says so or not. */
+function outlinesOf(d: string, filled: boolean): Outline[] {
+  // Each path is read once, and what is read was drawn within the limits of a drawing: only what boxes try of it is counted.
+  return readPath(d, new Budget(Number.MAX_SAFE_INTEGER)).map(({ extent: [left, right, top, bottom], curves }) => ({
+    extent: { left, right, top, bottom },
+    curves: once(() => (filled ? closed(curves()) : curves())),
+  }));
 }
 
-/** Whether a line through these points has a part in the box. The outline of a fill is `closed`, whether the path says so or not. */
-function runsThrough(points: readonly Point[], box: Rect, closed: boolean): boolean {
-  if (points.length === 1 || closed) return points.some((point, i) => crosses(points.at(i - 1)!, point, box));
-  return points.some((point, i) => i > 0 && crosses(points[i - 1]!, point, box));
+function closed(curves: readonly Curve[]): readonly Curve[] {
+  const [start, end] = [curves[0]?.[0], curves.at(-1)?.[3]];
+  return start && end ? [...curves, [end, end, start, start]] : curves;
+}
+
+type Line = readonly [Point, Point];
+
+/**
+ * The lines that stand for a curve where it is `near` something, by the box round a part of it. Only there is it halved,
+ * until each part is as good as straight, and no line is kept: a long curve has thousands, and few of them matter to a box.
+ */
+function linesNear(curve: Curve, near: (round: Rect) => boolean, tried: Steps): Line[] {
+  tried.take(1);
+  if (!near(boxRound(curve))) return [];
+  const [start, , , end] = curve;
+  return isStraight(curve) ? [[start, end]] : halvesOf(curve).flatMap((half) => linesNear(half, near, tried));
+}
+
+/** The box round the ends and the control points of a curve, which holds all of it. */
+const boxRound = ([a, b, c, d]: Curve): Rect => ({
+  left: Math.min(a[0], b[0], c[0], d[0]), top: Math.min(a[1], b[1], c[1], d[1]), right: Math.max(a[0], b[0], c[0], d[0]), bottom: Math.max(a[1], b[1], c[1], d[1]),
+});
+
+/** Whether a curve is nowhere further than FLATNESS from the line between its ends: it is not, where neither control point is. */
+const isStraight = ([start, first, second, end]: Curve): boolean =>
+  distanceTo(first, start, end) <= FLATNESS && distanceTo(second, start, end) <= FLATNESS;
+
+/** How far a point is from the line between two others, which ends at them. */
+function distanceTo([x, y]: Point, [x0, y0]: Point, [x1, y1]: Point): number {
+  const [across, down] = [x1 - x0, y1 - y0];
+  const length = across * across + down * down;
+  const along = length === 0 ? 0 : Math.max(0, Math.min(1, ((x - x0) * across + (y - y0) * down) / length));
+  const [dx, dy] = [x - x0 - along * across, y - y0 - along * down];
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+/** The two halves of a curve, by de Casteljau's construction. */
+function halvesOf([a, b, c, d]: Curve): readonly [Curve, Curve] {
+  const between = ([x0, y0]: Point, [x1, y1]: Point): Point => [(x0 + x1) / 2, (y0 + y1) / 2];
+  const [ab, bc, cd] = [between(a, b), between(b, c), between(c, d)];
+  const [abc, bcd] = [between(ab, bc), between(bc, cd)];
+  const middle = between(abc, bcd);
+  return [[a, ab, abc, middle], [middle, bcd, cd, d]];
+}
+
+/** Whether curves have a part in the box. */
+const runsThrough = (curves: readonly Curve[], box: Rect, tried: Steps): boolean =>
+  curves.some((curve) => linesNear(curve, (round) => overlaps(round, box), tried).some(([start, end]) => crosses(start, end, box)));
+
+/** Whether closed curves run around a point: whether a line from it to the right meets them an odd number of times. */
+function runsAround(curves: readonly Curve[], [x, y]: Point, tried: Steps): boolean {
+  const met = curves.flatMap((curve) => linesNear(curve, ({ top, right, bottom }) => top <= y && bottom > y && right > x, tried))
+    .filter(([[x0, y0], [x1, y1]]) => y0 > y !== y1 > y && x < x1 + ((x0 - x1) * (y - y1)) / (y0 - y1));
+  return met.length % 2 === 1;
 }
 
 /** Whether the line between two points has a part in the box: what is left of it once it is cut at each edge. */

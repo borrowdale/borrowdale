@@ -78,7 +78,7 @@ export function drawContent({ drawing }: Stage, { path, title, head, finished, p
     nodes.unshift(drawing.text(drawing.fit(title, plot.right - plot.left, `${path}.title`), at));
   }
   drawing.push(...nodes);
-  return { path, finished, group, plot, visible: once(() => visibleIn(nodes, drawing.noted)) };
+  return { path, finished, group, plot, visible: once(() => visibleIn(nodes, drawing.noted, drawing.covering)) };
 }
 
 export const hundredths = (value: number): number => Math.round(value * 100) / 100;
