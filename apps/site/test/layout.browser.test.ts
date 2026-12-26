@@ -215,8 +215,9 @@ describe('the button of the family filter', () => {
   }, 30_000);
 
   // Shapes keep the dropdown, which shows a family from a link as an option: 32 letters at most, here the widest.
-  // Chromium widens the page unless the dropdown may get narrower; WebKit lets the name run past the dropdown
-  // unless the dropdown cuts it off.
+  // Chromium widens the page unless the dropdown may get narrower; WebKit counts a name that runs past the
+  // dropdown into the page's width unless the dropdown contains its own painting. Hiding the dropdown's overflow
+  // is enough for WebKit on macOS and not on Linux.
   it.each(['chromium', 'webkit'] as const)(
     'keeps the page as wide with the longest family a link may ask for in a dropdown, in %s',
     async (engine) => {

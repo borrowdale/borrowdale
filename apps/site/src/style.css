@@ -743,11 +743,12 @@ footer > span {
   color: #65705e;
 }
 /* A link can ask for a family by a long name, which the dropdown then has as an option: the
-   dropdown gets narrower for it, not the page wider, and cuts the name off at its own edge, which
-   WebKit would let it run past. */
+   dropdown gets narrower for it, not the page wider, and keeps the name's painting inside its own
+   box. WebKit otherwise counts the part of the name that runs past the dropdown into the page's
+   width, and on Linux it does so even when the dropdown hides its overflow. */
 .filter-row select {
   min-width: 0;
-  overflow: hidden;
+  contain: paint;
 }
 .search {
   display: flex;
