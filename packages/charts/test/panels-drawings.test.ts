@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChartLayout, DrawingPanelSpec, LayoutPanelsOptions, PanelDrawing, PanelSpec } from '@borrowdale/charts';
+import type { ChartLayout, DrawingPanelSpec, InsetSpec, LayoutPanelsOptions, PanelDrawing, PanelSpec, PanelsSpec } from '@borrowdale/charts';
 import { InvalidChartError, layoutChart, layoutPanels, toSvgChart } from '@borrowdale/charts';
 import { handFont } from '../../text/test/support/hand-font.js';
 import { placedAs, texts } from './support/layout.js';
@@ -142,6 +142,12 @@ const noLayouts = [
 ];
 const layingWith = (drawings: unknown) => () => layoutPanels({ width: 600, height: 400, panels: [tea] }, { drawings } as LayoutPanelsOptions);
 
+// Each fails the typecheck of the tests if the types let a chart's field stand beside a drawing.
+// @ts-expect-error: a drawing brings its own series.
+const SERIES_BESIDE: PanelsSpec['panels'][number] = { drawing: 'tea', ...pie };
+// @ts-expect-error: and its own legend.
+const LEGEND_BESIDE: InsetSpec = { drawing: 'tea', legend: 'none' };
+
 const mistakes: { what: string; panels: unknown[]; drawings?: Drawings; path: string; problem: string }[] = [
   { what: 'a name that the caller does not have', panels: [{ drawing: 'coffee' }], drawings: teas, path: 'panels[0].drawing', problem: 'is "coffee", which is not in the drawings that layoutPanels was given' },
   { what: 'a name when the caller has no drawings', panels: [tea], path: 'panels[0].drawing', problem: 'is "tea", which is not in the drawings that layoutPanels was given' },
@@ -149,8 +155,8 @@ const mistakes: { what: string; panels: unknown[]; drawings?: Drawings; path: st
   { what: 'a name in an inset that the caller does not have', panels: [{ ...linePanel('A'), insets: [{ ...half, drawing: 'coffee' }] }], drawings: teas, path: 'panels[0].insets[0].drawing', problem: 'is "coffee", which is not in the drawings that layoutPanels was given' },
   { what: 'a drawing in a panel and in its inset', panels: [{ ...tea, insets: [{ ...half, ...tea }] }], drawings: teas, path: 'panels[0].insets[0].drawing', problem: 'is "tea", as panels[0].drawing is: each drawing stands in one place' },
   { what: 'a name that is no text', panels: [{ drawing: 7 }], path: 'panels[0].drawing', problem: 'must be a string of at most 100 characters, got 7' },
-  { what: 'series beside a drawing', panels: [{ ...tea, ...pie }], drawings: teas, path: 'panels[0].series', problem: 'is not allowed beside drawing: a finished drawing brings its own' },
-  { what: 'a legend beside a drawing', panels: [{ ...tea, legend: 'none' }], drawings: teas, path: 'panels[0].legend', problem: 'is not allowed beside drawing: a finished drawing brings its own' },
+  { what: 'series beside a drawing', panels: [SERIES_BESIDE], drawings: teas, path: 'panels[0].series', problem: 'is not allowed beside drawing: a finished drawing brings its own' },
+  { what: 'a legend beside a drawing in an inset', panels: [{ ...linePanel('A'), insets: [LEGEND_BESIDE] }], drawings: teas, path: 'panels[0].insets[0].legend', problem: 'is not allowed beside drawing: a finished drawing brings its own' },
   { what: 'a style beside a drawing', panels: [{ ...tea, style: {} }], drawings: teas, path: 'panels[0].style', problem: 'is not allowed beside drawing: a finished drawing brings its own' },
   { what: 'a mistake in the spec of the drawing', panels: [linePanel('A'), { ...tea, column: 1 }], drawings: { tea: wrongAxis }, path: 'panels[1].drawing', problem: 'is "tea", which cannot be drawn: axes.x.step must be a number above 0 and at most 1e15, got -1' },
 ];

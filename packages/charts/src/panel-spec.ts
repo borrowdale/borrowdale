@@ -24,10 +24,12 @@ interface ChartInFigure extends Pick<ChartSpec, 'axes' | 'annotations' | 'colorA
   legend?: 'none' | undefined;
   /** As a chart's `style`, over the figure's. */
   style?: SketchStyle | undefined;
+  /** Only a finished drawing has a name. */
+  drawing?: undefined;
 }
 
-/** A finished drawing that is part of a figure, such as a map. It brings its own legend, colours and style. */
-interface DrawingInFigure {
+/** A finished drawing that is part of a figure, such as a map. It brings its own legend, colours and style, so that no field of a chart but the title goes beside it. */
+interface DrawingInFigure extends Partial<Record<Exclude<keyof ChartInFigure, 'title' | 'drawing'>, undefined>> {
   /** Its name in the `drawings` of `layoutPanels`, whose function draws it. Each drawing stands in one place of a figure. */
   drawing: string;
   /** Written above it, in the size of the figure's labels, and cut short to its width. */
@@ -46,7 +48,7 @@ interface InsetPlace {
   bottom?: number | undefined;
   /**
    * Whether it may hide marks, labels and annotations: `refuse` makes that an error, and `hide` allows it. Gridlines, the
-   * lines of axes, and annotations across the whole plot are never missed. Defaults to `refuse` over a chart, and to `hide` over
+   * lines of axes, and annotations across the whole plot do not count, as they run on beside it. Defaults to `refuse` over a chart, and to `hide` over
    * a finished drawing, whose data the figure cannot tell from the rest of it: there `refuse` finds marks and texts only.
    */
   covered?: 'refuse' | 'hide' | undefined;
