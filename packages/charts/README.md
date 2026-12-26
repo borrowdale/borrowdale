@@ -1474,7 +1474,8 @@ change in any release.
 
 `layoutPanels` lays out a figure: 1 to 100 charts in a grid, each in a panel of its own. The plots of the panels in a
 column, the areas inside their axes, start and end at the same x, and those in a row at the same y, whatever room their
-labels take. It takes the same `{ font }` as `layoutChart`, and returns a layout for the same three renderers.
+labels take. It takes the same `{ font }` as `layoutChart`, and `{ drawings }` for
+[finished drawings](#finished-drawings-in-a-figure) such as maps, and returns a layout for the same three renderers.
 
 ```js
 import { layoutPanels, toSvgChart } from '@borrowdale/charts';
@@ -1515,13 +1516,14 @@ and one entry in the legend.
 | Option | Default | |
 |---|---|---|
 | `width`, `height`, `title`, `legend`, `seed`, `fontSize`, `style` | as for a chart | for the whole figure: a panel takes no `width`, `height`, `seed` or `fontSize` of its own |
-| `panels` | required | 1 to 100 panels, as below |
+| `panels` | required | 1 to 100 panels, as below, with their [insets](#insets) counted |
 | `columns`, `rows` | equal shares, for as many as the panels use | how the room left for the plots is divided between the columns, or the rows: 1 to 100 numbers, each 0.000001 to 1,000,000. With `rows: [3, 1]` the plots above are three times as high. A panel past the last one is an error |
 | `gap` | 12 | the room between two panels, 0 to 1,000 units |
 | `share` | none | `x`: `column` or `all`; `y`: `row` or `all`; `color`: `all`; see [shared scales](#shared-scales) |
 
 A panel is a chart's `axes`, `annotations`, `colorAxis`, `series` and `style`, with these options of its own. Its `style`
-lies over the figure's. Any chart can be a panel; one without x and y axes, such as a pie, fills its cells.
+lies over the figure's. Any chart can be a panel; one without x and y axes, such as a pie, fills its cells. A panel can
+also hold a [finished drawing](#finished-drawings-in-a-figure), such as a map, in place of a chart.
 
 | Option of a panel | Default | |
 |---|---|---|
@@ -1529,6 +1531,8 @@ lies over the figure's. Any chart can be a panel; one without x and y axes, such
 | `columnSpan`, `rowSpan` | 1 | how many columns and rows it takes |
 | `title` | none | written above its plot, in the size of its labels, and cut short to the width of the plot |
 | `legend` | its names are listed | only `none`: keeps its names out of the figure's legend, unless another panel lists them; its colour scale stays in it |
+| `insets` | none | charts and finished drawings that stand on its plot; see [insets](#insets) |
+| `drawing` | none | the name of a [finished drawing](#finished-drawings-in-a-figure), in place of a chart |
 
 Two panels in one cell are an error, and an empty cell is not. A panel's strokes also depend on its place, so that
 similar panels do not wobble alike; the panel at column 0, row 0 has the figure's `seed`.
@@ -1570,23 +1574,129 @@ different ones are an error, as is a `style` whose `stroke` or `fill` for a name
 pairs are for the whole figure. A word cloud writes a name in the text colour of the same hue, and there are seven of those:
 a name of a word cloud that comes after the figure's first seven names without a `color` needs one.
 
+### Insets
+
+An inset stands on the plot of a panel: a close-up in an empty corner, or a small chart that adds a second view. It is
+given as a panel is, without a place in the grid and without insets of its own, and says how much of the plot stays free
+beside it. To put one on a single chart, make that chart the only panel of a figure:
+
+```js
+import { layoutPanels, toSvgChart } from '@borrowdale/charts';
+import { excalifontFiles } from '@borrowdale/text/excalifont-files';
+
+const visits = [40, 42, 41, 44, 43, 47, 46, 49, 52, 51, 58, 70, 91, 88, 97].map((count, day) => [day + 1, count]);
+const figure = layoutPanels({
+  width: 640,
+  height: 400,
+  title: 'Visits to a shop, day by day (illustrative)',
+  legend: 'none',
+  panels: [
+    {
+      axes: { x: { type: 'linear', title: 'Day' }, y: { type: 'linear', title: 'Visits' } },
+      series: [{ type: 'xyLine', name: 'Visits', data: visits }],
+      insets: [
+        {
+          right: 0.45,
+          bottom: 0.45,
+          title: 'The last five days',
+          axes: { x: { type: 'linear' }, y: { type: 'linear' } },
+          series: [{ type: 'xyLine', name: 'Visits', symbol: 'circle', data: visits.slice(-5) }],
+        },
+      ],
+    },
+  ],
+});
+
+const svg = toSvgChart(figure, { fontFiles: excalifontFiles });
+```
+
+| Option of an inset | Default | |
+|---|---|---|
+| `left`, `right`, `top`, `bottom` | 0.03 | the room kept free on that side, as a share of the plot's width or height, 0 to 1. Two of them put it in a corner: `{ right: 0.45, bottom: 0.45 }` is at the top left. Opposite sides must add up to less than 1. On a panel without x and y axes they are shares of its box |
+| `drawing` | none | the name of a [finished drawing](#finished-drawings-in-a-figure), in place of a chart |
+| `covered` | `refuse` on a chart, `hide` on a finished drawing | what happens when it covers something of the panel: `refuse` is an error, `hide` allows it |
+
+An inset stands on a white plate, which hides whatever is under it. **So an inset that covers data is an error**, which
+counts the marks and names one:
+
+```
+Invalid chart: panels[0].insets[0] covers 12 marks of panels[0], such as "A: 6, 15": move it, or allow it with covered: "hide"
+```
+
+Marks count, and so do labels, arrows, regions, the links of a tree, the bands of a gauge and the lines from a slice to its
+parts. The same parts of an earlier inset count too, and its title. Gridlines, the lines and ticks of axes, and `line` and
+`band` annotations may be covered, as they run on beside the inset, but not their labels, such as those along the rim of
+a gauge. An inset as wide or as high as the plot can hide the whole of a `line` or a `band` without an error: keep some
+room free beside it, or give a `line` a `label`, which it may not cover.
+
+A finished drawing is not checked unless you set `refuse`: every region of a map is a mark, and the figure cannot tell
+which of them matter. `refuse` finds the marks and the texts of a finished drawing, and none of its arrows, regions,
+links, bands or lines to parts.
+
+The x and y scales of an inset are its own, whatever `share` says. With `share.color` it is on the colour scale of the
+panels, so values of its own beyond theirs change the colours of all.
+
+A name has one colour in the panels and the insets, and a `color` that an inset gives it holds in the panels too. An inset
+changes the colour of no other name of the panels. The names that only insets have take their colours after those of all
+panels, in the order of the insets. And a name of a panel that only an inset gives a `color` still counts among the 28
+names of the palette, and among the seven of word clouds. The names of an inset stand in the legend, unless it has
+`legend: 'none'`.
+
+### Finished drawings in a figure
+
+A panel or an inset can hold a drawing that a function of yours lays out, such as a map of
+[`@borrowdale/geo`](../geo/README.md#a-map-in-a-figure), where a complete example is. The spec names the drawing with
+`drawing: 'north'` in place of `series`, and `drawings` in the options is a `Map` that has the function by that name:
+`new Map([['north', (box) => layoutMap({ ...map, ...box })]])`. Beside `drawing` go only a `title`, the options of its
+place and, in a panel, `insets`.
+
+Only the figure knows how much room a panel has, so each function is called once with a box, and returns a layout of
+exactly that size:
+
+| Field of the box | |
+|---|---|
+| `width`, `height` | the room that a plot has there, and 8 units more on each side: the padding that every chart and map keeps at its edges. So a drawing that fills its size inside that padding lines up with the plots beside it, above it and below it. A map keeps its proportions, in the middle of its room: it reaches the edges that cut the globe off, as most maps of a few countries do, and a map of the world leaves room free. A title or a legend of its own takes room from it: give the title to the panel |
+| `fontSize` | that of the figure |
+| `seed` | a number, from the figure's `seed` and the place of the drawing |
+
+All four are fields of a chart's and of a map's spec, and the box will have no others, so that spreading it into a spec
+replaces nothing else.
+
+**A finished drawing keeps its own legend, colours and `style`.** The `style` of the figure does not reach it, and a chart's
+fields, `legend` and `style` beside `drawing` are an error. The figure does not know which names a drawing shows, so the
+same name can have one colour there and another in a chart: give both the same `color`, or the same `colorAxis`. Each
+drawing stands in one place of a figure, so that a spec cannot multiply the work that your functions do. It has the limits
+of the function that draws it, beside those of the figure.
+
+A drawing that the options do not have, and a mistake in the spec of one, are errors at its place, such as
+`panels[1].drawing`. A layout of another size, or in another font than the figure's, and anything but a layout is a plain
+`Error`: that is a mistake of the code, not of the spec.
+
 ### Limits of a figure
 
-All panels of a figure together have these limits of one chart: 100,000 data points; the budgets of drawing work, of
-placing words, of dividing Voronoi treemaps, of filling in fields and of tracing contours; and the most data labels,
-text, and colours and dashes. About 5,000 dots of any size use up the drawing work. The axes of all panels list at most
-10,000 categories and ticks together, as measuring their labels is work that no budget sees: 100 panels with 10,000
-labels of 100 characters were laid out within 0.6 seconds of processor time in Node 24. The ticks that a `step` makes
-count too, on x and y axes that show their labels.
+All panels and insets of a figure together have these limits of one chart: 100,000 data points; the budgets of drawing
+work, of placing words, of dividing Voronoi treemaps, of filling in fields and of tracing contours; and the most data
+labels, text, and colours and dashes. About 5,000 dots of any size use up the drawing work. The axes of all panels and
+insets list at most 10,000 categories and ticks together, as measuring their labels is work that no budget sees: 100
+panels with 10,000 labels of 100 characters were laid out within 0.6 seconds of processor time in Node 24. The ticks that
+a `step` makes count too, on x and y axes that show their labels.
 
 The networks of a figure have at most 7,500 nodes together, as many as 25 of the largest: how a network is laid out is
 work that no budget sees either, up to 0.7 milliseconds a node in Node 24, however the nodes are joined.
 
-The other [limits of a chart](#errors-and-limits) hold for each panel, such as 100 series, 300 words and 300 nodes of a
+The other [limits of a chart](#errors-and-limits) hold for each panel and inset, such as 100 series, 300 words and 300 nodes of a
 network. A figure can use up several limits at once, and so take longer than any one chart: the slowest found, which
 fills in, traces and divides as much as it may beside a word cloud, 25 networks and 71 timelines of 1,000 ticks, took 14
-seconds of processor time in Node 24, where the slowest chart took 5 to 6. If you draw figures from people you do not
-trust, limit the number of panels too.
+seconds of processor time in Node 24, where the slowest chart took 5 to 6.
+
+Finding what insets cover has a limit too, which no single chart needs: 30,000,000 outlines and curves tried. Each inset
+tries those of its panel and of the insets before it, and a curve that comes near it again for each part that the curve is
+halved into. Past the limit a figure throws `Drawing too complex (more than 30000000 outlines and curves tried to find what insets cover)`. With 99
+insets, a line of 99,000 points stays below it, unless most of it runs slantwise past the insets. In Node 24 the search
+took about 0.4 seconds of processor time over 3,000 dots, 0.7 over a line of 50,000 points, 1.4 over one of 99,000, and
+1.7 until the limit stopped it. `covered: 'hide'` leaves it out.
+
+If you draw figures from people you do not trust, limit the number of panels and insets too.
 
 ## Rendering
 
@@ -1640,8 +1750,8 @@ Each of these is an `InvalidChartError`, exported by the package, with the place
 (`series[2].data[5]`) and the rest of the message as `problem`. The class and `path` are stable; the
 wording of `problem`, and of every other message, is for people and can change in any release, so do
 not match on it in code. In a figure of several charts, the place of anything in a panel starts with
-the panel (`panels[1].series[2].data[5]`), and a panel too small for its parts is itself the place
-(`panels[1]`). A second place in the message that names no panel, such as `axes.x.categories`, is in
+the panel (`panels[1].series[2].data[5]`), or with the inset (`panels[1].insets[0].series[2]`), and a panel or an inset
+too small for its parts is itself the place (`panels[1]`). A second place in the message that names no panel, such as `axes.x.categories`, is in
 that same panel. A chart too small for its parts has no single place in the spec, so its `path` is
 `''`, as is a legend too wide for its row where the spec leaves `legend` out:
 
@@ -2050,9 +2160,11 @@ contour map of the fells around Borrowdale, isobars over a temperature raster, c
 of the nearest value from the same 70 samples, the density of the Palmer penguins by species, arrows
 showing how a pendulum's angle and speed change, the same fells as spikes, wind barbs along the pressure
 as a low passes Boston, and a garden plan with a hole for its pond.
-`packages/charts/test/golden/panels.json` holds 5 figures of several charts, rendered by
+`packages/charts/test/golden/panels.json` holds 6 figures of several charts, rendered by
 `node apps/examples/panels.mjs`: prices over volume and an oscillator, a scatter with histograms along its
-edges, a scatterplot matrix, cities on one scale, and an overview that marks its detail.
+edges, a scatterplot matrix, cities on one scale, an overview that marks its detail, and a line with a
+close-up of its last years in an inset. The same command renders the 2 figures with maps of
+`packages/geo/test/golden/panels.json`: a map beside bars, and a chart with a globe that shows where.
 
 | Chart | Preparation and composition |
 |---|---|

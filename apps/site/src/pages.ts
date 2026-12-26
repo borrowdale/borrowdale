@@ -2,7 +2,8 @@ import type { ChartSpec } from '@borrowdale/charts';
 import { chart, chartSpec, shapeSvg, fixedShapeSvg, scribble, patternSvg, escape, decorative } from './drawing';
 // Every drawing on these pages is ornament: the text beside it carries the meaning.
 const ornament = (...args: Parameters<typeof shapeSvg>) => decorative(shapeSvg(...args));
-import { gallery, galleryState, examples, codeBlock, chartCode } from './gallery';
+import { gallery, galleryState, examples, codeBlock, chartCode, categoryInfo, type Category } from './gallery';
+import { loadCountries } from './map-examples';
 // The dashboards and their datasets are most of the site's code, so they load only on the pages that
 // show them: call loadDashboards before rendering one.
 let dashboardsModule: typeof import('./dashboards') | undefined;
@@ -11,6 +12,12 @@ export async function loadDashboards() {
 }
 export const loadedDashboards = () => dashboardsModule;
 export const isDashboard = (r: string) => ['world', 'climate', 'earthquakes'].includes(r);
+// What a page is drawn from, where not every page needs it. The maps, and the figures that hold some, open without the
+// country map when it cannot be loaded: the few that draw it say so.
+export async function loadData(r: string, category: Category) {
+  if (isDashboard(r)) await loadDashboards();
+  if (r === 'gallery' && categoryInfo[category].countries) await loadCountries().catch(() => undefined);
+}
 function dashboards() {
   if (!dashboardsModule) throw new Error('Call loadDashboards() before rendering a dashboard.');
   return dashboardsModule;

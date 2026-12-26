@@ -4,7 +4,7 @@ import { InvalidChartError } from './read.js';
 
 /** Where a panel's chart comes from in the spec. */
 export interface PanelSource {
-  /** The panel's place: `panels[2]`. */
+  /** The place of the panel or the inset: `panels[2]` or `panels[2].insets[0]`. */
   path: string;
   /**
    * Where the spec gives the options that are not the chart's alone, by where the chart has them: those of an axis or
@@ -42,8 +42,8 @@ export function inPanel<T>({ path, origins, figure: { width, height } }: PanelSo
   }
 }
 
-/** The panel of a place in a figure's spec: `panels[2]` of `panels[2].axes.x.min`. */
-const panelOf = (place: string): string => place.slice(0, place.indexOf('.'));
+/** The panel or inset of a place in a figure's spec: `panels[2]` of `panels[2].axes.x.min`, and none of an option of the figure. */
+const panelOf = (place: string): string => /^panels\[\d+\](?:\.insets\[\d+\])?/.exec(place)?.[0] ?? '';
 
 /** A text of the spec as a message quotes it, with the quotes inside it escaped, or its beginning where a long message is cut. */
 const QUOTED = /("(?:[^"\\]|\\.)*(?:"|\\?…$))/;

@@ -40,8 +40,6 @@ export type {
   LinearGradient,
   Marker,
   NumberFormat,
-  PanelSpec,
-  PanelsSpec,
   PieSeries,
   PieSlice,
   PolarAreaSeries,
@@ -79,6 +77,7 @@ export type {
   VoronoiSeries,
 } from './types.js';
 
+export type { DrawingBox, DrawingPanelSpec, InsetSpec, LayoutPanelsOptions, PanelDrawing, PanelSpec, PanelsSpec } from './panel-spec.js';
 export type { ChartImage, ChartRenderOptions } from './images.js';
 
 export type { DistributionSeries, HistogramSeries, MarketSeries, RelationshipSeries } from './statistics/types.js';

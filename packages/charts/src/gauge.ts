@@ -96,7 +96,7 @@ export function layoutGauge(drawing: Drawing, chart: CheckedGaugeChart, rect: Re
 
   drawing.push(drawing.outline(arc(radius, first, last), grid, ['track']));
   bands.forEach((band, i) => {
-    drawing.push(drawing.shape(arc(radius, band.from, band.to), solid(band.color), ['band', i]));
+    drawing.note(`axes.angle.bands[${i}]`, drawing.shape(arc(radius, band.from, band.to), solid(band.color), ['band', i]));
   });
 
   if (!axis.hidden) {

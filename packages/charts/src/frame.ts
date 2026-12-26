@@ -21,6 +21,9 @@ export interface Rect {
   bottom: number;
 }
 
+/** The sides of a box, by its edges. */
+export const SIDES = ['left', 'right', 'top', 'bottom'] as const satisfies readonly (keyof Rect)[];
+
 /** A circle, by its centre and radius: a Venn diagram's sets, a packed hierarchy's nodes. */
 export interface Circle {
   x: number;

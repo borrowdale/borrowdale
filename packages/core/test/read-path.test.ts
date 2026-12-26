@@ -16,7 +16,14 @@ describe('readPath', () => {
   });
 
   it('gives the ends of its segments and the control points between them', () => {
-    expect(read('M0 0 H10 C10 5 5 10 0 10 Z M1 1').map(({ corners }) => corners)).toEqual([[[0, 0], [10, 0], [10, 5], [5, 10], [0, 10]], [[1, 1]]]);
+    expect(read('M0 0 H10 C10 5 5 10 0 10 Z M1 1').map(({ corners }) => corners())).toEqual([[[0, 0], [10, 0], [10, 5], [5, 10], [0, 10]], [[1, 1]]]);
+  });
+
+  it('gives its curves, and its lines as curves with their control points at their ends', () => {
+    expect(read('M0 0 H10 C10 5 5 10 0 10 Z M1 1').map(({ curves }) => curves())).toEqual([
+      [[[0, 0], [0, 0], [10, 0], [10, 0]], [[10, 0], [10, 5], [5, 10], [0, 10]], [[0, 10], [0, 10], [0, 0], [0, 0]]],
+      [],
+    ]);
   });
 
   it('draws curves as lines that stay within a distance of them', () => {

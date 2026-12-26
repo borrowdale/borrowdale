@@ -155,7 +155,8 @@ function layoutPieOfPie(
   // A slice that is the whole pie has no edges: the lines join its top and foot.
   const [top, foot] = slice.value === sum ? [edge(0), edge(180)] : [edge(drawn.from), edge(drawn.to)];
   const partReach = PART_RADIUS * radius;
-  drawing.push(
+  drawing.note(
+    `the lines to the parts of ${show(slice.name)}`,
     drawing.outline({ kind: 'line', x1: top[0], y1: top[1], x2: partCenter[0], y2: middle - partReach }, { stroke: GRID }, [pie.name, 'connector', 0]),
     drawing.outline({ kind: 'line', x1: foot[0], y1: foot[1], x2: partCenter[0], y2: middle + partReach }, { stroke: GRID }, [pie.name, 'connector', 1]),
   );

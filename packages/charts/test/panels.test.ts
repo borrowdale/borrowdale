@@ -6,7 +6,7 @@ import { layoutPanels } from '../src/panels.js';
 import type { ChartNode } from '../src/types.js';
 import { handFont } from '../../text/test/support/hand-font.js';
 import { markPaths, placedAs, placedTexts, pointsOnCurves, texts } from './support/layout.js';
-import { barPanel, EXACT, figure, groupsOf, labelled, layingPanels, linear, linePanel, panelsOf, plotsOf, strokesOf } from './support/panels.js';
+import { barPanel, EXACT, figure, groupsOf, labelled, layingPanels, linear, linePanel, panelsOf, pie, plotsOf, strokesOf } from './support/panels.js';
 
 const sessions = Array.from({ length: 30 }, (_, i) => i);
 const closes = sessions.map((i) => 1200 + 8 * i - (i % 4) * 11);
@@ -31,7 +31,6 @@ const cities = ['Oslo', 'Paris', 'Madrid', 'Vienna', 'Athens'].map((title, i): P
   ({ column: i % 3, row: Math.floor(i / 3), title, ...barPanel('Rain', months, [i + 1, 5, 9 - i]) }));
 const cityFigure = figure(cities, { share: { x: 'all', y: 'all' } });
 
-const pie: PanelSpec = { series: [{ type: 'pie', name: 'Share', data: [{ name: 'Tea', value: 3 }, { name: 'Milk', value: 1 }] }] };
 const spokes: PanelSpec = { axes: { angle: { type: 'band', categories: ['North', 'East', 'South'] }, radius: linear() }, series: [{ type: 'radar', name: 'R', data: [1, 2, 3] }] };
 const words: PanelSpec = { series: [{ type: 'wordCloud', name: 'Words', data: [{ name: 'leaf', value: 9, group: 'Tea' }, { name: 'bean', value: 5, group: 'Coffee' }] }] };
 
@@ -351,10 +350,10 @@ describe('a name', () => {
     expect(slices).toEqual(['#56b4e9', '#e69f00']);
   });
 
-  it('takes in every panel the colour that one of them gives it', () => {
+  it('takes in every panel the colour that one of them gives it, and then none of the palette', () => {
     const red: PanelSpec = { row: 1, axes: { x: linear(), y: linear() }, series: [{ type: 'xyLine', name: 'Rain', color: '#c00000', data: [[0, 1], [1, 2]] }] };
 
-    expect(strokesOf(figure([linePanel('Rain'), red]))).toEqual([['#c00000'], ['#c00000']]);
+    expect(strokesOf(figure([linePanel('Rain'), red, { column: 1, ...linePanel('Wind') }]))).toEqual([['#c00000'], ['#c00000'], ['#e69f00']]);
   });
 
   it('is written in a word cloud in the text colour of its hue', () => {

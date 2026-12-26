@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 describe('gallery coverage and actual rendering', () => {
-  it.each([['shapes', 'rectangle/outline/a'], ['patterns', 'lines/a'], ['maps', 'island-coast']])('re-sketches %s fixtures and keeps their editable code in sync', (category, name) => {
+  it.each([['shapes', 'rectangle/outline/a'], ['patterns', 'lines/a'], ['maps', 'island-coast'], ['panels', 'map-beside-bars']])('re-sketches %s fixtures and keeps their editable code in sync', (category, name) => {
     const shape = examples.find((example) => example.category === category && example.name === name)!;
     const beforePreview = shape.render('svg');
     const beforeCode = executeExample(shape.code());

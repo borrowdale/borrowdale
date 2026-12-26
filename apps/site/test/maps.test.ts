@@ -2,8 +2,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import corpus from '../../../packages/geo/test/golden/corpus.json';
 import { docs } from '../src/documents';
 import { findExample } from '../src/editor';
-import { examples, galleryState } from '../src/gallery';
-import { loadCountries, mapCode, mapExamples } from '../src/map-examples';
+import { mapCode } from '../src/example-code';
+import { categories, examples, galleryState } from '../src/gallery';
+import { loadCountries, mapExamples } from '../src/map-examples';
 import { metadata } from '../src/metadata';
 import { pageHtml } from '../src/pages';
 
@@ -14,10 +15,14 @@ afterEach(() => {
   Object.assign(galleryState, initialGallery);
 });
 
-const maps = examples.filter((example) => example.category === 'maps');
+const inGroup = (entries: typeof examples, category: string) => entries.filter((entry) => entry.category === category);
+const drawn = (entries: typeof examples) => entries.map((entry) => entry.render('svg'));
+const maps = inGroup(examples, 'maps');
+const withoutMaps = categories.filter((category) => category !== 'maps' && category !== 'panels');
 const names = corpus.map(({ name }) => name);
 const listed = maps.map(({ name }) => name);
-const example = (name: string) => maps.find((entry) => entry.name === name)!;
+const named = <Entry extends { name: string }>(entries: readonly Entry[], name: string): Entry => entries.find((entry) => entry.name === name)!;
+const example = (name: string) => named(maps, name);
 const cards = (page: string) => [...page.matchAll(/class="example-card" href="([^"]+)"/g)].map((match) => match[1]);
 const ofCountries = mapExamples.filter(({ map }) => map === 'countries');
 const countryBorders = [...new Set(ofCountries.map(({ spec }) => spec.borders))];
@@ -81,6 +86,38 @@ describe('maps in the playground', () => {
     const { mapSpec } = await import('../src/map-examples');
 
     expect(() => mapSpec(ofCountries[0]!)).toThrow('The country map did not load. Reload the page to try again.');
+  });
+
+  // Before the figure is laid out: on a canvas that is too late to say more than that it failed.
+  it('says so in place of a figure with such a map too, and leaves the other figures alone', async () => {
+    vi.resetModules();
+    const { drawingsOf, panelExamples } = await import('../src/panel-examples');
+
+    expect(() => drawingsOf(named(panelExamples, 'map-beside-bars'))).toThrow('The country map did not load. Reload the page to try again.');
+    expect(() => drawingsOf(named(panelExamples, 'stock-panels'))).not.toThrow();
+  });
+
+  it.each(categories)('has all that the %s are drawn from once their page has loaded it', async (category) => {
+    vi.resetModules();
+    const [gallery, { loadData }] = [await import('../src/gallery'), await import('../src/pages')];
+    await loadData('gallery', category);
+
+    expect(() => drawn(inGroup(gallery.examples, category))).not.toThrow();
+  });
+
+  it.each([['home', 'maps'], ...withoutMaps.map((category) => ['gallery', category] as const)] as const)('leaves the country map out of the page %s with the %s', async (page, category) => {
+    vi.resetModules();
+    const [{ countryMap }, { loadData }] = [await import('../src/map-examples'), await import('../src/pages')];
+    await loadData(page, category);
+
+    expect(countryMap).toThrow('The country map did not load.');
+  });
+
+  it.each(['panels', 'maps'] as const)('has an example among the %s that cannot be drawn without it', async (category) => {
+    vi.resetModules();
+    const gallery = await import('../src/gallery');
+
+    expect(() => drawn(inGroup(gallery.examples, category))).toThrow('The country map did not load.');
   });
 
   it('finds maps by the type of their series, as it finds charts', () => {

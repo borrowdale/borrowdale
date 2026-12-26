@@ -361,6 +361,66 @@ a map of the globe, and names are written on the regions by default.
 - **From an SVG file,** take the `d` of its paths. A `transform` on a path or round it is not read: have the drawing
   program apply it first.
 
+## A map in a figure
+
+[`layoutPanels`](../charts/README.md#several-charts-in-one-figure) of `@borrowdale/charts` draws several charts as one
+figure, and a map can be one of them. The spec names the map, and a function lays it out in the size that the figure has
+for it. Install `@borrowdale/charts` too, in the same version as this package:
+
+```sh
+npm install @borrowdale/charts @borrowdale/geo @borrowdale/text
+```
+
+```js
+import { writeFileSync } from 'node:fs';
+import { layoutPanels, toSvgChart } from '@borrowdale/charts';
+import { layoutMap } from '@borrowdale/geo';
+import { countries } from '@borrowdale/geo/countries-110m';
+import { excalifontFiles } from '@borrowdale/text/excalifont-files';
+
+// Life expectancy at birth in years, 2024: World Bank, World Development Indicators (CC BY 4.0).
+const years = [['EST', 'Estonia', 79.3], ['LTU', 'Lithuania', 77.2], ['LVA', 'Latvia', 76.4]];
+const baltic = {
+  map: countries,
+  borders: 'coast',
+  fit: { west: 20, south: 53.5, east: 29, north: 60 },
+  projection: { type: 'conicEqualArea', rotate: [-24, 0], parallels: [55, 59] },
+  colorAxis: { type: 'linear', title: 'Years' },
+  series: [{ type: 'choropleth', name: 'Life expectancy', data: years.map(([id, , value]) => [id, value]) }],
+};
+
+const figure = layoutPanels(
+  {
+    width: 760,
+    height: 420,
+    title: 'Life expectancy at birth, 2024',
+    legend: 'none',
+    panels: [
+      { drawing: 'baltic' },
+      {
+        column: 1,
+        axes: {
+          x: { type: 'linear', title: 'Years' },
+          y: { type: 'band', categories: years.map(([, name]) => name) },
+        },
+        series: [{ type: 'bar', name: 'Years', data: years.map(([, , value]) => value), dataLabels: true }],
+      },
+    ],
+  },
+  { drawings: new Map([['baltic', (box) => layoutMap({ ...baltic, ...box })]]) },
+);
+writeFileSync('baltic.svg', toSvgChart(figure, { fontFiles: excalifontFiles }));
+```
+
+Save it as an ES module (`baltic.mjs`) and run it like the first example. It writes `baltic.svg`, a map beside three
+bars. The box that the function gets holds `width`, `height`, `fontSize` and `seed`. The map keeps its proportions, in the
+middle of its room. Where the room cuts the globe off, as here, it lines up with the chart beside it, but a title or a
+legend of its own takes room from it: this one starts lower than the bars, under its legend. It keeps its own colours,
+legend and `style` too; [finished drawings in a figure](../charts/README.md#finished-drawings-in-a-figure) has the rules.
+
+A map can also stand on a chart, as a globe that shows where its numbers are from: name it in one of the panel's
+[insets](../charts/README.md#insets). And a chart can stand on a map: give the panel that holds the map an inset.
+
 ## Errors and limits
 
 Every problem in a spec throws `InvalidChartError`, the error charts throw, with the place in the spec as its

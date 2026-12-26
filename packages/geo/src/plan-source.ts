@@ -26,7 +26,7 @@ const stepOver = ([left, right, top, bottom]: Extent): number => Math.max(right 
 const ringRound = (places: readonly LonLat[], step: number): Ring | undefined => openRing([...places, places[0]!], (ring) => onOneLine(ring, step));
 
 /** Whether an outline has anything inside it, as a line, or one there and back, does not. */
-const encloses = ({ corners, extent }: PathOutline): boolean => ringRound(corners, stepOver(extent)) !== undefined;
+const encloses = ({ corners, extent }: PathOutline): boolean => ringRound(corners(), stepOver(extent)) !== undefined;
 
 /**
  * The regions of the plan at `path`, whose places are across and down in its own units. `size` is that of the drawing,

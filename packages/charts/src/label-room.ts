@@ -53,11 +53,13 @@ export class LabelRoom {
   }
 }
 
-function hasArea(box: Rect): boolean {
+/** Whether a box has any area. */
+export function hasArea(box: Rect): boolean {
   return box.right > box.left && box.bottom > box.top;
 }
 
-function overlaps(a: Rect, b: Rect): boolean {
+/** Whether two boxes share some area. */
+export function overlaps(a: Rect, b: Rect): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 

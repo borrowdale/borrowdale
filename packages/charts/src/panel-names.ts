@@ -1,16 +1,16 @@
 // The names a figure of several charts shows, each in one colour in every panel.
-import type { CheckedPanel } from './check-panels.js';
+import type { PanelChart } from './check-panels.js';
 import { BY_VALUE_PAINT, LEGEND_PALETTES, listedEntries, type ListedEntry, type PaintedEntry } from './layout.js';
 import { ownPaint, pairAt, type Paint } from './palette.js';
 import { fail, show } from './read.js';
 
 /** An entry of one panel, with its places as the figure's spec has them. */
 interface PanelEntry extends ListedEntry {
-  panel: CheckedPanel;
+  panel: PanelChart;
 }
 
-/** The entries of each panel, painted: a name takes the next colour where it first appears, and keeps it in every panel. */
-export function paintNames(panels: readonly CheckedPanel[]): PaintedEntry[][] {
+/** The entries of each chart, painted: a name takes the next colour where it first appears, and keeps it in every panel. */
+export function paintNames(panels: readonly PanelChart[]): Map<PanelChart, PaintedEntry[]> {
   const listed = panels.map((panel) => listedEntries(panel.chart).map((entry): PanelEntry => ({
     ...entry, panel, path: `${panel.path}.${entry.path}`, colorPath: `${panel.path}.${entry.colorPath}`, style: { ...panel.chart.style, ...entry.style },
   })));
@@ -22,8 +22,20 @@ export function paintNames(panels: readonly CheckedPanel[]): PaintedEntry[][] {
     else named.set(entry.name, [entry]);
   }
   let next = 0;
-  const given = new Map([...named].map(([name, entries]) => [name, colorOf(entries) ?? next++]));
-  return listed.map((entries) => entries.map((entry) => ({ ...entry, paint: entry.byValue ? BY_VALUE_PAINT : paintOf(entry, given.get(entry.name)!) })));
+  const given = new Map([...named].map(([name, entries]) => {
+    const place = takesPlace(entries) ? next++ : undefined;
+    return [name, colorOf(entries) ?? place!];
+  }));
+  return new Map(panels.map((panel, i) => [panel, listed[i]!.map((entry) => ({ ...entry, paint: entry.byValue ? BY_VALUE_PAINT : paintOf(entry, given.get(entry.name)!) }))]));
+}
+
+/**
+ * Whether a name takes a colour of the palette: where no panel gives it one, or no inset where only insets have it. A name
+ * of a panel that only an inset gives a colour takes one too, unused, so that the names after it keep theirs.
+ */
+function takesPlace(entries: readonly PanelEntry[]): boolean {
+  const inPanels = entries.filter(({ panel }) => !panel.inset);
+  return (inPanels.length > 0 ? inPanels : entries).every(({ color }) => color === undefined);
 }
 
 /** A name's own colour, or the pair at its place in the palette that the panel draws in: a word cloud's has the same hues, as text. */

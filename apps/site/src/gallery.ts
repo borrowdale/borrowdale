@@ -9,11 +9,11 @@ import type { Shape, SketchOptions } from '@borrowdale/core';
 import type { ChartSpec, ChordLinks, ContourDisplay, StackBaseline, VectorDisplay, VoronoiDisplay } from '@borrowdale/charts';
 import type { LayoutTextOptions } from '@borrowdale/text';
 import type { PatternOptions } from '@borrowdale/fills';
-import { axisOf } from './data-table';
+import { axisOf, chartsIn } from './data-table';
 import { examplePath } from './routing';
-import { patternCode, recipeCode, shapeCode, specCode, textCode } from './example-code';
-import { layingOf, mapCode, mapExamples, mapSpec } from './map-examples';
-import { panelExamples } from './panel-examples';
+import { figureCode, mapCode, patternCode, recipeCode, shapeCode, specCode, textCode } from './example-code';
+import { layingOf, mapExamples, mapSpec } from './map-examples';
+import { drawingsOf, panelExamples } from './panel-examples';
 import { chart, map, panels, shapeSvg, textSvg, patternSvg, scribble, escape, seed } from './drawing';
 type CategoryInfo = {
   /** The heading of the group, on its tab and in the index. */
@@ -24,16 +24,18 @@ type CategoryInfo = {
   described: string;
   /** Whether it is drawn by toSvgChart, and so on a canvas too. */
   canvas: boolean;
+  /** Whether some of it draws the country map, which has to be loaded first. */
+  countries: boolean;
 };
 /** The groups of the collection, in the order of their tabs. */
 export const categoryInfo = {
-  charts: { label: 'Charts', kind: 'Chart', described: 'charts', canvas: true },
-  panels: { label: 'Several panels', kind: 'Multi-panel', described: 'multi-panel', canvas: true },
-  maps: { label: 'Maps', kind: 'Map', described: 'maps', canvas: true },
-  shapes: { label: 'Shapes', kind: 'Shape', described: 'shapes', canvas: false },
-  text: { label: 'Text', kind: 'Text', described: 'text', canvas: false },
-  patterns: { label: 'Patterns', kind: 'Pattern', described: 'patterns', canvas: false },
-  components: { label: 'Components', kind: 'UI recipe', described: 'components', canvas: false },
+  charts: { label: 'Charts', kind: 'Chart', described: 'charts', canvas: true, countries: false },
+  panels: { label: 'Several panels', kind: 'Multi-panel', described: 'multi-panel', canvas: true, countries: true },
+  maps: { label: 'Maps', kind: 'Map', described: 'maps', canvas: true, countries: true },
+  shapes: { label: 'Shapes', kind: 'Shape', described: 'shapes', canvas: false, countries: false },
+  text: { label: 'Text', kind: 'Text', described: 'text', canvas: false, countries: false },
+  patterns: { label: 'Patterns', kind: 'Pattern', described: 'patterns', canvas: false, countries: false },
+  components: { label: 'Components', kind: 'UI recipe', described: 'components', canvas: false, countries: false },
 } satisfies Record<string, CategoryInfo>;
 export type Category = keyof typeof categoryInfo;
 export const categories = Object.keys(categoryInfo) as Category[];
@@ -42,6 +44,8 @@ export type Example = {
   category: Category;
   tag: string;
   families?: string[];
+  /** What the search finds it by, beside its name, its tag and its families. */
+  words?: string;
   render: (renderer: 'svg' | 'canvas') => string;
   /** Its code in the playground, which draws what `render` does. */
   code: () => string;
@@ -213,14 +217,19 @@ const charts: Example[] = chartExamples.map((e) => ({
   render: (renderer) => chart(e.spec, renderer, e.images),
   code: () => specCode(e.spec, e.images),
 }));
-const severalCharts: Example[] = panelExamples.map(({ name, spec }) => ({
-  name,
-  category: 'panels',
-  tag: `${spec.panels.length} charts`,
-  families: [...new Set(spec.panels.flatMap((panel) => panel.series.map((s) => s.type)))],
-  render: (renderer) => panels(spec, renderer),
-  code: () => specCode(spec),
-}));
+const counted = (count: number, what: string): string[] => (count === 0 ? [] : [count === 1 ? what : `${count} ${what}s`]);
+const severalCharts: Example[] = panelExamples.map((e) => {
+  const maps = Object.values(e.drawings ?? {});
+  return {
+    name: e.name,
+    category: 'panels',
+    tag: [...counted(chartsIn(e.spec).length, 'chart'), ...counted(maps.length, 'map')].join(' + '),
+    families: [...new Set([...chartsIn(e.spec), ...maps].flatMap(({ series = [] }) => series.map((s) => s.type)))],
+    words: e.spec.panels.some(({ insets = [] }) => insets.length > 0) ? 'insets' : '',
+    render: (renderer) => panels(e.spec, renderer, drawingsOf(e)),
+    code: () => figureCode(e),
+  };
+});
 const maps: Example[] = mapExamples.map((e) => ({
   name: e.name,
   category: 'maps',
@@ -337,7 +346,7 @@ export function gallery() {
     (x) =>
       x.category === state.category &&
       (state.tag === 'all' || (x.families ?? [x.tag]).includes(state.tag)) &&
-      `${x.name} ${x.tag} ${x.families?.join(' ') ?? ''}`.toLowerCase().includes(state.search.toLowerCase()),
+      `${x.name} ${x.tag} ${x.families?.join(' ') ?? ''} ${x.words ?? ''}`.toLowerCase().includes(state.search.toLowerCase()),
   );
   const pages = Math.max(1, Math.ceil(filtered.length / 12));
   state.page = Math.min(state.page, pages - 1);

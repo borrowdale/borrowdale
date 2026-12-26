@@ -1,5 +1,5 @@
 import { applyMetadata } from './metadata';
-import { pageHtml, route as resolveRoute, loadDashboards, loadedDashboards, isDashboard } from './pages';
+import { pageHtml, route as resolveRoute, loadData, loadedDashboards } from './pages';
 import { legacyPath, localPath, siteUrl, scrollToFragment } from './routing';
 import { findStory } from './stories';
 import { storyState, storyViewId } from './story-page';
@@ -11,7 +11,6 @@ import { excalifontFiles } from '@borrowdale/text/excalifont-files';
 import { escape, hydrateDrawings, reseed, download, textSvg, seed } from './drawing';
 import { galleryState, categories, codeBlock, type Category } from './gallery';
 import { forgetLoading, isLatest } from './latest';
-import { loadCountries } from './map-examples';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 // Prerendered pages link the font stylesheet; only the development server needs it added here.
 if (!document.querySelector('link[data-font-css]')) {
@@ -97,12 +96,6 @@ function render() {
     bindEditor();
   }
 }
-// What a page is drawn from, where not every page needs it. The maps open without the country map when it
-// cannot be loaded: the few that draw it say so.
-async function loadData(category: Category) {
-  if (isDashboard(route())) await loadDashboards();
-  if (route() === 'gallery' && category === 'maps') await loadCountries().catch(() => undefined);
-}
 function bind() {
   document.getElementById('resketch')!.onclick = () => {
     reseed();
@@ -113,7 +106,7 @@ function bind() {
     (b) =>
       (b.onclick = async () => {
         const category = b.dataset.category as Category;
-        if (!(await isLatest(loadData(category)))) return;
+        if (!(await isLatest(loadData(route(), category)))) return;
         galleryState.category = category;
         galleryState.tag = 'all';
         galleryState.page = 0;
@@ -214,7 +207,7 @@ async function navigate(fromHistory = false): Promise<boolean> {
   // Back and Forward keep the gallery as the reader left it; only a followed link or a fresh load picks
   // the category from the URL.
   const category = fromHistory ? undefined : categories.find((name) => name === params.get('category'));
-  if (!(await isLatest(loadData(category ?? galleryState.category)))) return false;
+  if (!(await isLatest(loadData(route(), category ?? galleryState.category)))) return false;
   if (category) {
     galleryState.category = category;
     galleryState.tag = 'all';

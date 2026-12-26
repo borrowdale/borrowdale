@@ -4,7 +4,7 @@ import { fitText, layoutText, measureText, textBounds, type LayoutTextOptions } 
 import type { CheckedChartBase } from './chart-base.js';
 import { INK } from './palette.js';
 import { fail } from './read.js';
-import type { ChartNode } from './types.js';
+import type { ChartLayout, ChartNode } from './types.js';
 import { rectangle, type Rect } from './frame.js';
 
 // Bounds the stroke engine's work for a whole chart or figure: twice what one `sketch` call may do. Measured,
@@ -51,6 +51,12 @@ const MAX_FILLED = 9_000_000;
  * what one chart can take, of 2,000 nodes with at most 100 to a parent, divided twice in each of 50 rounds.
  */
 const MAX_COMPARED = 20_000_000;
+/**
+ * The most outlines and curves that insets try to find what they cover, each counted again for every inset, and a
+ * curve that comes near one again for every part it is halved into. The drawing budget lets a figure have some 200,000
+ * outlines, which 99 insets try 20 million times. Only lines that pass near many insets take much more.
+ */
+const MAX_TRIED = 30_000_000;
 
 /** Distances from a point, in each direction. */
 export interface Extent {
@@ -104,11 +110,13 @@ class Tally {
   readonly tracing = new Steps(MAX_TRACED, 'cells traced for contours');
   readonly filling = new Steps(MAX_FILLED, 'places filled in from samples');
   readonly dividing = new Steps(MAX_COMPARED, 'pairs of cells compared for Voronoi treemaps');
+  readonly covering = new Steps(MAX_TRIED, 'outlines and curves tried to find what insets cover');
   placed = 0;
   written = 0;
   styled = 0;
   readonly labels = new Set<string>();
   readonly missing = new Set<string>();
+  readonly noted = new Map<ChartNode, string>();
   // Measurements by their text and options: layout measures an axis' labels more than once as it
   // fits the plot.
   readonly widths = new Map<string, number>();
@@ -131,6 +139,12 @@ export class Drawing {
     return new Drawing(chart, this.#tally);
   }
 
+  /** Takes over the labels of a finished drawing: the fonts that a figure needs are found from the labels it has. */
+  adopt({ labels, missing }: Pick<ChartLayout, 'labels' | 'missing'>): void {
+    labels.forEach((label) => this.#tally.labels.add(label));
+    missing.forEach((character) => this.#tally.missing.add(character));
+  }
+
   /** The steps that placing words has taken. */
   get placing(): Steps {
     return this.#tally.placing;
@@ -151,12 +165,22 @@ export class Drawing {
     return this.#tally.dividing;
   }
 
+  /** The outlines and curves that insets have tried. */
+  get covering(): Steps {
+    return this.#tally.covering;
+  }
+
   get labels(): string[] {
     return [...this.#tally.labels];
   }
 
   get missing(): string[] {
     return [...this.#tally.missing];
+  }
+
+  /** What each node that `note` pushed is called, for every chart of the figure. */
+  get noted(): ReadonlyMap<ChartNode, string> {
+    return this.#tally.noted;
   }
 
   /** The chart's font size: text is written at it unless given another. */
@@ -335,6 +359,12 @@ export class Drawing {
 
   push(...nodes: ChartNode[]): void {
     this.nodes.push(...nodes);
+  }
+
+  /** Pushes nodes that say something of a place on their own, without being a mark or a label: an inset may not cover them unasked. */
+  note(name: string, ...nodes: ChartNode[]): void {
+    this.push(...nodes);
+    nodes.forEach((node) => this.#tally.noted.set(node, name));
   }
 
   /** Path data `d` scaled to fit, keeping its proportions, centred in the box; the work counts against this drawing. */
