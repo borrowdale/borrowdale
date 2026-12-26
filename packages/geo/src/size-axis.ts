@@ -1,4 +1,4 @@
-// How sizes become bubbles or spikes: one scale for the whole map, and what the legend shows of it.
+// How sizes become bubbles, spikes or pies: one scale for the whole map, and what the legend shows of it.
 import {
   aSeries, fail, fields, formatValue, INK, MAX_NAME, number, readNumberFormat, START, text, writesExactly, type Drawing, type Extent, type Fields, type LegendItem,
 } from '@borrowdale/charts/internal';
@@ -36,7 +36,7 @@ const SPIKE: Form = {
   shape: ([x, y], height) => ({ kind: 'polygon', points: [[x - HALF_FOOT, y], [x, y - height], [x + HALF_FOOT, y]] }),
 };
 /** The form of the marks of each type. A `Record`, so a type added without its form fails to compile. */
-export const FORMS: Readonly<Record<PlaceSeriesType, Form>> = { points: ROUND, bubble: ROUND, spike: SPIKE };
+export const FORMS: Readonly<Record<PlaceSeriesType, Form>> = { points: ROUND, bubble: ROUND, spike: SPIKE, pie: ROUND };
 
 /** The scale of a map's sizes. */
 export interface CheckedSizeAxis extends Sizes {

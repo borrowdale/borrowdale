@@ -143,7 +143,7 @@ describe('a legend of sizes', () => {
 
 describe('a size axis', () => {
   it.each([
-    ['without a series of sizes', [{ type: 'points', name: 'P', data: [] }], {}, 'sizeAxis needs a series with sizes: bubble, spike'],
+    ['without a series of sizes', [{ type: 'points', name: 'P', data: [] }], {}, 'sizeAxis needs a series with sizes: bubble, spike, or pie with an area of total'],
     ['with an unknown key', [sized('bubble', [1])], { max: 5 }, 'sizeAxis has an unknown key, "max"'],
     ['with too small a largest mark', [sized('bubble', [1])], { largest: 3 }, 'sizeAxis.largest must be a number from 4 to 400, got 3'],
     ['with a title that is none', [sized('bubble', [1])], { title: 5 }, 'sizeAxis.title must be'],
