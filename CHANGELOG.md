@@ -9,6 +9,27 @@ The five packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.21.0
+
+Published on 26 December 2026:
+
+- **`@borrowdale/charts`:** a chart on another, and a map beside one. A panel of `layoutPanels` takes `insets`,
+  such as a close-up in an empty corner. An inset that would hide marks or labels is an error that counts them,
+  unless it has `covered: 'hide'`. A panel or an inset can also hold a drawing that a function of yours lays
+  out, such as a map of `@borrowdale/geo`: the spec names it with `drawing`, and the new option `drawings` has
+  the function. In TypeScript the `series` of a panel can now be `undefined`, so ask with `if (panel.series)`
+  before you read it. The clip paths of an SVG are named by their place, so that two SVG strings on one page
+  no longer cut each other.
+- **`@borrowdale/geo`:** the place of a name or a value on a region of many positions is found faster. A
+  region drawn with 100,000 positions took up to 3 seconds more with a name than without, and now takes about
+  half a second more at most.
+- **`@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version changes, but for a
+  function in core that only the other packages use.
+
+Every chart and map 0.20.0 drew is drawn as before. The website's playground has three new examples: a
+close-up of the rise in global temperature, a map of life expectancy beside bars, and the life expectancy of
+Brazil with a globe that shows where it is.
+
 ## 0.20.0
 
 Published on 25 December 2026:
