@@ -40,6 +40,17 @@ describe('what covers a region', () => {
     expect(pond(label)).toBe(expected);
   });
 
+  // On a box from 40 to 60 both ways. The box round each of these areas shares ground with it.
+  it.each<[string, Point[], boolean]>([
+    ['that cuts a corner off it', [[30, 55], [55, 30], [30, 30]], true],
+    ['that runs across it, with no corner inside', [[30, 48], [70, 52], [70, 54], [30, 50]], true],
+    ['that lies inside it, off its middle', [[54, 54], [57, 54], [55, 57]], true],
+    ['that passes a corner by', [[30, 49], [49, 30], [30, 30]], false],
+    ['whose edge runs through a corner, and no farther', [[30, 50], [50, 30], [30, 30]], false],
+  ])('is an area at a slant %s', (_, area, expected) => {
+    expect(onLawn([[area]])(box(40, 40, 60, 60))).toBe(expected);
+  });
+
   it('is each area of a region of several, and each part of an area', () => {
     const areas = onLawn([[ring(0, 0, 5, 5)], [ring(20, 40, 80, 60)]]);
     const parts = onLawn([[ring(0, 0, 5, 5), ring(20, 40, 80, 60)]]);

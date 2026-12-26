@@ -1,8 +1,12 @@
 import '../../core/test/support/forbid-unportable-calls.js';
 import { describe, expect, it } from 'vitest';
+import { Drawing } from '@borrowdale/charts/internal';
 import type { Point } from '@borrowdale/core';
 import { layoutMap, type ChartLayout, type GeoJson, type MapSpec } from '@borrowdale/geo';
-import { reaches } from '../src/region-labels.js';
+import { excalifont } from '@borrowdale/text';
+import { coversOf } from '../src/covers.js';
+import { regionLabel } from '../src/region-labels.js';
+import type { Rings } from '../src/rings.js';
 import { fills, reach, shapes, textsOn, titles, written } from './support/layout.js';
 import { box, mapOf, ROW, square } from './support/squares.js';
 
@@ -41,6 +45,21 @@ const TWO_AREAS = mapOf({ type: 'Feature', id: 's', properties: { name: 'Name' }
 
 /** A region of two triangles that meet at a corner, drawn as one ring: it runs round one of them each way. */
 const bowTie = (...ring: Point[]) => mapOf({ type: 'Feature', id: 's', properties: { name: 'Tie' }, geometry: { type: 'Polygon', coordinates: [ring] } });
+
+const newDrawing = () => new Drawing({ seed: '1', font: excalifont, fontSize: 12, style: {} });
+/** The middle of a name on an area of the drawing, on which others are drawn later. */
+const middleOn = (area: Rings, ...later: Rings[]) =>
+  regionLabel(newDrawing(), [area], 'Name', WHITE, [], coversOf([[area], ...later.map((one) => [one])])(0)).flatMap((node) => (node.kind === 'text' ? [node.text.pivot] : []));
+// A ring that runs to and fro along one line, from corner to corner of its box: nothing is inside it, and every row of
+// places tried has some left that no edge reaches.
+const SLANTED = Array.from({ length: 1000 }, (_, i): Point => (i % 2 ? [i / 100, 1000 - i / 100] : [1000 - i / 100, i / 100]));
+/** How often the numbers of each position are read, on average, to find that a name has no room on a region: `NaN` where it has. */
+function readsOfEach(ring: Point[]): number {
+  let reads = 0;
+  const counting = <T extends object>(list: T): T => new Proxy(list, { get: (whole, key) => { reads += /^\d+$/.test(String(key)) ? 1 : 0; return Reflect.get(whole, key); } });
+  const label = regionLabel(newDrawing(), [[counting(ring.map(counting))]], 'Name', undefined, []);
+  return label.length === 0 ? reads / ring.length : NaN;
+}
 
 describe('names on regions', () => {
   it('are left out by default', () => {
@@ -98,6 +117,17 @@ describe('names on regions', () => {
     expect(titles(layout)).toEqual(['A name far longer than the square it belongs to is wide, by a good deal']);
   });
 
+  // Some 500 places are tried, in 23 rows, and the region is gone over once for each row and a few times more. Holding each
+  // place against every edge took 3 s on a region of 100,000 positions.
+  it('are looked for without going over the region for each place', () => {
+    expect(readsOfEach(SLANTED)).toBeLessThan(600);
+  });
+
+  // A strip from top to bottom, right of the middle, over the end of a name written there.
+  it('keep clear of what lies on any part of the region', () => {
+    expect(middleOn([[[0, 0], [200, 0], [200, 100], [0, 100]]], [[[110, 0], [120, 0], [120, 100], [110, 100]]])).toEqual([[91.67, 50]]);
+  });
+
   it('add the characters the font lacks to those the layout lists', () => {
     const tokyo = mapOf(square('t', '東京', [0, 0, 30, 30]));
 
@@ -148,23 +178,5 @@ describe('the colour of what is written', () => {
 
     expect(platesOf(layout)).toHaveLength(plates);
     expect(inksOf(layout)).toEqual([INK, INK, INK]);
-  });
-});
-
-describe('reaches', () => {
-  const ROOM = { left: 10, right: 20, top: 10, bottom: 20 };
-
-  it.each<[string, Point[], boolean]>([
-    ['one side of it', [[0, 0], [12, 12], [0, 30]], true],
-    ['two sides of it, with no corner inside', [[0, 15], [30, 15], [15, 40]], true],
-    ['a corner of it', [[5, 12], [15, 25], [0, 40]], true],
-    ['nothing of it, though inside', [[14, 14], [16, 14], [15, 16]], true],
-    ['none of it, round it', [[0, 0], [30, 0], [30, 30], [0, 30]], false],
-    ['none of it, beside it', [[21, 0], [30, 15], [21, 30]], false],
-    ['one side of it, along it', [[10, 0], [10, 30], [0, 15]], true],
-    ['none of it, past a corner', [[0, 25], [5, 40], [12, 40]], false],
-    ['none of it, through a corner', [[0, 20], [20, 0], [0, 0]], false],
-  ])('tells a ring that crosses %s', (_, ring, expected) => {
-    expect(reaches(ring, ROOM)).toBe(expected);
   });
 });

@@ -1,7 +1,7 @@
 // What lies on the regions of a map: those as large as their size can reach over one another, and a label has to keep
 // clear of all that is drawn after its own region.
 import type { Point } from '@borrowdale/core';
-import { reaches } from './region-labels.js';
+import { reachesInto } from './clip-rectangle.js';
 import { extentOf, isWithin, type Rings } from './rings.js';
 import type { Frame } from './shapes.js';
 import { Tried } from './tried.js';
@@ -34,3 +34,14 @@ export function coversOf(drawn: readonly (readonly Rings[])[]): (nth: number) =>
 
 /** Whether two boxes share more than an edge. */
 const meet = (a: Frame, b: Frame): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+/** Whether an edge of `ring` reaches into `box`, from outside or wholly within it. */
+function reaches(ring: readonly Point[], box: Frame): boolean {
+  return ring.some((end, i) => {
+    const start = ring.at(i - 1)!;
+    // Most edges lie beyond one side, which is far cheaper to tell than where they come in.
+    if (Math.max(start[0], end[0]) < box.left || Math.min(start[0], end[0]) > box.right) return false;
+    if (Math.max(start[1], end[1]) < box.top || Math.min(start[1], end[1]) > box.bottom) return false;
+    return reachesInto(start, end, box);
+  });
+}
