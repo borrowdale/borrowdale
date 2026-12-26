@@ -3,6 +3,7 @@ import type { InsetSpec, PanelsSpec } from '@borrowdale/charts';
 import figures from '../../../packages/charts/test/golden/panels.json';
 import mapFigures from '../../../packages/geo/test/golden/panels.json';
 import { chartsIn, dataRows, dataTable } from '../src/data-table';
+import { panels } from '../src/drawing';
 import { findExample } from '../src/editor';
 import { examples, galleryState } from '../src/gallery';
 import { loadCountries } from '../src/map-examples';
@@ -59,6 +60,10 @@ describe('figures of several charts in the playground', () => {
     expect(findExample('/playground/panels/stock-panels/')?.name).toBe('stock-panels');
     expect(metadata('/playground/panels/stock-panels/').title).toBe('Stock panels · Multi-panel example — BorrowdaleJS');
     expect(pageHtml('/playground/panels/stock-panels/')).toContain('← BACK TO SEVERAL PANELS');
+  });
+
+  it('has a name on Canvas without a title', () => {
+    expect(panels(shops, 'canvas')).toMatch(/^<canvas id="chart-\d+" width="800" height="600" role="img" aria-label="Preview of several charts">/);
   });
 
   it('is a group of the collection, in SVG and on Canvas', () => {
