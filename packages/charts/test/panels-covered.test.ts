@@ -49,6 +49,7 @@ const missed: { what: string; panel: PanelSpec; insets?: InsetSpec[]; problem: s
   { what: 'a bar that ends there', panel: tall, problem: 'covers the mark "B, b: 9" of panels[0]' },
   { what: 'a fill whose edges are all elsewhere', panel: under, insets: [{ left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, ...pie }], problem: 'covers the mark "F" of panels[0]' },
   { what: 'an arrow', panel: annotated({ type: 'arrow', from: [1, 1], to: [7, 7] }), problem: 'covers annotations[0] of panels[0]' },
+  { what: 'the head of an arrow, beside its line', panel: annotated({ type: 'arrow', from: [4.95, 1], to: [4.95, 8] }), problem: 'covers annotations[0] of panels[0]' },
   { what: 'a region', panel: annotated({ type: 'label', at: [2, 2], text: 'Low' }, { type: 'region', from: [1, 1], to: [6, 6] }), problem: 'covers annotations[1] of panels[0]' },
   { what: 'an annotation that is text', panel: annotated({ type: 'label', at: [7, 7], text: 'Peak' }), problem: 'covers the label "Peak" of panels[0]' },
   { what: 'the label of a line across the plot', panel: annotated({ type: 'line', axis: 'y', value: 8, label: 'Target' }), problem: 'covers the label "Target" of panels[0]' },
@@ -91,6 +92,10 @@ describe('an inset', () => {
 
     expect(layingPanels([points([1, 1]), { column: 1, ...points([1, 1], [7, 7]), insets }], { width: 800 })).toThrow(
       new InvalidChartError('panels[1].insets[1]', `covers the mark "A: 7, 7" of panels[1]${HINT}`));
+  });
+
+  it('may cover a finished drawing that is an inset too', () => {
+    expect(laying(points([1, 1]), [{ ...topRight, drawing: 'pie' }, { left: 0.6, right: 0.1, top: 0.1, bottom: 0.6, ...pie }], pies)).not.toThrow();
   });
 
   it('covers a mark by the width of its stroke alone', () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChartLayout, InsetSpec, PanelSpec } from '@borrowdale/charts';
 import { InvalidChartError } from '@borrowdale/charts';
 import { markPaths, placedAs, placedTexts, texts } from './support/layout.js';
-import { askedOf, figure, groupsOf, layingPanels, linear, linePanel, nothing, panelsOf, pie, plotsOf, strokesOf } from './support/panels.js';
+import { askedOf, figure, groupsOf, headTexts, layingPanels, linear, linePanel, nothing, panelsOf, pie, plotAt, strokesOf } from './support/panels.js';
 
 // Most of these insets cover part of the line under them: what that takes is in panels-covered.test.ts.
 const corner = { right: 0.5, bottom: 0.5, covered: 'hide' } as const;
@@ -29,8 +29,6 @@ function edgesOf(d: string): Edges {
   const [xs, ys] = [numbers.filter((_, i) => i % 2 === 0), numbers.filter((_, i) => i % 2 === 1)];
   return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
 }
-/** The plot of a panel on axes, by its place among the panels and insets drawn. */
-const plotAt = (layout: ChartLayout, index: number) => plotsOf({ ...layout, nodes: [groupsOf(layout)[index]!] })[0]!;
 const kindsOf = ({ nodes }: ChartLayout) => nodes.map(({ kind }) => kind);
 /** The first text that starts like this. */
 const placedStarting = (layout: ChartLayout, start: string) => placedTexts(layout).find(({ text }) => text.startsWith(start));
@@ -75,8 +73,6 @@ const heat = (value: number): Pick<PanelSpec, 'axes' | 'series'> =>
 const gap: Pick<PanelSpec, 'axes' | 'series'> = { ...heat(5), series: [{ type: 'heatmap', name: 'H', data: [['a', 'c', 0], ['b', 'c', null]] }] };
 /** These cells in an inset, over others with the same colours. */
 const overHeat = (inset: Pick<PanelSpec, 'axes' | 'series'>) => figure([{ ...heat(10), insets: [{ ...corner, ...inset }] }], { share: { color: 'all' } });
-/** What a figure writes outside its panels and insets. */
-const headTexts = (layout: ChartLayout) => texts({ ...layout, nodes: layout.nodes.filter(({ kind }) => kind !== 'group') });
 const coloursOf = (layout: ChartLayout) => markPaths(layout).map(({ stroke, fill }) => [stroke, fill]);
 
 describe('an inset', () => {
@@ -132,11 +128,14 @@ describe('an inset', () => {
 
   it('has the colours of the panels with share.color', () => {
     const [, inset] = panelsOf(overHeat(heat(5)));
+    const [under, higher] = panelsOf(overHeat(heat(20)));
     const [, own] = panelsOf(figure([{ ...heat(10), insets: [{ ...corner, ...heat(5), colorAxis: { type: 'linear', title: 'Near' } }], colorAxis: { type: 'linear', title: 'Far' } }]));
     const [shared] = panelsOf(figure([heat(5), { column: 1, ...heat(10) }], { legend: 'none', share: { color: 'all' } }));
+    const [half, whole] = panelsOf(figure([heat(10), { column: 1, ...heat(20) }], { legend: 'none', share: { color: 'all' } }));
     const [alone] = panelsOf(figure([heat(5), { column: 1, ...heat(10) }], { legend: 'none' }));
 
     expect(coloursOf(inset!)).toEqual(coloursOf(shared!));
+    expect([under!, higher!].map(coloursOf)).toEqual([half!, whole!].map(coloursOf));
     expect(coloursOf(own!)).toEqual(coloursOf(alone!));
     expect(coloursOf(own!)).not.toEqual(coloursOf(inset!));
   });

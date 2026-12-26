@@ -3,10 +3,7 @@ import type { ChartLayout, DrawingPanelSpec, LayoutPanelsOptions, PanelDrawing, 
 import { InvalidChartError, layoutChart, layoutPanels, toSvgChart } from '@borrowdale/charts';
 import { handFont } from '../../text/test/support/hand-font.js';
 import { placedAs, texts } from './support/layout.js';
-import { askedOf, barPanel, drawnAs, figure, groupsOf, layingPanels, linear, linePanel, nothing, pie, plotsOf, strokesOf, type Drawings } from './support/panels.js';
-
-/** The plot of a panel on axes, by its place in the figure. */
-const plotAt = (layout: ChartLayout, index: number) => plotsOf({ ...layout, nodes: [groupsOf(layout)[index]!] })[0]!;
+import { askedOf, barPanel, drawnAs, figure, groupsOf, headTexts, layingPanels, linear, linePanel, nothing, pie, plotAt, strokesOf, type Drawings } from './support/panels.js';
 
 const tea: DrawingPanelSpec = { drawing: 'tea' };
 const milk: DrawingPanelSpec = { drawing: 'milk', column: 1 };
@@ -14,10 +11,10 @@ const milk: DrawingPanelSpec = { drawing: 'milk', column: 1 };
 const bars: PanelSpec = { column: 1, axes: { x: linear({ title: 'Years' }), y: { type: 'band', categories: ['Lithuania', 'Latvia'] } }, series: [{ type: 'bar', name: 'B', data: [3, 5] }] };
 
 const teas: Drawings = { tea: drawnAs(pie) };
+/** An inset on a corner of its panel, whatever it covers. */
+const half = { right: 0.5, bottom: 0.5, covered: 'hide' } as const;
 /** A finished drawing that is a figure of two charts itself. */
 const twoLines: PanelDrawing = (box) => layoutPanels({ ...box, panels: [linePanel('A'), { column: 1, ...linePanel('B') }] });
-/** What a figure writes outside its panels. */
-const headTexts = (layout: ChartLayout) => texts({ ...layout, nodes: layout.nodes.filter(({ kind }) => kind !== 'group') });
 
 describe('a finished drawing in a panel', () => {
   it('is drawn as its function draws it, in the size it is asked for', () => {
@@ -84,6 +81,12 @@ describe('a finished drawing in a panel', () => {
     expect(new Set([first!.seed, second!.seed, other!.seed]).size).toBe(3);
   });
 
+  it('gets strokes of its own in each inset, of every panel', () => {
+    const asked = askedOf([{ ...linePanel('A'), insets: [{ ...tea, ...half }, { drawing: 'milk', ...half }] }, { column: 1, ...linePanel('B'), insets: [{ drawing: 'juice', ...half }] }], ['tea', 'milk', 'juice']);
+
+    expect(new Set(asked.map(({ seed }) => seed)).size).toBe(3);
+  });
+
   // A seed that is made longer by the place of a panel would be past what a chart takes.
   it('gets a seed that a chart takes, however long that of the figure is', () => {
     expect(layingPanels([tea, milk], { seed: 's'.repeat(100) }, { ...teas, milk: drawnAs(pie) })).not.toThrow();
@@ -109,7 +112,12 @@ describe('a finished drawing in a panel', () => {
   });
 
   it('can be a figure of several charts itself', () => {
-    expect(toSvgChart(figure([tea, bars], {}, { tea: twoLines }))).toContain('<svg');
+    const [box] = askedOf([tea, bars], ['tea']);
+    const layout = figure([tea, bars], {}, { tea: twoLines });
+
+    expect(groupsOf(layout)[0]!.nodes).toEqual(twoLines(box!).nodes);
+    // The drawing, its two charts, and the bars beside it.
+    expect(toSvgChart(layout).match(/<g transform="translate\(/g)).toHaveLength(4);
   });
 });
 
@@ -138,6 +146,8 @@ const mistakes: { what: string; panels: unknown[]; drawings?: Drawings; path: st
   { what: 'a name that the caller does not have', panels: [{ drawing: 'coffee' }], drawings: teas, path: 'panels[0].drawing', problem: 'is "coffee", which is not in the drawings that layoutPanels was given' },
   { what: 'a name when the caller has no drawings', panels: [tea], path: 'panels[0].drawing', problem: 'is "tea", which is not in the drawings that layoutPanels was given' },
   { what: 'a drawing in two places', panels: [tea, { ...tea, column: 1 }], drawings: teas, path: 'panels[1].drawing', problem: 'is "tea", as panels[0].drawing is: each drawing stands in one place' },
+  { what: 'a name in an inset that the caller does not have', panels: [{ ...linePanel('A'), insets: [{ ...half, drawing: 'coffee' }] }], drawings: teas, path: 'panels[0].insets[0].drawing', problem: 'is "coffee", which is not in the drawings that layoutPanels was given' },
+  { what: 'a drawing in a panel and in its inset', panels: [{ ...tea, insets: [{ ...half, ...tea }] }], drawings: teas, path: 'panels[0].insets[0].drawing', problem: 'is "tea", as panels[0].drawing is: each drawing stands in one place' },
   { what: 'a name that is no text', panels: [{ drawing: 7 }], path: 'panels[0].drawing', problem: 'must be a string of at most 100 characters, got 7' },
   { what: 'series beside a drawing', panels: [{ ...tea, ...pie }], drawings: teas, path: 'panels[0].series', problem: 'is not allowed beside drawing: a finished drawing brings its own' },
   { what: 'a legend beside a drawing', panels: [{ ...tea, legend: 'none' }], drawings: teas, path: 'panels[0].legend', problem: 'is not allowed beside drawing: a finished drawing brings its own' },

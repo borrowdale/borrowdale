@@ -111,6 +111,12 @@ export function plotsOf(layout: ChartLayout): { left: number; right: number; top
   });
 }
 
+/** The plot of one chart on axes, by its place among the panels and insets drawn. */
+export const plotAt = (layout: ChartLayout, index: number) => plotsOf({ ...layout, nodes: [groupsOf(layout)[index]!] })[0]!;
+
+/** What a figure writes outside its panels and insets. */
+export const headTexts = (layout: ChartLayout) => texts({ ...layout, nodes: layout.nodes.filter(({ kind }) => kind !== 'group') });
+
 /** Whether each panel writes `text`. */
 export function labelled(layout: ChartLayout, text: string): boolean[] {
   return panelsOf(layout).map((panel) => texts(panel).includes(text));
