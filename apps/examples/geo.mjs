@@ -5,6 +5,16 @@ import { layoutMap, toSvgChart } from '@borrowdale/geo';
 import { countries } from '@borrowdale/geo/countries-110m';
 import { excalifontFiles } from '@borrowdale/text/excalifont-files';
 
+// Invented sightings, closer together towards the middle. Rounded, as engines can differ in the last digits of a sine.
+const sightings = Array.from({ length: 600 }, (_, i) => ({
+  longitude: Number((-19 + (i / 80) * Math.cos(2.4 * i)).toFixed(2)),
+  latitude: Number((65 + (i / 190) * Math.sin(2.4 * i)).toFixed(2)),
+}));
+const iceland = {
+  width: 560, height: 480, title: 'Invented sightings of puffins round Iceland', borders: 'coast', graticule: false,
+  projection: { type: 'azimuthalEqualArea', rotate: [19, -65] }, fit: { west: -29, south: 61.5, east: -9, north: 68.5 },
+};
+
 const maps = {
   'world-coastlines': { width: 800, height: 440, title: 'The world, every area in proportion', borders: 'coast' },
   // Life expectancy at birth in years, 2024: World Bank, World Development Indicators (CC BY 4.0).
@@ -40,7 +50,35 @@ const maps = {
       ],
     }],
   },
+  // People in each capital: GeoNames (CC BY 4.0).
+  capitals: {
+    width: 560, height: 480, title: 'Capitals of central Europe', borders: 'coast', graticule: false,
+    projection: { type: 'azimuthalEqualArea', rotate: [-16, -49] }, fit: { west: 8, south: 45, east: 24, north: 54 },
+    sizeAxis: { title: 'People' },
+    series: [{
+      type: 'bubble', name: 'Capitals', labels: 'name',
+      data: [
+        { longitude: 13.41, latitude: 52.52, name: 'Berlin', size: 3426354 }, { longitude: 21.01, latitude: 52.23, name: 'Warsaw', size: 1702139 },
+        { longitude: 14.42, latitude: 50.09, name: 'Prague', size: 1165581 }, { longitude: 16.37, latitude: 48.21, name: 'Vienna', size: 1691468 },
+        { longitude: 19.04, latitude: 47.5, name: 'Budapest', size: 1741041 },
+      ],
+    }],
+  },
+  sightings: { ...iceland, series: [{ type: 'density', name: 'Sightings', data: sightings }] },
+  'sightings-in-hexagons': { ...iceland, colorAxis: { type: 'linear', title: 'Sightings' }, series: [{ type: 'hexbin', name: 'Sightings', binWidth: 30, data: sightings }] },
   globe: { width: 440, height: 480, title: 'A globe, turned to Europe', borders: 'coast', projection: { type: 'orthographic', rotate: [-19, -47] } },
+  // People by age in 2025, in percent: World Bank, World Development Indicators (CC BY 4.0).
+  ages: {
+    width: 560, height: 460, title: 'People by age, 2025', borders: 'coast', graticule: false,
+    projection: { type: 'azimuthalEqualArea', rotate: [-108, -20] }, fit: { west: 66, south: -10, east: 148, north: 50 },
+    series: [{
+      type: 'pie', name: 'Ages', symbolSize: 44, labels: 'name', parts: [{ name: 'Under 15' }, { name: '15 to 64' }, { name: '65 and over' }],
+      data: [
+        { id: 'CHN', values: [15.4, 69.7, 14.9] }, { id: 'IDN', values: [24.2, 68.3, 7.5] }, { id: 'IND', values: [24.2, 68.4, 7.4] },
+        { id: 'JPN', values: [11.2, 58.8, 30] }, { id: 'MNG', values: [31.6, 63, 5.4] }, { id: 'PHL', values: [27.1, 67.2, 5.7] }, { id: 'THA', values: [14.4, 69.6, 16] },
+      ],
+    }],
+  },
   // An invented theatre, a plan rather than a globe.
   theatre: {
     width: 480, height: 360, title: 'Who sits where',

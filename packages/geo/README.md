@@ -2,9 +2,9 @@
 
 Hand-drawn maps for SVG and canvas: the regions of GeoJSON and TopoJSON files, laid flat in seven projections, a globe
 among them, and plans drawn from SVG paths, such as the seats of a theatre. Colour their regions by one value or two, or
-in groups, or draw each as large as a value. Put places on the map as dots, bubbles or spikes, and show how many lie
-where as hexagons or as density. The same map draws the same strokes: every reference map is byte for byte alike in Node,
-Chromium, Firefox and WebKit.
+in groups, or draw each as large as a value. Put places on the map as dots, bubbles, spikes or small pies, and show how
+many lie where as hexagons or as density. The same map draws the same strokes: every reference map is byte for byte alike
+in Node, Chromium, Firefox and WebKit.
 
 ```sh
 npm install @borrowdale/geo @borrowdale/text
@@ -49,9 +49,9 @@ font every text of the map is measured and drawn in, Excalifont by default.
 | `sphere` | boolean | `true` | Whether the edge of the globe is drawn, and the drawing's own edge where it cuts the globe |
 | `graticule` | boolean or `{ step: [longitude, latitude] }` | `true` | Lines of longitude and latitude, every 10 degrees or every `step`, each 1 to 90 |
 | `color` | colour | a pale green | The colour of land in no series. An error on a map whose regions show values |
-| `series` | 1 to 100 series | none | What the map shows; see [regions by value and in groups](#regions-by-value-and-in-groups), [places](#places) and [hexagons and density](#hexagons-and-density) |
+| `series` | 1 to 100 series | none | What the map shows; see [regions by value and in groups](#regions-by-value-and-in-groups), [places](#places), [pies](#pies) and [hexagons and density](#hexagons-and-density) |
 | `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places whose rows have a value, or a `hexbin` or a `density` |
-| `sizeAxis` | `{ title?, format?, largest? }` | from the sizes | How sizes become bubbles or spikes; see [places](#places). Needs a `bubble` or a `spike` series |
+| `sizeAxis` | `{ title?, format?, largest? }` | from the sizes | How sizes become bubbles, spikes or pies; see [places](#places). Needs a `bubble` or a `spike` series, or a `pie` whose `area` is `'total'` |
 | `legend` | `'top'`, `'bottom'`, `'right'`, `'none'` | see below | Where the legend stands. All but `'none'` need `series` |
 | `labels` | `'none'`, `'name'`, `'value'` | `'none'`; on a plan `'name'` | What is written on the regions, where it fits. `'value'` needs a `choropleth`, a `bivariate` or a `cartogram` |
 | `title`, `seed`, `fontSize`, `style` | as for a chart | as for a chart | See the [charts reference](../charts/README.md) |
@@ -64,10 +64,10 @@ degrees: `west` and `east` from -180 to 180 and not equal, `south` and `north` f
 A border two regions share is drawn once. `borders: 'coast'` draws only the outlines where a region meets no
 other, which turns a map of countries into a map of coastlines.
 
-`style` applies to everything the map draws. Its `fill` replaces `color`, the colours of groups and of places,
-and that of a `cartogram` of sizes alone. The outlines of bubbles and of dots wider than 8 keep the colour of their
-series: a `stroke` changes it. A `fillStyle` other than `solid` hatches the regions. With coastlines only, hatching shows
-where the borders left out run.
+`style` applies to everything the map draws. Its `fill` replaces `color`, the colours of groups, of places and of the
+parts of pies, and that of a `cartogram` of sizes alone. The outlines of bubbles, of dots wider than 8 and of the slices
+of pies keep their colours: a `stroke` changes them. A `fillStyle` other than `solid` hatches the regions. With coastlines
+only, hatching shows where the borders left out run.
 
 A region's tooltip is its name, or its id when it has no name, then what it shows: its value, as in
 `Hungary: 76.7 years`, its two values by their titles, "no value", or the name of its group. A region with neither a
@@ -117,18 +117,19 @@ Releases add series types, so code that switches over them needs a default branc
 | `cartogram` | `[id, size]` or `[id, size, value]` rows; `null` for none | Each region as large as its size; see [regions as large as a value](#regions-as-large-as-a-value) |
 | `points` | rows of a place | A dot on each place; see [places](#places) |
 | `bubble`, `spike` | rows of a place and its `size` | A circle on each place whose area follows its size, or a spike whose height does; see [places](#places) |
+| `pie` | rows of a place and its `values` | A small pie on each place; see [pies](#pies) |
 | `hexbin`, `density` | rows of a place | How many places lie where; see [hexagons and density](#hexagons-and-density) |
 
 Every series has a `name` of at most 100 characters, unique in the map, and may have a `style`, over the map's. On a
 series of regions it takes no `stroke`: outlines are drawn in the style of the map. The name of a `choropleth` is not
 shown: say what the values are in `colorAxis.title`. Nor is that of a `bivariate` series, whose values have a title
-each, or of a `cartogram` or a series of places whose rows have a value, or of a `hexbin` or a `density`. That of a
-`cartogram` of sizes alone is in the legend, where you ask for one. The series of a map have at most 100,000 rows in
-all.
+each, or of a `cartogram` or a series of places whose rows have a value, or of a `hexbin` or a `density`, or of a `pie`,
+whose parts are named instead. That of a `cartogram` of sizes alone is in the legend, where you ask for one. The series
+of a map have at most 100,000 rows in all.
 
 A `regions` series may have a `color`. Without one it takes the next of the palette's 28 pairs of colour and hatching,
-and a 29th such group is an error. Series of [places](#places) take from the same 28, after the groups. A `fillStyle` of
-`solid` fills a group flat. The tint is left out where the colour is not a hex code.
+and a 29th such group is an error. Series of [places](#places) and the parts of [pies](#pies) take from the same 28,
+after the groups. A `fillStyle` of `solid` fills a group flat. The tint is left out where the colour is not a hex code.
 
 - **A row finds its region by the region's id,** as text: `1` and `'1'` are the same. An id that no region has is an
   error that names the row: that is `unmatched: 'refuse'`, the default. For a table that covers more than the map does,
@@ -143,11 +144,12 @@ and a 29th such group is an error. Series of [places](#places) take from the sam
 - **Where values colour regions, places, hexagons or a density,** a `fill` in the map's `style` or in that of the series
   would hide the colours, and is an error. So is a `color` on the series. A `spike` coloured by value and a `density` in
   lines show the colour in their lines: there a `stroke` in either `style` is an error too.
-- **The legend** stands on the `right` by default with a `bivariate`, a `bubble` or a `spike` series, unless a colour
-  axis beside these, with its title, is wider than half the drawing, which is all it has there. Otherwise it stands at
-  the `top` where there is a colour axis, or two or more names to show: of groups or of series of places. Without these
-  it is left out. The map takes the room it leaves. To put the SVG strings of several maps into one document, give each
-  its own `idPrefix` in `toSvgChart`, or their colour ramps all show the colours of the first.
+- **The legend** stands on the `right` by default with a `bivariate`, a `bubble` or a `spike` series or pies by their
+  total, unless a colour axis beside these, with its title, is wider than half the drawing, which is all it has there.
+  Otherwise it stands at the `top` where there is a colour axis, or two or more names to show: of groups, of series of
+  places or of the parts of pies. Without these it is left out. The map takes the room it leaves. To put the SVG strings
+  of several maps into one document, give each its own `idPrefix` in `toSvgChart`, or their colour ramps all show the
+  colours of the first.
 - **`labels`** writes on each region its name, or its id where it has no name; or its value, or both of its values
   without their titles, in the format of the tooltips. A label stands in the middle of the region's largest area, or at
   the nearest of some 500 places tried across it, clear of the region's borders and of the holes in it. It is left out
@@ -327,8 +329,8 @@ Three types of series show places: `points` as dots of one size, `bubble` as cir
 - **`sizeAxis`** is the scale of the sizes, one for the whole map, so that equal sizes are drawn equal in every series.
   `title` says what they are, and `format` how they are written, as the `format` of an axis does. The largest size in the
   data, whether it is in view or not, is drawn `largest` units wide or high, from 4 to 400. The default is an eighth of
-  the drawing's shorter side and at most 40 for a bubble, and a quarter of it and at most 80 for a spike. Leave out rows
-  that are out of view where they make the others small. Bubbles and spikes do not share a map.
+  the drawing's shorter side and at most 40 for a bubble or a pie, and a quarter of it and at most 80 for a spike.
+  Leave out rows that are out of view where they make the others small. Bubbles and spikes do not share a map.
 - **The legend** shows three round sizes, without those that the `decimals` of the `format` would write as another number.
   It names a series with sizes only beside others: groups of regions, other series of places, or a `bivariate`. For a
   series alone, or beside a `choropleth`, say in `sizeAxis.title` what the marks are. On the right it is one column: where
@@ -342,8 +344,8 @@ Three types of series show places: `points` as dots of one size, `bubble` as cir
   of all other marks.
 - **`labels`** writes beside each mark its `name`, or with `'value'` its size, its `value`, or both where a row has both.
   On dots without a `value` that is an error. Each stands on the first side with room, clear of the other marks, and the
-  largest mark comes first. One without room is left out. The default is `none`. Names of regions keep clear of bubbles
-  and spikes, but not of dots.
+  largest mark comes first. One without room is left out. The default is `none`. Names of regions keep clear of bubbles,
+  spikes and pies, but not of dots.
 - **Colours:** each series takes the next of the palette's colours, or its `color`. With a `value` in its rows the
   [colour axis](../charts/README.md#colour-by-value) colours it. That axis serves series of one type at a time: values of
   places beside a `choropleth` are an error. A series of places without rows is not: beside values of another type it
@@ -355,6 +357,57 @@ Three types of series show places: `points` as dots of one size, `bubble` as cir
   drawing work. The SVG of 10,000 dots is nearly 4 MB.
 
 Give the values in a table beside the map too: a mark hidden by others has no tooltip to point at.
+
+### Pies
+
+```js
+const layout = layoutMap({
+  width: 560,
+  height: 460,
+  title: 'People by age, 2025',
+  map: countries,
+  projection: { type: 'azimuthalEqualArea', rotate: [-108, -20] },
+  fit: { west: 66, south: -10, east: 148, north: 50 },
+  borders: 'coast',
+  graticule: false,
+  series: [{
+    type: 'pie',
+    name: 'Ages',
+    parts: [{ name: 'Under 15' }, { name: '15 to 64' }, { name: '65 and over' }],
+    symbolSize: 44,
+    labels: 'name',
+    data: [
+      { id: 'CHN', values: [15.4, 69.7, 14.9] },
+      { id: 'IDN', values: [24.2, 68.3, 7.5] },
+      { id: 'IND', values: [24.2, 68.4, 7.4] },
+      { id: 'JPN', values: [11.2, 58.8, 30] },
+      { id: 'MNG', values: [31.6, 63, 5.4] },
+      { id: 'PHL', values: [27.1, 67.2, 5.7] },
+      { id: 'THA', values: [14.4, 69.6, 16] },
+    ],
+  }],
+});
+```
+
+It takes the place of `layout` in the example at the top. The values are the World Bank's, in percent of the people of 2025
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+A `pie` series draws a small pie on each place. `parts` names what they are divided into: 2 to 12, each with a `color` if
+wanted, and each in the legend. A row is a [place](#places) with a `name` or an `id`, and `values`: one for each part, in
+their order, 0 or more, or `null`. A pie is not drawn where all its values are 0, or where one of them or `values` itself is
+`null`, as the shares of its parts are then not known.
+
+- **Slices** run from the top clockwise. Each has a tooltip with its share: `India, Under 15: 24.2%`.
+- **`area`** is `'same'` for pies of one size, `symbolSize` units wide: from 10 to 200, and 30 by default. With
+  `'total'` their areas follow the totals of their values, on the size axis. `sizeAxis.largest` then says how wide the
+  largest is, and a `symbolSize` is an error. The legend shows their sizes, and tooltips give the total:
+  `India, Under 15: 24.2% of 1,463,865,525`. `labels: 'value'` writes the total beside each pie, and needs this `area`.
+- **Pies and bubbles are drawn from the largest to the smallest,** so that a small one lies on a large one. Pies by their
+  total do not share a map with bubbles or spikes, as one size axis would serve both.
+- **One such series a map,** as the legend could not tell the parts of two apart. Its `name` is not shown: the legend names
+  the parts.
+- **Use few parts.** More than three are hard to compare in a small pie. About 500 pies of three parts fit on a world map
+  760 units wide, before the limit on drawing work.
 
 ## Hexagons and density
 

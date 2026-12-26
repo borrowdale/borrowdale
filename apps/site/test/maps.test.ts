@@ -74,6 +74,7 @@ describe('maps in the playground', () => {
     expect(example('people-by-country').code()).toContain('        { "id": "HUN", "size": 9514251 },\n');
     expect(example('museum-visitors').code()).toContain('        { "x": 110, "y": 40, "name": "Ticket desk", "size": 58 }\n');
     expect(example('earthquakes').code().split('\n').length).toBeLessThan(270);
+    expect(example('ages-in-europe').code()).toContain('        { "id": "HUN", "values": [14.4, 64.4, 21.2] },\n');
   });
 
   it('writes texts as they are, spaces and brackets included', () => {
@@ -81,6 +82,9 @@ describe('maps in the playground', () => {
 
     expect(mapCode({ name: 'odd-texts', map: 'island', spec })).toContain('        ["a  b", 1],\n        ["c ]d", 2]\n');
     expect(mapCode({ name: 'odd-texts', map: 'island', spec })).toContain('"title": "Rain [ 1,  2 ] mm"');
+    const places = { width: 300, height: 200, series: [{ type: 'points' as const, name: 'Places', data: [{ longitude: 1, latitude: 2, name: 'Quay [ old ]' }] }] };
+
+    expect(mapCode({ name: 'odd-names', map: 'island', spec: places })).toContain('        { "longitude": 1, "latitude": 2, "name": "Quay [ old ]" }\n');
   });
 
   it('draws countries by their coastlines alone', () => {
@@ -152,6 +156,7 @@ describe('maps in the playground', () => {
     ['points', ['earthquakes', 'island-towns']],
     ['bubble', ['people-by-country', 'island-towns', 'museum-visitors']],
     ['spike', ['cities-of-europe']],
+    ['pie', ['ages-in-europe', 'island-livestock']],
     ['hexbin', ['earthquakes-in-hexagons', 'island-rain-gauges']],
     ['density', ['earthquake-density']],
   ])('finds maps with a %s series', (type, found) => {
@@ -168,9 +173,9 @@ describe('maps in the playground', () => {
     expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/europe-by-people/', '/playground/maps/island-by-size/']);
   });
 
-  it.each(['SP.DYN.LE00.IN', 'NY.GDP.PCAP.CD', 'SP.POP.TOTL'])('credits the values of a map under the datasets of the examples: %s', (indicator) => {
+  it.each(['SP.DYN.LE00.IN', 'NY.GDP.PCAP.CD', 'SP.POP.TOTL', 'SP.POP.0014.TO.ZS', 'SP.POP.65UP.TO.ZS', 'GeoNames', 'the 737 earthquakes'])('credits the data of a map under the datasets of the examples: %s', (source) => {
     const page = pageHtml('/license/');
-    const credit = page.indexOf(indicator);
+    const credit = page.indexOf(source);
 
     expect(credit).toBeGreaterThan(page.indexOf('id="example-datasets"'));
     expect(credit).toBeLessThan(page.indexOf('id="data-stories"'));

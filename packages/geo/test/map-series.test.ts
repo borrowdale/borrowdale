@@ -30,7 +30,7 @@ const FOUR = mapOf(...['p', 'q', 'r', 's'].map((id, i) => square(id, undefined, 
 describe('the series of a map', () => {
   it.each([
     ['no series', [], {}, 'series must have 1 to 100 entries, got 0'],
-    ['a type no map has', [{ ...ONE, type: 'bar' }], {}, 'series[0].type must be one of choropleth, regions, bivariate, cartogram, points, bubble, spike, hexbin, density, got "bar"'],
+    ['a type no map has', [{ ...ONE, type: 'bar' }], {}, 'series[0].type must be one of choropleth, regions, bivariate, cartogram, points, bubble, spike, pie, hexbin, density, got "bar"'],
     ['a series without a name', [{ ...ONE, name: undefined }], {}, 'series[0].name is missing'],
     ['a name longer than one can be', [{ ...ONE, name: 'x'.repeat(101) }], {}, 'series[0].name must be a string of at most 100 characters'],
     ['a name with a character SVG cannot hold', [{ ...ONE, name: 'a\u0001b' }], {}, 'series[0].name is not valid'],

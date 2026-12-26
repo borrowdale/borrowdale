@@ -119,8 +119,8 @@ export interface MapSeriesBase {
    * Unique in the map, at most 100 characters. Names a `regions` series in the legend and in tooltips. The name of a
    * `choropleth` is not shown, as the legend shows its colour axis: say what the values are in `colorAxis.title`. Nor is
    * that of a `bivariate` series, whose two values have a title each, nor of a `cartogram` or a series of places whose
-   * rows have a value, nor of a `hexbin` or a `density`. That of a `cartogram` of sizes alone is in the legend, where one
-   * is asked for.
+   * rows have a value, nor of a `hexbin` or a `density`, nor of a `pie`, whose parts are named. That of a `cartogram` of
+   * sizes alone is in the legend, where one is asked for.
    */
   name: string;
   /**
@@ -282,6 +282,39 @@ export interface SpikeSeries extends PlaceSeriesBase {
   data: readonly SizedPlace[];
 }
 
+/** One of the parts that the pies of a series are divided into. */
+export interface PiePart {
+  /** For the legend and the tooltips: at most 100 characters, unique in the series. */
+  name: string;
+  /** Overrides the colour picked from the palette. */
+  color?: string | undefined;
+}
+
+/** A place with a value for each part of its pie. It needs a `name`, or the `id` of a region. */
+export interface PiePlace extends Omit<MapPlace, 'value'> {
+  /**
+   * One for each of the series' `parts`, in their order, each 0 or more, or `null`. A pie is not drawn where all of them
+   * are 0, or where one of them or `values` itself is `null`: the shares of its parts are then not known.
+   */
+  values: readonly (number | null)[] | null;
+}
+
+export const PIE_AREAS = ['same', 'total'] as const;
+/** How large pies are: all the `same`, or with areas that follow the `total` of their values. */
+export type PieArea = (typeof PIE_AREAS)[number];
+
+/** A small pie on each place. A map has at most one such series. */
+export interface PieSeries extends Omit<PlaceSeriesBase, 'color'> {
+  type: 'pie';
+  /** What the pies are divided into, from the top clockwise: 2 to 12 parts, each with its colour in the legend. */
+  parts: readonly PiePart[];
+  data: readonly PiePlace[];
+  /** Defaults to `same`. With `total` they are on the size axis, as bubbles are. */
+  area?: PieArea | undefined;
+  /** How wide pies of the same area are, from 10 to 200 units. Defaults to 30. Not for an `area` of `total`. */
+  symbolSize?: number | undefined;
+}
+
 /** What every series that counts places has. It is only for maps that keep areas in proportion, as a `cartogram` is. */
 export interface CountedSeriesBase extends MapSeriesBase {
   /** The places. Their names are not shown, and only a `hexbin` whose `reduce` is `sum` or `mean` uses their `value`. */
@@ -325,15 +358,15 @@ export interface DensitySeries extends CountedSeriesBase {
   shares?: readonly number[] | undefined;
 }
 
-/** How sizes become bubbles or spikes: one scale for the whole map, so that equal sizes are drawn equal in every series. */
+/** How sizes become bubbles, spikes or pies: one scale for the whole map, so that equal sizes are drawn equal in every series. */
 export interface SizeAxis {
   /** What a size is, as in `People`: at most 100 characters. Required where the rows have a value too, as tooltips name both. */
   title?: string | undefined;
   /** How it is written in tooltips, in labels and in the legend. */
   format?: NumberFormat | undefined;
   /**
-   * How wide the bubble, or how high the spike, of the largest size is, from 4 to 400 units. Defaults to an eighth of the
-   * drawing's shorter side, at most 40, and for a spike to a quarter of it, at most 80.
+   * How wide the bubble or the pie, or how high the spike, of the largest size is, from 4 to 400 units. Defaults to an
+   * eighth of the drawing's shorter side, at most 40, and for a spike to a quarter of it, at most 80.
    */
   largest?: number | undefined;
 }
@@ -342,7 +375,7 @@ export interface SizeAxis {
  * A series of a map. A region stands in one series of regions at most. Releases add types: code that switches over them
  * needs a default branch.
  */
-export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries | CartogramSeries | PointsSeries | BubbleSeries | SpikeSeries
+export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries | CartogramSeries | PointsSeries | BubbleSeries | SpikeSeries | PieSeries
   | HexbinSeries | DensitySeries;
 export type MapSeriesType = MapSeries['type'];
 
@@ -362,7 +395,7 @@ export interface MapSpec {
   fontSize?: number | undefined;
   /**
    * Applies to everything the map draws, under each series' own `style`. Its `fill` replaces `color` and the colours
-   * of `regions` series, of places and of a `cartogram` of sizes alone, and is an error where values colour regions or
+   * of `regions` series, of places, of the parts of pies and of a `cartogram` of sizes alone, and is an error where values colour regions or
    * places, or places are counted. A `fillStyle` other than `solid` hatches the regions. It takes no `seed`.
    */
   style?: SketchStyle | undefined;
@@ -410,20 +443,20 @@ export interface MapSpec {
    * more: its classes are the shares.
    */
   colorAxis?: ColorAxis | undefined;
-  /** How sizes become bubbles or spikes. Needs a `bubble` or a `spike` series. */
+  /** How sizes become bubbles, spikes or pies. Needs a `bubble` or a `spike` series, or a `pie` whose `area` is `total`. */
   sizeAxis?: SizeAxis | undefined;
   /**
    * Where the legend stands: above the map, below it or on the right, or `none`. Defaults to `right` with a
-   * `bivariate`, a `bubble` or a `spike` series, unless a colour axis is too wide for that side, to `top` with a colour
-   * axis, or with two or more groups and series of places to name, and to `none` otherwise. Anything but `none` needs
-   * `series`.
+   * `bivariate`, a `bubble` or a `spike` series or pies by their `total`, unless a colour axis is too wide for that side,
+   * to `top` with a colour axis, or with two or more groups, series of places and parts of pies to name, and to `none`
+   * otherwise. Anything but `none` needs `series`.
    */
   legend?: LegendPosition | undefined;
   /**
    * What is written on each region, where it fits clear of its borders: its `name` (its id where it has none), or
    * its `value`, or both of its values, which needs a `choropleth`, a `bivariate` or a `cartogram`. Defaults to `name`
-   * on a plan and to `none` otherwise. A region too small for it keeps its tooltip. A label keeps clear of bubbles and
-   * spikes. On any map but that of a `cartogram` it looks at its own region alone, so a region drawn over it can cover it.
+   * on a plan and to `none` otherwise. A region too small for it keeps its tooltip. A label keeps clear of bubbles,
+   * spikes and pies. On any map but that of a `cartogram` it looks at its own region alone, so a region drawn over it can cover it.
    */
   labels?: MapLabels | undefined;
 }

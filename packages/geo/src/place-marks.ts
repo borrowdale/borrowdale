@@ -1,6 +1,6 @@
 // The marks of places: what each is painted in and says, where it stands, and the names beside them.
 import {
-  boxAt, colorAxisOf, formatValue, hatched, isHex, namedItem, ownPaint, SWATCH, takeRoom,
+  boxAt, colorAxisOf, formatValue, hatched, isHex, namedItem, ownPaint, SWATCH, swatchBox, swatchHatching, takeRoom,
   type Drawing, type LabelRoom, type Paint, type SeedKey, type SketchNode,
 } from '@borrowdale/charts/internal';
 import type { Point, Shape, SketchStyle } from '@borrowdale/core';
@@ -9,6 +9,7 @@ import type { Smaller } from './edge-room.js';
 import { TAU } from './math.js';
 import { placeSeries, type PlaceSeriesType, type SeriesOf } from './map-series.js';
 import type { CheckedMap } from './map-spec.js';
+import { drawPie, slicesOf } from './pies.js';
 import type { Place } from './place-series.js';
 import type { Projected } from './projection.js';
 import { groundOf, NO_VALUE_PAINT, saidOf, tinted, type ItemOf, type PaintOf } from './region-paint.js';
@@ -57,9 +58,13 @@ export function paintedPlaces(map: CheckedMap, paintOf: PaintOf): { marks: Mark[
   };
 }
 
-/** What the legend shows of a series: its name where its rows have no value, which the colour axis shows. */
+/** What the legend shows of a series: each of the parts of pies, or its name where its rows have no value, which the colour axis shows. */
 function itemsOf(map: CheckedMap, series: PlaceSeries, paintOf: PaintOf): ItemOf[] {
   const { type, name, path, style, values, symbolSize = SWATCH } = series;
+  if (series.type === 'pie') {
+    return series.parts.map((part) => (drawing, row) => namedItem(drawing, { name: part.name, path: `${part.path}.name` }, row, (left, middle) =>
+      [drawing.shape(swatchBox(left, middle), swatchHatching(paintOf(part.path)), ['legend', name, part.name], style)]));
+  }
   if (values) return [];
   const extent = Math.min(SWATCH, symbolSize);
   const { up, down } = FORMS[type].reach(extent);
@@ -78,6 +83,10 @@ function markOf(map: CheckedMap, series: PlaceSeries, place: Place, paintOf: Pai
   const title = place.name ?? written(place.at, map.globe !== undefined);
   const key = [name, ...place.at];
   const mark = { type, place: place.at, extent, missing: axis !== undefined && value === undefined, key, label: { none: undefined, name: place.name, value: said.value }[labels] };
+  if (series.type === 'pie') {
+    const slices = slicesOf(place, series.parts, paintOf, said.value);
+    return [{ ...mark, draw: (drawing, at) => drawPie(drawing, at, extent, slices, aboutPlace(at, extent, GROUND), key, style) }];
+  }
   const nodes = nodesOf(map, type, extent, !axis ? paintOf(path) : value === undefined ? NO_VALUE_PAINT : ownPaint(axis.color(value)), style, key);
   return [{ ...mark, draw: (drawing, at) => drawing.mark(said.says === undefined ? title : `${title}: ${said.says}`, nodes(drawing, at)) }];
 }
@@ -88,6 +97,7 @@ const FURTHER_UP_FIRST = (a: PlaceMark, b: PlaceMark): number => a.at[1] - b.at[
 /** The layer that the marks of each type lie in, the lowest first, and their order there. A `Record`, so a type added without its layer fails to compile. */
 const LAYERS: Readonly<Record<PlaceSeriesType, { layer: number; order: (a: PlaceMark, b: PlaceMark) => number }>> = {
   bubble: { layer: 0, order: LARGER_FIRST },
+  pie: { layer: 0, order: LARGER_FIRST },
   spike: { layer: 1, order: FURTHER_UP_FIRST },
   points: { layer: 2, order: () => 0 },
 };
@@ -112,7 +122,7 @@ function written([across, down]: LonLat, globe: boolean): string {
   return `${formatValue(Math.abs(down))}° ${down < 0 ? 'S' : 'N'}, ${formatValue(Math.abs(across))}° ${across < 0 ? 'W' : 'E'}`;
 }
 
-/** What draws a mark of a type, or its likeness in the legend. */
+/** What draws a mark of a type, but for that of a pie, or its likeness in the legend. */
 function nodesOf(map: CheckedMap, type: PlaceSeriesType, extent: number, paint: Paint, style: SketchStyle, key: SeedKey): (drawing: Drawing, at: Point) => SketchNode[] {
   const given: SketchStyle = { ...map.style, ...style };
   const fill = given.fill ?? paint.color;
@@ -135,7 +145,7 @@ function nodesOf(map: CheckedMap, type: PlaceSeriesType, extent: number, paint: 
 /** The corners of a shape that has so many, each a unit from its middle. */
 const ringOf = (corners: number): readonly Point[] => Array.from({ length: corners }, (_, i): Point => [cos((i * TAU) / corners), sin((i * TAU) / corners)]);
 const DOT = ringOf(8);
-// The ground under a bubble, whose line hides the corners.
+// The ground under a bubble or a pie, whose line hides the corners.
 const GROUND = ringOf(16);
 
 /** `ring` about a place, as wide as a circle of that diameter. */

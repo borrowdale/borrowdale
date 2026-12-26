@@ -97,7 +97,7 @@ export function layoutMap(spec: MapSpec, options: LayoutMapOptions = {}): ChartL
       drawPath(drawing, projected, line, SMOOTH, { stroke: GRID, strokeWidth: GRID_WIDTH }, 'graticule');
     }
   }
-  // Every name keeps clear of bubbles and spikes. Only the names of places keep clear of dots too: among thousands of
+  // Every name keeps clear of bubbles, spikes and pies. Only the names of places keep clear of dots too: among thousands of
   // dots, a region would find no room for its name.
   const tried = new Steps(MOST_BOXES, 'boxes tried to find room for labels among marks');
   const taken = new LabelRoom(drawing.lineHeight(), (boxes) => tried.take(boxes));

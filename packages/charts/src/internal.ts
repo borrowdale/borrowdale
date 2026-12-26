@@ -10,6 +10,7 @@ export { ringsPath } from './curves.js';
 export { decimalsOf, writesExactly } from './decimals.js';
 export { CENTRED, Drawing, START, Steps, type Extent, type SeedKey, type SketchNode } from './drawing.js';
 export { assertRoom } from './frame.js';
+export { sliceShape } from './geometry.js';
 export { boxAt, LabelRoom, takeRoom } from './label-room.js';
 export { colorItem, namedItem, noValueItem, placeLegend, SWATCH, swatchBox, swatchHatching, type LegendItem, type PlacedLegend } from './legend.js';
 export { NO_VALUE, solid } from './marks.js';

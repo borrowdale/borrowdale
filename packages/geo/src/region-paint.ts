@@ -49,12 +49,12 @@ export const MISSING: RegionPaint = {
 
 export type ItemOf = (drawing: Drawing, row: number) => LegendItem;
 
-/** Gives the paint of a series by its path. */
+/** Gives the paint of a series, or of a part of its pies, by its path. */
 export type PaintOf = (path: string) => Paint;
 
 /** The paint of all that has one of its own on a map, and is not on the colour axis: groups of regions first. */
 function paintsOf({ series }: CheckedMap): PaintOf {
-  const places = placeSeries(series).filter(({ values }) => !values);
+  const places = placeSeries(series).flatMap((entry) => (entry.type === 'pie' ? entry.parts : entry.values ? [] : [entry]));
   const plain = [...seriesOf(series, 'regions'), ...seriesOf(series, 'cartogram'), ...places];
   const all = new Map(paints(plain).map((paint, i) => [plain[i]!.path, paint]));
   return (path) => all.get(path)!;
