@@ -18,6 +18,7 @@ afterEach(() => {
 const inGroup = (entries: typeof examples, category: string) => entries.filter((entry) => entry.category === category);
 const drawn = (entries: typeof examples) => entries.map((entry) => entry.render('svg'));
 const maps = inGroup(examples, 'maps');
+const withoutMaps = categories.filter((category) => category !== 'maps' && category !== 'panels');
 const names = corpus.map(({ name }) => name);
 const listed = maps.map(({ name }) => name);
 const named = <Entry extends { name: string }>(entries: readonly Entry[], name: string): Entry => entries.find((entry) => entry.name === name)!;
@@ -104,7 +105,7 @@ describe('maps in the playground', () => {
     expect(() => drawn(inGroup(gallery.examples, category))).not.toThrow();
   });
 
-  it.each([['gallery', 'charts'], ['gallery', 'shapes'], ['home', 'maps']] as const)('leaves the country map out of the page %s with the %s', async (page, category) => {
+  it.each([['home', 'maps'], ...withoutMaps.map((category) => ['gallery', category] as const)] as const)('leaves the country map out of the page %s with the %s', async (page, category) => {
     vi.resetModules();
     const [{ countryMap }, { loadData }] = [await import('../src/map-examples'), await import('../src/pages')];
     await loadData(page, category);

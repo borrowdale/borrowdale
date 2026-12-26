@@ -1635,9 +1635,11 @@ links, bands or lines to parts.
 The x and y scales of an inset are its own, whatever `share` says. With `share.color` it is on the colour scale of the
 panels, so values of its own beyond theirs change the colours of all.
 
-A name has one colour in the panels and the insets, and a `color` that an inset gives it holds in the panels too. The
-names that only insets have take their colours after those of all panels, so an inset changes the colour of no other name.
-They stand in the legend, unless the inset has `legend: 'none'`.
+A name has one colour in the panels and the insets, and a `color` that an inset gives it holds in the panels too. An inset
+changes the colour of no other name of the panels. The names that only insets have take their colours after those of all
+panels, in the order of the insets. And a name of a panel that only an inset gives a `color` still counts among the 28
+names of the palette, and among the seven of word clouds. The names of an inset stand in the legend, unless it has
+`legend: 'none'`.
 
 ### Finished drawings in a figure
 
@@ -1652,7 +1654,7 @@ exactly that size:
 
 | Field of the box | |
 |---|---|
-| `width`, `height` | the room that a plot has there, and 8 units more on each side: the padding that every chart and map keeps at its edges. So the frame of a map lines up with the plots beside it, above it and below it. A title or a legend of the map's own pushes its frame down: give the title to the panel |
+| `width`, `height` | the room that a plot has there, and 8 units more on each side: the padding that every chart and map keeps at its edges. So a map cut to a `fit` box lines up with the plots beside it, above it and below it. A map of the world or of a whole file keeps its proportions, and stands in the middle of that room. A title or a legend of the map's own pushes it down: give the title to the panel |
 | `fontSize` | that of the figure |
 | `seed` | a number, from the figure's `seed` and the place of the drawing |
 
@@ -1686,9 +1688,9 @@ network. A figure can use up several limits at once, and so take longer than any
 fills in, traces and divides as much as it may beside a word cloud, 25 networks and 71 timelines of 1,000 ticks, took 14
 seconds of processor time in Node 24, where the slowest chart took 5 to 6.
 
-Finding what insets cover has a limit too, which no single chart needs: 30,000,000 outlines and curves tried, those of a
-panel again for each inset on it, and a curve that comes near an inset again for each part it is halved into. Past it a
-figure throws `Drawing too complex (more than 30000000 outlines and curves tried to find what insets cover)`. With 99
+Finding what insets cover has a limit too, which no single chart needs: 30,000,000 outlines and curves tried. Each inset
+tries those of its panel and of the insets before it, and a curve that comes near it again for each part that the curve is
+halved into. Past the limit a figure throws `Drawing too complex (more than 30000000 outlines and curves tried to find what insets cover)`. With 99
 insets, a line of 99,000 points stays below it, unless most of it runs slantwise past the insets. In Node 24 the search
 took up to 0.4 seconds of processor time over 3,000 dots, 0.5 over a line of 50,000 points, 1 second over one of 99,000,
 and 3.2 seconds until the limit stopped it. `covered: 'hide'` leaves it out.

@@ -31,8 +31,10 @@ const manyInsets = Array.from({ length: 99 }, (_, i): InsetSpec => {
 const bare = { x: linear({ min: 0, max: 1.01, hidden: true }), y: linear({ min: 0, max: 1.01, hidden: true }) };
 /** 3,000 dots in the lower half of their plot. */
 const dotsBelow: PanelSpec = { axes: bare, series: [{ type: 'scatter', name: 'A', data: Array.from({ length: 3000 }, (_, i) => [(i % 60) / 60, i / 6000]) }] };
-/** A line of 80,000 points back and forth between two corners. The extent of each part has the insets in it, though no part comes near one. */
-const backAndForth: PanelSpec = { axes: bare, series: [{ type: 'xyLine', name: 'A', data: Array.from({ length: 80_000 }, (_, i) => (i % 2 === 0 ? [i / 8_000_000, 0] : [1, 1 - i / 8_000_000])) }] };
+/** A line of so many points back and forth between two corners. The extent of each part has the small insets in it, though no part comes near one. */
+const backAndForth = (points: number): Pick<PanelSpec, 'axes' | 'series'> => ({ axes: bare, series: [{ type: 'xyLine', name: 'A', data: Array.from({ length: points }, (_, i) => (i % 2 === 0 ? [i / 8_000_000, 0] : [1, 1 - i / 8_000_000])) }] });
+/** One over the whole plot of its panel, under all others. */
+const wholePlot = (points: number): InsetSpec => ({ left: 0, right: 0, top: 0, bottom: 0, covered: 'hide', ...backAndForth(points) });
 
 /** 1,000 ticks in the first of 11 rows, which the others then have from it. */
 const handedTicks = Array.from({ length: 11 }, (_, row): PanelSpec => ({ row, ...linePanel('A', row === 0 ? { ticks: Array.from({ length: 1000 }, (_, i) => i / 200) } : {}) }));
@@ -133,8 +135,9 @@ describe('the limits of a figure', () => {
     expect(layingPanels([{ ...dotsBelow, insets: manyInsets }], { width: 1000, height: 1000, legend: 'none', style: {} })).not.toThrow();
   });
 
-  it('has one limit for finding what its insets cover', { timeout: 30_000 }, () => {
-    expect(layingPanels([{ ...backAndForth, insets: manyInsets }], { width: 2000, height: 2000, legend: 'none' })).toThrow('Drawing too complex (more than 30000000 outlines and curves tried to find what insets cover)');
+  // 98 insets try some 27 million of the panel, and then 10 million of the first inset.
+  it('has one limit for finding what its insets cover of a panel and of each other', { timeout: 60_000 }, () => {
+    expect(layingPanels([{ ...backAndForth(70_000), insets: [wholePlot(25_000), ...manyInsets.slice(1)] }], { width: 2000, height: 2000, legend: 'none' })).toThrow('Drawing too complex (more than 30000000 outlines and curves tried to find what insets cover)');
   });
 
   it('counts the ticks that its panels have from each other', () => {

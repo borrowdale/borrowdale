@@ -134,13 +134,17 @@ const box = (left: number, top: number, right: number, bottom: number) => ({ lef
 /** A path with a stroke 2 units wide, unless these options say otherwise. */
 const path = (d: string, options: object = {}): ChartNode => ({ kind: 'sketch', sketch: { paths: [{ d, stroke: '#000', strokeWidth: 2, fill: 'none', ...options }] } } as unknown as ChartNode);
 const mark = (...nodes: ChartNode[]): ChartNode => ({ kind: 'mark', title: 'M', nodes });
+const ARCH = 'M0 0 C0 80 100 80 100 0';
 const filled = { stroke: 'none', fill: '#000' };
 const squares = 'M10 10 L90 10 L90 90 L10 90 Z M30 30 L70 30 L70 70 L30 70 Z';
 /** A square from 10 to 90 with a hole from 30 to 70. */
 const ring = mark(path(squares, { ...filled, fillRule: 'evenodd' }));
+/** What lies under the line from (10, 10) to (90, 90). */
+const triangle = mark(path('M10 10 L90 90 L10 90 Z', filled));
+/** An arch closed by the line under it, filled. */
+const hill = mark(path(`${ARCH} Z`, filled));
 const image: ChartNode = { kind: 'image', asset: 'logo', x: 10, y: 10, width: 20, height: 20 };
 const line = mark(path('M0 50 L100 50'));
-const ARCH = 'M0 0 C0 80 100 80 100 0';
 /** An arch whose top is at (50, 60), and the same drawn with a stroke of a fifth of a unit. */
 const [arch, thinArch] = [mark(path(ARCH)), mark(path(ARCH, { strokeWidth: 0.2 }))];
 /** A line of 14,142 units across a square. */
@@ -179,6 +183,9 @@ describe('what lies under a box', () => {
     { what: 'the gap between two arms of a fill', node: mark(path('M10 10 L30 10 L30 70 L70 70 L70 10 L90 10 L90 90 L10 90 Z', filled)), at: box(40, 20, 60, 60), found: false },
     { what: 'the edge of a hole', node: ring, at: box(60, 40, 80, 60), found: true },
     { what: 'the side that closes a fill', node: mark(path('M10 10 L90 10 L90 90 L10 90', filled)), at: box(0, 40, 18, 60), found: true },
+    { what: 'nothing beside the slanted side that closes a fill', node: mark(path('M10 10 L90 90 L60 90', filled)), at: box(15, 55, 25, 65), found: false },
+    { what: 'a fill on the left of its slanted side', node: triangle, at: box(20, 60, 30, 70), found: true },
+    { what: 'nothing on the right of it', node: triangle, at: box(70, 30, 80, 40), found: false },
     { what: 'an outline that leaves its last side open', node: mark(path('M10 10 L90 10 L90 90 L10 90')), at: box(0, 40, 18, 60), found: false },
     { what: 'a path that draws nothing', node: mark(path('M0 50 L100 50', { stroke: 'none' })), at: box(40, 40, 60, 60), found: false },
     { what: 'an image', node: image, at: box(25, 25, 50, 50), found: true },
@@ -200,6 +207,7 @@ describe('what lies under a box', () => {
     { what: 'a straight line that runs just beside it', node: across, at: box(5010, 4000, 6000, 5000), steps: 2 },
     { what: 'an arch over it, halved until no part comes near', node: arch, at: box(45, 30, 55, 40), steps: 8 },
     { what: 'a fill all round it, whose five sides are tried for an edge and then for what they enclose', node: ring, at: box(12, 12, 28, 28), steps: 12 },
+    { what: 'a fill round it with a curved side, which is halved only beside it', node: hill, at: box(45, 30, 55, 40), steps: 23 },
   ])('takes $steps steps to try $what', ({ node, at, steps }) => {
     expect(() => touched([node], at, steps)).not.toThrow();
     expect(() => touched([node], at, steps - 1)).toThrow(`Drawing too complex (more than ${steps - 1} steps)`);

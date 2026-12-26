@@ -98,7 +98,7 @@ describe('an inset', () => {
     { what: 'gives a name of its panel a colour, which that has everywhere', inset: inColour('A', RED), expected: [RED, RED, GREEN, SKY] },
     { what: 'gives a name of its own a colour', inset: inColour('C', RED), expected: [ORANGE, RED, GREEN, SKY] },
     { what: 'leaves its name to the palette', inset: linePanel('C'), expected: [ORANGE, GREEN, BLUE, SKY] },
-  ])('changes the colour of no other name where it $what', ({ inset, expected }) => {
+  ])('changes the colour of no other name of the panels where it $what', ({ inset, expected }) => {
     expect(strokesOf(figure([host({ ...corner, ...inset }, { ...corner, ...linePanel('D') }), { column: 1, ...linePanel('B') }]))).toEqual(expected.map((colour) => [colour]));
   });
 
