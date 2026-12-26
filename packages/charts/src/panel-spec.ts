@@ -48,8 +48,9 @@ interface InsetPlace {
   bottom?: number | undefined;
   /**
    * Whether it may hide marks, labels and annotations: `refuse` makes that an error, and `hide` allows it. Gridlines, the
-   * lines of axes, and annotations across the whole plot do not count, as they run on beside it. Defaults to `refuse` over a chart, and to `hide` over
-   * a finished drawing, whose data the figure cannot tell from the rest of it: there `refuse` finds marks and texts only.
+   * lines of axes, and annotations across the whole plot do not count: they run on beside it, unless it is as wide or as
+   * high as the plot. Defaults to `refuse` over a chart, and to `hide` over a finished drawing, whose data the figure cannot
+   * tell from the rest of it: there `refuse` finds marks and texts only.
    */
   covered?: 'refuse' | 'hide' | undefined;
 }

@@ -1655,7 +1655,7 @@ exactly that size:
 
 | Field of the box | |
 |---|---|
-| `width`, `height` | the room that a plot has there, and 8 units more on each side: the padding that every chart and map keeps at its edges. So a map cut to a `fit` box lines up with the plots beside it, above it and below it. A map of the world or of a whole file keeps its proportions, and stands in the middle of that room. A title or a legend of the map's own pushes it down: give the title to the panel |
+| `width`, `height` | the room that a plot has there, and 8 units more on each side: the padding that every chart and map keeps at its edges. So a drawing that fills its size inside that padding lines up with the plots beside it, above it and below it. A map keeps its proportions, in the middle of its room: it reaches the edges that cut the globe off, as most maps of a few countries do, and a map of the world leaves room free. A title or a legend of its own takes room from it: give the title to the panel |
 | `fontSize` | that of the figure |
 | `seed` | a number, from the figure's `seed` and the place of the drawing |
 

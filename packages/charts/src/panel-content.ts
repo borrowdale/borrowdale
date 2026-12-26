@@ -106,7 +106,7 @@ const chartPlacer = ({ names, countLabels }: Stage, panel: PanelChart, drawing: 
 
 /**
  * A finished drawing takes the room that a plot has there: the box without what the charts in its row and column keep
- * beside their plots. It has the padding of a chart of its own around that, so that its frame lines up with the plots.
+ * beside their plots. It has the padding of a chart of its own around that, so that a map which fills it lines up with the plots.
  */
 const drawingPlacer = (stage: Stage, named: NamedDrawing): PlaceIn => (box, { least }) => {
   const room: Rect = { left: box.left + least.left, top: box.top + least.top, right: box.right - least.right, bottom: box.bottom - least.bottom };

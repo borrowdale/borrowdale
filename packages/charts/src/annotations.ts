@@ -85,7 +85,7 @@ export function drawAnnotations(
       const box = drawing.shape({ kind: 'rectangle', x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]),
         width: Math.abs(to[0] - from[0]), height: Math.abs(to[1] - from[1]) },
         { stroke: 'none', fill: entry.color, fillStyle: 'solid' }, key);
-      // A band runs across the whole plot, so what is covered of it can be read beside the inset.
+      // A band runs across the whole plot, so what is covered of it can be read beside an inset that leaves room there.
       if (entry.type === 'region') drawing.note(entry.path, box);
       else drawing.push(box);
     }

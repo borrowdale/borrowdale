@@ -413,10 +413,10 @@ writeFileSync('baltic.svg', toSvgChart(figure, { fontFiles: excalifontFiles }));
 ```
 
 Save it as an ES module (`baltic.mjs`) and run it like the first example. It writes `baltic.svg`, a map beside three
-bars. The box that the function gets holds `width`, `height`, `fontSize` and `seed`. A map cut to a `fit` box, as this one,
-fills it, and so lines up with the chart beside it, but for a title or a legend of its own: this one starts lower than the
-bars, under its legend. The map keeps its own colours, legend and `style`;
-[finished drawings in a figure](../charts/README.md#finished-drawings-in-a-figure) has the rules.
+bars. The box that the function gets holds `width`, `height`, `fontSize` and `seed`. The map keeps its proportions, in the
+middle of its room. Where the room cuts the globe off, as here, it lines up with the chart beside it, but a title or a
+legend of its own takes room from it: this one starts lower than the bars, under its legend. It keeps its own colours,
+legend and `style` too; [finished drawings in a figure](../charts/README.md#finished-drawings-in-a-figure) has the rules.
 
 A map can also stand on a chart, as a globe that shows where its numbers are from: name it in one of the panel's
 [insets](../charts/README.md#insets). And a chart can stand on a map: give the panel that holds the map an inset.
