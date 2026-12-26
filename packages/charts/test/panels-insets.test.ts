@@ -10,6 +10,12 @@ const flat = { left: 0, right: 0, top: 0, bottom: 0, covered: 'hide' } as const;
 /** A line in a panel, with these insets on its plot. */
 const host = (...insets: InsetSpec[]): PanelSpec => ({ ...linePanel('A'), insets });
 
+const RED = '#e03131';
+/** The first colours of the palette, in their order. */
+const [ORANGE, SKY, GREEN, BLUE] = ['#e69f00', '#56b4e9', '#009e73', '#0072b2'];
+/** A line in a colour of its own. */
+const inColour = (name: string, color: string): PanelSpec => ({ axes: { x: linear(), y: linear() }, series: [{ type: 'xyLine', name, color, data: [[0, 1], [5, 3]] }] });
+
 interface Edges {
   left: number;
   right: number;
@@ -89,6 +95,15 @@ describe('an inset', () => {
     expect([first, second, last]).toEqual([alone, beside, beside]);
     expect(inset).toEqual(beside);
     expect([...alone!, ...beside!]).not.toContain(other![0]);
+  });
+
+  // Its second inset has a name of its own, which takes the next colour of the palette.
+  it.each([
+    { what: 'gives a name of its panel a colour, which that has everywhere', inset: inColour('A', RED), expected: [RED, RED, GREEN, SKY] },
+    { what: 'gives a name of its own a colour', inset: inColour('C', RED), expected: [ORANGE, RED, GREEN, SKY] },
+    { what: 'leaves its name to the palette', inset: linePanel('C'), expected: [ORANGE, GREEN, BLUE, SKY] },
+  ])('changes the colour of no other name where it $what', ({ inset, expected }) => {
+    expect(strokesOf(figure([host({ ...corner, ...inset }, { ...corner, ...linePanel('D') }), { column: 1, ...linePanel('B') }]))).toEqual(expected.map((colour) => [colour]));
   });
 
   it('lists its names in the legend, unless its own legend is none', () => {

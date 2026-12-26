@@ -22,8 +22,20 @@ export function paintNames(panels: readonly PanelChart[]): Map<PanelChart, Paint
     else named.set(entry.name, [entry]);
   }
   let next = 0;
-  const given = new Map([...named].map(([name, entries]) => [name, colorOf(entries) ?? next++]));
+  const given = new Map([...named].map(([name, entries]) => {
+    const place = takesPlace(entries) ? next++ : undefined;
+    return [name, colorOf(entries) ?? place!];
+  }));
   return new Map(panels.map((panel, i) => [panel, listed[i]!.map((entry) => ({ ...entry, paint: entry.byValue ? BY_VALUE_PAINT : paintOf(entry, given.get(entry.name)!) }))]));
+}
+
+/**
+ * Whether a name takes a colour of the palette: where no panel gives it one, or no inset where only insets have it. A name
+ * of a panel that only an inset gives a colour takes one too, unused, so that the names after it keep theirs.
+ */
+function takesPlace(entries: readonly PanelEntry[]): boolean {
+  const inPanels = entries.filter(({ panel }) => !panel.inset);
+  return (inPanels.length > 0 ? inPanels : entries).every(({ color }) => color === undefined);
 }
 
 /** A name's own colour, or the pair at its place in the palette that the panel draws in: a word cloud's has the same hues, as text. */

@@ -1632,9 +1632,12 @@ A finished drawing is not checked unless you set `refuse`: every region of a map
 which of them matter. `refuse` finds the marks and the texts of a finished drawing, and none of its arrows, regions,
 links, bands or lines to parts.
 
-The x and y scales of an inset are its own, whatever `share` says, while `share.color` holds for it too. A name has the
-colour that it has in the panels. The names that only insets have take their colours after those of all panels, so adding
-an inset changes no other colour. They stand in the legend, unless the inset has `legend: 'none'`.
+The x and y scales of an inset are its own, whatever `share` says. With `share.color` it is on the colour scale of the
+panels, so values of its own beyond theirs change the colours of all.
+
+A name has one colour in the panels and the insets, and a `color` that an inset gives it holds in the panels too. The
+names that only insets have take their colours after those of all panels, so an inset changes the colour of no other name.
+They stand in the legend, unless the inset has `legend: 'none'`.
 
 ### Finished drawings in a figure
 

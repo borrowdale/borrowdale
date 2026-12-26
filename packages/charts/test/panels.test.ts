@@ -350,10 +350,10 @@ describe('a name', () => {
     expect(slices).toEqual(['#56b4e9', '#e69f00']);
   });
 
-  it('takes in every panel the colour that one of them gives it', () => {
+  it('takes in every panel the colour that one of them gives it, and then none of the palette', () => {
     const red: PanelSpec = { row: 1, axes: { x: linear(), y: linear() }, series: [{ type: 'xyLine', name: 'Rain', color: '#c00000', data: [[0, 1], [1, 2]] }] };
 
-    expect(strokesOf(figure([linePanel('Rain'), red]))).toEqual([['#c00000'], ['#c00000']]);
+    expect(strokesOf(figure([linePanel('Rain'), red, { column: 1, ...linePanel('Wind') }]))).toEqual([['#c00000'], ['#c00000'], ['#e69f00']]);
   });
 
   it('is written in a word cloud in the text colour of its hue', () => {

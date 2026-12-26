@@ -55,6 +55,8 @@ type GivenContents = Partial<Record<(typeof CONTENT_KEYS)[number], unknown>>;
 interface PanelPart {
   /** The place of the panel or the inset in the spec. */
   path: string;
+  /** Whether it stands on a panel. */
+  inset: boolean;
   title: string | undefined;
   /** The seed of its strokes: the figure's in the first cell, and one by its place anywhere else, so that no two of them wobble alike. */
   seed: string;
@@ -178,7 +180,7 @@ function readPanel(path: string, raw: unknown, base: CheckedChartBase, count: Fi
   const at = { x: span('column'), y: span('row') };
   const seed = seedOf(at, base.seed);
   const insets = r.optional('insets', list(0, MAX_PANELS, (place, inset, i) => readInset(place, inset, base, `${seed}|inset|${i}`), (insets) => count(`${path}.insets`, insets))) ?? [];
-  return { at, shows: readContent(r, path, base, seed), insets };
+  return { at, shows: readContent(r, path, false, base, seed), insets };
 }
 
 /** Reads an inset: where it stands on its host, and what it shows. */
@@ -189,12 +191,12 @@ function readInset(path: string, raw: unknown, base: CheckedChartBase, seed: str
   for (const [what, one, other] of [['width', 'left', 'right'], ['height', 'top', 'bottom']] as const) {
     if (free[one] + free[other] >= 1) fail(path, `has no ${what}: ${one}, ${free[one]}, and ${other}, ${free[other]}, must add up to less than 1`);
   }
-  return { free, covered: r.optional('covered', oneOf(['refuse', 'hide'])), shows: readContent(r, path, base, seed) };
+  return { free, covered: r.optional('covered', oneOf(['refuse', 'hide'])), shows: readContent(r, path, true, base, seed) };
 }
 
 /** Reads what a panel or an inset shows, and its title and style. What a chart holds is only copied. */
-function readContent(r: Fields, path: string, base: CheckedChartBase, seed: string): GivenChart | NamedDrawing {
-  const part: PanelPart = { path, title: r.optional('title', text()), seed };
+function readContent(r: Fields, path: string, inset: boolean, base: CheckedChartBase, seed: string): GivenChart | NamedDrawing {
+  const part: PanelPart = { path, inset, title: r.optional('title', text()), seed };
   const drawing = r.optional('drawing', shortText(MAX_NAME));
   if (drawing !== undefined) {
     const own = CHART_KEYS.find((key) => r.has(key));
