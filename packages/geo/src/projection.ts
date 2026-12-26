@@ -73,16 +73,20 @@ const MIN_EXTENT = TRIAL.scale * EPSILON;
 const SAME_POINT = 1e-3;
 
 /**
- * Draws the globe so that what `fit` names fills `room`, in proportion and centred, and cuts it to `frame`.
- * A room inside the frame keeps what is fitted off the frame's edge, while what lies around it still runs up
- * to it. Undefined when what is fitted has no width or no height in this projection.
- * `added` counts the places added along edges, for this and for all that is drawn after.
+ * How far what `fit` names reaches on the trial map, whatever room it is to fill: all of it is projected for that.
+ * Undefined when it has no width or no height in this projection. `added` counts the places added along its edges.
  */
-export function projectInto(view: View, fit: Fit, frame: Frame, room: Frame, added: Added): Projected | undefined {
-  const trial = drawn(view, TRIAL, UNBOUNDED, added);
-  const extent = extentOf(fitted(trial, fit));
-  const [width, height] = [extent.right - extent.left, extent.bottom - extent.top];
-  if (!(width > MIN_EXTENT && height > MIN_EXTENT)) return undefined;
+export function measured(view: View, fit: Fit, added: Added): Frame | undefined {
+  const extent = extentOf(fitted(drawn(view, TRIAL, UNBOUNDED, added), fit));
+  return extent.right - extent.left > MIN_EXTENT && extent.bottom - extent.top > MIN_EXTENT ? extent : undefined;
+}
+
+/**
+ * Draws the globe so that what is `measured` as `extent` fills `room`, in proportion and centred, and cuts it to `frame`.
+ * A room inside the frame keeps what is fitted off the frame's edge, while what lies around it still runs up to it.
+ * `added` counts the places added along edges, for all that is drawn.
+ */
+export function projectInto(view: View, extent: Frame, frame: Frame, room: Frame, added: Added): Projected {
   const { scale, x, y } = placementOf(extent, room);
   const { whole, cut, path, outline, at } = drawn(view, { scale: TRIAL.scale * scale, x, y }, frame, added);
   const rings = (found: Lines): Point[][] => found.map((ring) => distinct(ring, true)).filter((ring) => ring.length > 2);
