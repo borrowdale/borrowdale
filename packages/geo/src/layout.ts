@@ -5,7 +5,7 @@
 // its borders.
 import {
   assertRoom, colorItem, Drawing, drawTitle, fail, finished, GRID, GRID_WIDTH, INK, LabelRoom, placeLegend, ringsPath, Steps,
-  type ChartNode, type PlacedLegend, type SeedKey, type SketchNode,
+  type ChartNode, type ColorScale, type LegendItem, type PlacedLegend, type SeedKey, type SketchNode,
 } from '@borrowdale/charts/internal';
 import type { ChartLayout, LegendPosition } from '@borrowdale/charts';
 import type { Point, Shape, SketchStyle } from '@borrowdale/core';
@@ -186,6 +186,7 @@ function seenOn(map: CheckedMap, painted: MapPaint, { projected, areasOf, marks 
  */
 function mapLegend(drawing: Drawing, map: CheckedMap, { legend, places }: MapPaint, room: Frame, { cells, missing }: Seen, before?: LegendPosition): PlacedLegend & { position: LegendPosition } {
   const color = cells?.color ?? map.color;
+  const itemOfColors = cells?.problem ? standInItem : colorItem;
   const sizes = map.sizes && map.sizes.shown.length > 0 ? map.sizes : undefined;
   // The sizes stand for the one series of places that there is.
   const alone = sizes && legend.length === 0 && places.legend.length === 1 && placeSeries(map.series).length === 1;
@@ -195,15 +196,24 @@ function mapLegend(drawing: Drawing, map: CheckedMap, { legend, places }: MapPai
   // its own does not count: it gives way.
   const isHigh = sizes !== undefined || seriesOf(map.series, 'bivariate').length > 0;
   const across = room.right - room.left;
-  const fitsRight = (): boolean => !color || colorItem(drawing, color, across).width <= across / 2;
+  const fitsRight = (): boolean => !color || itemOfColors(drawing, color, across).width <= across / 2;
   const position = map.legend ?? (isHigh && before !== 'top' && fitsRight() ? 'right' : color || named.length > 1 ? 'top' : 'none');
   const inPlace = placeLegend(drawing, room, map.legend, position, (row) => [
     ...named.map((itemOf) => itemOf(drawing, row)),
     ...(sizes ? [sizeItem(drawing, sizes, row)] : []),
-    ...(color ? [colorItem(drawing, color, row, seriesOf(map.series, 'density').length > 0 ? DENSITY_TITLE : undefined)] : []),
+    ...(color ? [itemOfColors(drawing, color, row, seriesOf(map.series, 'density').length > 0 ? DENSITY_TITLE : undefined)] : []),
     ...(missing ? [missingItem(drawing)] : []),
   ]);
   return { ...inPlace, position };
+}
+
+/**
+ * The item of a scale that stands in for the one to come: with its title whole, but never wider than its row. It must not
+ * refuse a map, and the one to come can be narrower.
+ */
+function standInItem(drawing: Drawing, color: ColorScale, row: number): LegendItem {
+  const item = colorItem(drawing, { ...color, title: undefined }, Infinity, color.title);
+  return { ...item, width: Math.min(item.width, row) };
 }
 
 function placed({ regions, globe, series, width, height }: CheckedMap, given: Frame, added: Added, smaller: Smaller): PlacedMap {

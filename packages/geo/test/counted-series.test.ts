@@ -213,6 +213,13 @@ describe('hexagons', () => {
 });
 
 describe('the colour axis of hexagons', () => {
+  const TWO_CLASSES = { type: 'linear', scale: 'quantile', classes: 2 };
+  const OPEN = { type: 'regions', name: 'Open to visitors', data: ['hall'] };
+  const TWELVE = [at(32, 48), at(32, 55), at(18, 19), at(78, 70), at(93, 0), at(94, 49), at(73, 55), at(64, 73), at(37, 28), at(68, 32), at(45, 94), at(86, 0)];
+  const TWENTY = [
+    at(52, 40), at(47, 24), at(55, 73), at(26, 15), at(77, 52), at(19, 37), at(29, 54), at(29, 98), at(25, 88), at(19, 14),
+    at(15, 29), at(55, 76), at(7, 92), at(55, 62), at(68, 97), at(63, 93), at(83, 4), at(17, 36), at(42, 2), at(8, 77),
+  ];
   const BOTH_SIDES = [at(20, 20, -3), at(80, 80, 3)];
   // Before the legend stands above the map, two of the three are in one hexagon.
   const APART_BELOW_THE_LEGEND = [at(36, 66), at(55, 54), at(44, 57)];
@@ -223,6 +230,37 @@ describe('the colour axis of hexagons', () => {
 
     expect(said(draw([hexbin(APART_BELOW_THE_LEGEND, { binWidth: 40 })], { ...BELOW_A_LEGEND, colorAxis: axis }))).toEqual(['1 place', '1 place', '1 place']);
     expect(() => draw([hexbin([...APART_BELOW_THE_LEGEND, ...APART_BELOW_THE_LEGEND], { binWidth: 40 })], { ...BELOW_A_LEGEND, colorAxis: axis })).toThrow('Invalid chart: colorAxis.max is 1, but the data reach 2');
+  });
+
+  // Before the legend has its room, too few of the hexagons have values of their own for two classes. A plain scale stands
+  // in for the legend then.
+  it.each<[what: string, series: object[], map: object]>([
+    ['with a step made for its values', [hexbin([at(64.1, 97.9, 0.03), at(88.8, 6, 0.06), at(82.6, 88.1, 0.03)], { reduce: 'mean', binWidth: 58 })], { width: 200, height: 200, colorAxis: { ...TWO_CLASSES, step: 0.0005 } }],
+    ['with a title that takes a row of the legend', [OPEN, hexbin(TWELVE, { binWidth: 40 })], { width: 320, height: 180, colorAxis: { ...TWO_CLASSES, title: 'Visits in a week' } }],
+    ['with a title longer than a row', [OPEN, hexbin([at(89, 6), at(22, 12), at(96, 31)], { binWidth: 60 })], { width: 320, height: 200, colorAxis: { ...TWO_CLASSES, title: 'Visits in a week of the summer holidays' } }],
+    ['with a title that has no room beside sizes', [hexbin([at(62, 62), at(77, 86), at(91, 84)], { binWidth: 40 }), { type: 'bubble', name: 'B', data: [{ ...at(50, 50), name: 'P', size: 1 }] }], { width: 145, height: 260, colorAxis: { ...TWO_CLASSES, title: 'Visits' } }],
+    ['with a format that takes a row of it too', [OPEN, hexbin([at(42, 0), at(56, 99), at(10, 15)], { binWidth: 60 })], { width: 320, height: 200, colorAxis: { ...TWO_CLASSES, format: { suffix: ' visitors' } } }],
+    ['with no more room for the legend than it needs', [hexbin([at(68, 58), at(73, 32), at(96, 9)], { binWidth: 60 })], { width: 320, height: 160, legend: 'right', colorAxis: TWO_CLASSES }],
+    ['where that scale is wider than there is room', [hexbin(TWENTY, { binWidth: 40 })], { width: 240, height: 200, legend: 'right', colorAxis: { ...TWO_CLASSES, title: 'Visits' } }],
+  ])('is held against the hexagons that are drawn, %s', (_, series, map) => {
+    expect(() => draw(series, { legend: undefined, ...map })).not.toThrow();
+  });
+
+  it.each<[what: string, axis: object, data: object[], problem: string]>([
+    ['ticks', { ticks: [0] }, [at(50, 50, 1e15), at(50, 50, 1e15)], 'series[0] adds up to 2000000000000000 in one hexagon'],
+    ['a step and an end', { max: 4000, step: 2 }, [at(50, 50, 5000)], 'colorAxis.max is 4000, but the data reach 5000'],
+  ])('is refused for its values and not for %s', (_, axis, data, problem) => {
+    expect(() => draw([hexbin(data, { reduce: 'sum' })], { colorAxis: { type: 'linear', ...axis } })).toThrow(`Invalid chart: ${problem}`);
+  });
+
+  it('has its title cut short where there is no room for all of it', () => {
+    const [title] = legendOf(hexbin([at(50, 50), at(20, 20), at(20, 20)]), { width: 240, legend: 'top', colorAxis: { type: 'linear', title: 'Visits in a week of the summer' } });
+
+    expect(title).toMatch(/^Visits.*…$/);
+  });
+
+  it('is refused for its values and not for the room of a legend that it will not have', () => {
+    expect(() => draw([hexbin([at(50, 50)])], { width: 100, legend: 'top', colorAxis: { ...TWO_CLASSES, title: 'Visits in a week' } })).toThrow('Invalid chart: colorAxis.classes is 2, but');
   });
 
   // Before the legend stands above the map, each is in a hexagon of its own: one value, for two classes.
