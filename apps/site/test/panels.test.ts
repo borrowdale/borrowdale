@@ -21,6 +21,7 @@ afterEach(() => {
 const names = [...figures, ...mapFigures].map(({ name }) => name);
 const listed = examples.filter((example) => example.category === 'panels').map(({ name }) => name);
 const example = (name: string) => examples.find((entry) => entry.name === name)!;
+const cards = (page: string) => [...page.matchAll(/class="example-card" href="([^"]+)"/g)].map((match) => match[1]);
 /** Every chart of every example figure. */
 const charts = panelExamples.flatMap(({ name, spec }) => chartsIn(spec).map((chart, i) => ({ name: `${name}, chart ${i + 1}`, spec: chart })));
 
@@ -60,6 +61,13 @@ describe('figures of several charts in the playground', () => {
     expect(findExample('/playground/panels/stock-panels/')?.name).toBe('stock-panels');
     expect(metadata('/playground/panels/stock-panels/').title).toBe('Stock panels · Multi-panel example — BorrowdaleJS');
     expect(pageHtml('/playground/panels/stock-panels/')).toContain('← BACK TO SEVERAL PANELS');
+  });
+
+  it.each(['inset', 'Insets'])('is found by its insets: %s', (search) => {
+    galleryState.category = 'panels';
+    galleryState.search = search;
+
+    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/panels/temperature-close-up/', '/playground/panels/chart-with-a-globe/']);
   });
 
   it('has a name on Canvas without a title', () => {

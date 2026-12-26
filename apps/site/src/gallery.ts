@@ -44,6 +44,8 @@ export type Example = {
   category: Category;
   tag: string;
   families?: string[];
+  /** What the search finds it by, beside its name, its tag and its families. */
+  words?: string;
   render: (renderer: 'svg' | 'canvas') => string;
   /** Its code in the playground, which draws what `render` does. */
   code: () => string;
@@ -223,6 +225,7 @@ const severalCharts: Example[] = panelExamples.map((e) => {
     category: 'panels',
     tag: [...counted(chartsIn(e.spec).length, 'chart'), ...counted(maps.length, 'map')].join(' + '),
     families: [...new Set([...chartsIn(e.spec), ...maps].flatMap(({ series = [] }) => series.map((s) => s.type)))],
+    words: e.spec.panels.some(({ insets = [] }) => insets.length > 0) ? 'insets' : '',
     render: (renderer) => panels(e.spec, renderer, drawingsOf(e)),
     code: () => figureCode(e),
   };
@@ -343,7 +346,7 @@ export function gallery() {
     (x) =>
       x.category === state.category &&
       (state.tag === 'all' || (x.families ?? [x.tag]).includes(state.tag)) &&
-      `${x.name} ${x.tag} ${x.families?.join(' ') ?? ''}`.toLowerCase().includes(state.search.toLowerCase()),
+      `${x.name} ${x.tag} ${x.families?.join(' ') ?? ''} ${x.words ?? ''}`.toLowerCase().includes(state.search.toLowerCase()),
   );
   const pages = Math.max(1, Math.ceil(filtered.length / 12));
   state.page = Math.min(state.page, pages - 1);
