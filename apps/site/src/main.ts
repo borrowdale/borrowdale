@@ -9,7 +9,8 @@ import './style.css';
 import { fontFaceCss, loadFont } from '@borrowdale/text';
 import { excalifontFiles } from '@borrowdale/text/excalifont-files';
 import { escape, hydrateDrawings, reseed, download, textSvg, seed } from './drawing';
-import { galleryState, categories, codeBlock, type Category } from './gallery';
+import { arrival, galleryState, codeBlock, showFamily, shownFamilyPanel, type Arrival, type Category } from './gallery';
+import { bindFamilyPicker } from './family-picker';
 import { forgetLoading, isLatest } from './latest';
 const app = document.querySelector<HTMLDivElement>('#app')!;
 // Prerendered pages link the font stylesheet; only the development server needs it added here.
@@ -134,11 +135,12 @@ function bind() {
         refresh();
       };
   };
-  change('gallery-family', (v) => {
-    galleryState.tag = v;
-    galleryState.page = 0;
-  });
+  change('gallery-family', showFamily);
   change('gallery-renderer', (v) => (galleryState.renderer = v as 'svg' | 'canvas'));
+  bindFamilyPicker(shownFamilyPanel, (family) => {
+    showFamily(family);
+    refresh();
+  });
   const dashboards = loadedDashboards();
   if (dashboards) {
     const state = dashboards.dashboardState;
@@ -203,16 +205,11 @@ app.addEventListener('click', async (event) => {
 let shown = '';
 /** Shows the page at the address, and says whether it did: not when another was asked for while it loaded. */
 async function navigate(fromHistory = false): Promise<boolean> {
-  const params = new URLSearchParams(location.search.slice(1));
   // Back and Forward keep the gallery as the reader left it; only a followed link or a fresh load picks
-  // the category from the URL.
-  const category = fromHistory ? undefined : categories.find((name) => name === params.get('category'));
-  if (!(await isLatest(loadData(route(), category ?? galleryState.category)))) return false;
-  if (category) {
-    galleryState.category = category;
-    galleryState.tag = 'all';
-    galleryState.page = 0;
-  }
+  // the category and the family from the URL.
+  const arrived: Arrival = fromHistory ? {} : arrival(location.search);
+  if (!(await isLatest(loadData(route(), arrived.category ?? galleryState.category)))) return false;
+  Object.assign(galleryState, arrived);
   shown = location.pathname + location.search;
   render();
   if (!scrollToFragment(location.hash) && !fromHistory) window.scrollTo(0, 0);
