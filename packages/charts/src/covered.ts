@@ -102,58 +102,40 @@ function pathTouching({ d, stroke, strokeWidth, fill, fillRule }: SketchPath, tr
   return ({ left, top, right, bottom }) => {
     const box: Rect = { left: left - reach, top: top - reach, right: right + reach, bottom: bottom + reach };
     tried.take(outlines().length);
-    const near = outlines().filter(({ extent }) => overlaps(extent, box));
-    if (near.some(({ curves }) => runsThrough(curves(), box, tried))) return true;
+    if (outlines().some(({ extent, parts }) => overlaps(extent, box) && parts.some((part) => runsThrough(part, box, tried)))) return true;
     if (!filled) return false;
     // No edge runs through the box, so the fill holds all of it or nothing. Only the even-odd rule leaves holes: a circle
     // drawn with a wobble is filled from two outlines, one in the other, and is solid.
     const middle: Point = [(left + right) / 2, (top + bottom) / 2];
-    const around = near.filter(({ curves }) => runsAround(curves(), middle, tried)).length;
+    const around = outlines().filter(({ extent, parts }) => overlaps(extent, box) && runsAround(parts, middle, tried)).length;
     return fillRule === 'evenodd' ? around % 2 === 1 : around > 0;
   };
 }
 
-/** One outline of a path: how far it reaches, and its curves. */
+type Line = readonly [Point, Point];
+
+/** One outline of a path: how far it reaches, and its lines and curves. */
 interface Outline {
   extent: Rect;
-  curves: () => readonly Curve[];
+  parts: (Line | Curve)[];
 }
 
 /** The outlines of a path. That of a fill is closed, whether the path says so or not. */
 function outlinesOf(d: string, filled: boolean): Outline[] {
   // Each path is read once, and what is read was drawn within the limits of a drawing: only what boxes try of it is counted.
-  return readPath(d, new Budget(Number.MAX_SAFE_INTEGER)).map(({ extent: [left, right, top, bottom], curves }) => ({
-    extent: { left, right, top, bottom },
-    curves: once(() => (filled ? closed(curves()) : curves())),
-  }));
+  return readPath(d, new Budget(Number.MAX_SAFE_INTEGER)).map(({ extent: [left, right, top, bottom], curves }) => {
+    const parts = curves().map(straightened);
+    const [start, end] = [parts[0]?.[0], parts.at(-1)?.at(-1)];
+    if (filled && start && end) parts.push([end, start]);
+    return { extent: { left, right, top, bottom }, parts };
+  });
 }
 
-function closed(curves: readonly Curve[]): readonly Curve[] {
-  const [start, end] = [curves[0]?.[0], curves.at(-1)?.[3]];
-  return start && end ? [...curves, [end, end, start, start]] : curves;
+/** A curve as the line between its ends, where it is nowhere further than FLATNESS from that: it is not, where neither control point is. */
+function straightened(curve: Curve): Line | Curve {
+  const [start, first, second, end] = curve;
+  return distanceTo(first, start, end) <= FLATNESS && distanceTo(second, start, end) <= FLATNESS ? [start, end] : curve;
 }
-
-type Line = readonly [Point, Point];
-
-/**
- * The lines that stand for a curve where it is `near` something, by the box round a part of it. Only there is it halved,
- * until each part is as good as straight, and no line is kept: a long curve has thousands, and few of them matter to a box.
- */
-function linesNear(curve: Curve, near: (round: Rect) => boolean, tried: Steps): Line[] {
-  tried.take(1);
-  if (!near(boxRound(curve))) return [];
-  const [start, , , end] = curve;
-  return isStraight(curve) ? [[start, end]] : halvesOf(curve).flatMap((half) => linesNear(half, near, tried));
-}
-
-/** The box round the ends and the control points of a curve, which holds all of it. */
-const boxRound = ([a, b, c, d]: Curve): Rect => ({
-  left: Math.min(a[0], b[0], c[0], d[0]), top: Math.min(a[1], b[1], c[1], d[1]), right: Math.max(a[0], b[0], c[0], d[0]), bottom: Math.max(a[1], b[1], c[1], d[1]),
-});
-
-/** Whether a curve is nowhere further than FLATNESS from the line between its ends: it is not, where neither control point is. */
-const isStraight = ([start, first, second, end]: Curve): boolean =>
-  distanceTo(first, start, end) <= FLATNESS && distanceTo(second, start, end) <= FLATNESS;
 
 /** How far a point is from the line between two others, which ends at them. */
 function distanceTo([x, y]: Point, [x0, y0]: Point, [x1, y1]: Point): number {
@@ -164,28 +146,49 @@ function distanceTo([x, y]: Point, [x0, y0]: Point, [x1, y1]: Point): number {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-/** The two halves of a curve, by de Casteljau's construction. */
-function halvesOf([a, b, c, d]: Curve): readonly [Curve, Curve] {
-  const between = ([x0, y0]: Point, [x1, y1]: Point): Point => [(x0 + x1) / 2, (y0 + y1) / 2];
+/** The two halves of a curve, by de Casteljau's construction, each a line where it is straight. */
+function halvesOf([a, b, c, d]: Curve): (Line | Curve)[] {
   const [ab, bc, cd] = [between(a, b), between(b, c), between(c, d)];
   const [abc, bcd] = [between(ab, bc), between(bc, cd)];
   const middle = between(abc, bcd);
-  return [[a, ab, abc, middle], [middle, bcd, cd, d]];
+  return [straightened([a, ab, abc, middle]), straightened([middle, bcd, cd, d])];
 }
 
-/** Whether curves have a part in the box. */
-const runsThrough = (curves: readonly Curve[], box: Rect, tried: Steps): boolean =>
-  curves.some((curve) => linesNear(curve, (round) => overlaps(round, box), tried).some(([start, end]) => crosses(start, end, box)));
+const between = ([x0, y0]: Point, [x1, y1]: Point): Point => [(x0 + x1) / 2, (y0 + y1) / 2];
 
-/** Whether closed curves run around a point: whether a line from it to the right meets them an odd number of times. */
-function runsAround(curves: readonly Curve[], [x, y]: Point, tried: Steps): boolean {
-  const met = curves.flatMap((curve) => linesNear(curve, ({ top, right, bottom }) => top <= y && bottom > y && right > x, tried))
-    .filter(([[x0, y0], [x1, y1]]) => y0 > y !== y1 > y && x < x1 + ((x0 - x1) * (y - y1)) / (y0 - y1));
-  return met.length % 2 === 1;
+/** The box round the ends and the control points of a curve, which holds all of it. */
+const boxRound = ([a, b, c, d]: Curve): Rect => ({
+  left: Math.min(a[0], b[0], c[0], d[0]), top: Math.min(a[1], b[1], c[1], d[1]), right: Math.max(a[0], b[0], c[0], d[0]), bottom: Math.max(a[1], b[1], c[1], d[1]),
+});
+
+const isLine = (part: Line | Curve): part is Line => part.length === 2;
+
+/** Whether a line or a curve has a part in the box. Only where a curve comes near it is it halved: a long one has thousands of parts, and few matter to a box. */
+function runsThrough(part: Line | Curve, box: Rect, tried: Steps): boolean {
+  tried.take(1);
+  if (isLine(part)) return crosses(part, box);
+  return overlaps(boxRound(part), box) && halvesOf(part).some((half) => runsThrough(half, box, tried));
 }
 
-/** Whether the line between two points has a part in the box: what is left of it once it is cut at each edge. */
-function crosses([x0, y0]: Point, [x1, y1]: Point, { left, top, right, bottom }: Rect): boolean {
+/** Whether a closed outline runs around a point: whether a line from it to the right meets the outline an odd number of times. */
+const runsAround = (parts: Outline['parts'], point: Point, tried: Steps): boolean =>
+  parts.reduce((met, part) => met + timesMet(part, point, tried), 0) % 2 === 1;
+
+/** How often a line from a point to the right meets a line or a curve. */
+function timesMet(part: Line | Curve, point: Point, tried: Steps): number {
+  tried.take(1);
+  const [x, y] = point;
+  if (isLine(part)) {
+    const [[x0, y0], [x1, y1]] = part;
+    return y0 > y !== y1 > y && x < x1 + ((x0 - x1) * (y - y1)) / (y0 - y1) ? 1 : 0;
+  }
+  const { top, right, bottom } = boxRound(part);
+  if (top > y || bottom <= y || right <= x) return 0;
+  return halvesOf(part).reduce((met, half) => met + timesMet(half, point, tried), 0);
+}
+
+/** Whether a line has a part in the box: what is left of it once it is cut at each edge. */
+function crosses([[x0, y0], [x1, y1]]: Line, { left, top, right, bottom }: Rect): boolean {
   const [startX, endX] = within(x0, x1, left, right);
   const [startY, endY] = within(y0, y1, top, bottom);
   return Math.max(startX, startY, 0) < Math.min(endX, endY, 1);
