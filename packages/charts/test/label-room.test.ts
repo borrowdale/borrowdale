@@ -15,10 +15,10 @@ function roomWithPlaced(): LabelRoom {
   return room;
 }
 
-/** How many boxes a new one is checked against in a room that holds `placed`, as the room tells its caller. */
+/** The work of finding whether a new one is clear in a room that holds `placed`, as the room tells its caller: 5 a cell, and 1 a box in it. */
 function checksFor(placed: readonly Rect[], box: Rect): number[] {
   const counts: number[] = [];
-  const room = new LabelRoom(12, (boxes) => { counts.push(boxes); });
+  const room = new LabelRoom(12, (work) => { counts.push(work); });
   for (const one of placed) room.add(one);
   room.clear(box);
   return counts;
@@ -45,13 +45,16 @@ describe('the room labels take', () => {
   });
 });
 
-it.each<[what: string, placed: Rect[], box: Rect, checks: number]>([
-  ['one in the cell of the first', [PLACED, BESIDE], { left: 66, top: 100, right: 99, bottom: 112 }, 1],
-  ['one in the cell of the second', [PLACED, BESIDE], { left: 21, top: 100, right: 40, bottom: 112 }, 1],
-  ['one in a cell of both that crosses neither', [PLACED, BELOW], { left: 66, top: 100, right: 99, bottom: 112 }, 2],
-  ['one that crosses the first of both', [PLACED, BELOW], { left: 110, top: 100, right: 120, bottom: 112 }, 1],
-])('tells a caller that asks how many boxes it checks %s against', (_, placed, box, checks) => {
-  expect(checksFor(placed, box)).toEqual([checks]);
+it.each<[what: string, placed: Rect[], box: Rect, work: number[]]>([
+  ['one in the cell of the first', [PLACED, BESIDE], { left: 66, top: 100, right: 99, bottom: 112 }, [6]],
+  ['one in the cell of the second', [PLACED, BESIDE], { left: 21, top: 100, right: 40, bottom: 112 }, [6]],
+  ['one in a cell of both that crosses neither', [PLACED, BELOW], { left: 66, top: 100, right: 99, bottom: 112 }, [7]],
+  ['one that crosses the first of both', [PLACED, BELOW], { left: 110, top: 100, right: 120, bottom: 112 }, [6]],
+  ['one in the cell above that of the first', [{ ...PLACED, top: 140, bottom: 152 }], PLACED, [5, 5]],
+  ['one in a cell aslant of that of the first', [{ left: 130, top: 10, right: 140, bottom: 20 }], { left: 70, top: 70, right: 80, bottom: 80 }, [5]],
+  ['one over two cells with nothing in them', [PLACED], { left: 260, top: 100, right: 380, bottom: 112 }, [5, 5]],
+])('tells a caller that asks what it takes to look at %s', (_, placed, box, work) => {
+  expect(checksFor(placed, box)).toEqual(work);
 });
 
 const PLOT = { left: 0, top: 0, right: 100, bottom: 50 };

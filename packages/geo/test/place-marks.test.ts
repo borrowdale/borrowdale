@@ -2,6 +2,7 @@ import '../../core/test/support/forbid-unportable-calls.js';
 import { describe, expect, it } from 'vitest';
 import { layoutMap, type ChartLayout, type MapSpec } from '@borrowdale/geo';
 import { countries } from '@borrowdale/geo/countries-110m';
+import { excalifont } from '@borrowdale/text';
 import { besides, BLACK_TO_WHITE, fills, legendWords, near, platesOf, reach, shapesOf, titles, wordsBeside, written } from './support/layout.js';
 import { mapOf, ROW, square } from './support/squares.js';
 
@@ -9,10 +10,20 @@ const RED = '#c92a2a';
 // Red, a fifth of it on white.
 const PALE_RED = '#f4d4d4';
 const WHITE = '#ffffff';
-const draw = (series: object[], extra: object = {}) => layoutMap({
+const specOf = (series: object[], extra: object = {}) => ({
   width: 320, height: 320, map: mapOf(square('s', 'Square', [0, 0, 30, 30])), projection: { type: 'equirectangular' }, fit: { west: 0, south: 0, east: 30, north: 30 },
   sphere: false, graticule: false, legend: 'none', series, ...extra,
-} as unknown as MapSpec);
+}) as unknown as MapSpec;
+const draw = (series: object[], extra?: object) => layoutMap(specOf(series, extra));
+/** How often a layout measures the letter Q. */
+function measuresOfQ(series: object[]): number {
+  let reads = 0;
+  const advances = new Proxy(excalifont.advances, { get: (all, key) => { reads += key === String('Q'.codePointAt(0)) ? 1 : 0; return Reflect.get(all, key) as number; } });
+  layoutMap(specOf(series), { font: { ...excalifont, advances } });
+  return reads;
+}
+/** How far the first white plate of a layout reaches. */
+const plateIn = (layout: ChartLayout) => reach(layout.nodes.flatMap((node) => (node.kind === 'sketch' && node.sketch.paths[0]!.fill === WHITE ? [node.sketch] : [])).slice(0, 1));
 const place = (longitude: number, latitude: number, extra: object = {}) => ({ longitude, latitude, ...extra });
 const points = (data: object[], extra: object = {}) => ({ type: 'points', name: 'Points', color: RED, data, ...extra });
 const bubble = (data: object[], extra: object = {}) => ({ type: 'bubble', name: 'Bubbles', color: RED, data, ...extra });
@@ -390,6 +401,11 @@ describe('names beside places', () => {
     expect(name!.y + name!.height).toBeCloseTo(160 - 5.5, 0);
   });
 
+  // A name that finds no room is measured for that alone: once, and not again on each side.
+  it('are measured once', () => {
+    expect(measuresOfQ([points([{ ...HERE, name: 'Q' }, ...AROUND], { labels: 'name', symbolSize: 20 })])).toBe(1);
+  });
+
   it('are left out without room on any side', () => {
     expect(besides(draw([points([HERE, ...AROUND], { labels: 'name', symbolSize: 20 })]))).toEqual([]);
   });
@@ -407,6 +423,14 @@ describe('names beside places', () => {
     expect(wordsBeside(draw([points([place(15, 15, { name: 'Here', value: 4.5 }), place(5, 5, { value: null })], { labels: 'value', color: undefined })]))).toEqual(['4.5']);
     expect(wordsBeside(draw([bubble([place(15, 15, { name: 'Here', size: 1200, value: 3 })], { labels: 'value', color: undefined })], { sizeAxis: { title: 'S' } }))).toEqual(['1,200, 3']);
     expect(wordsBeside(draw([bubble([place(15, 15, { name: 'Here', size: 1200, value: null }), place(3, 3, { name: 'No', size: 0, value: 1 })], { labels: 'value', color: undefined })], { sizeAxis: { title: 'S' } }))).toEqual(['1,200']);
+  });
+
+  // It stands above its mark, for lack of room on either side.
+  it('stand in the middle of their plate', () => {
+    const layout = draw([points([HERE, place(13, 15), place(17, 15)], { labels: 'name', symbolSize: 20 }), { type: 'regions', name: 'Group', data: ['s'] }]);
+    const [name] = besides(layout);
+
+    expect(plateIn(layout)).toEqual(near([name!.x, name!.y, name!.x + name!.width, name!.y + name!.height], 1));
   });
 
   it('stand on a plate where a series paints the regions', () => {

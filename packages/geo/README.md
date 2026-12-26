@@ -313,7 +313,7 @@ Three types of series show places: `points` as dots of one size, `bubble` as cir
 | `longitude`, `latitude` | -180 to 180, -90 to 90 | Where the place is, in degrees |
 | `x`, `y` | numbers | On a [plan](#plans), in its units, in place of degrees |
 | `id` | as in the map | A region: its mark stands in the middle of it, or at the place the row gives |
-| `name` | string on one line, at most 1,000 characters | For the tooltip and the label. Without one, or with an empty one, the region's name or its id |
+| `name` | string on one line, at most 1,000 characters, also as drawn: a few rare ones become three | For the tooltip and the label. Without one, or with an empty one, the region's name or its id |
 | `size` | 0 or more, or `null` | Required for a `bubble` and a `spike`, and only for them. One of 0 or `null` is not drawn |
 | `value` | number, or `null` | Colours the mark through the colour axis: in every row of the series or in none. `null` is drawn in grey |
 
@@ -658,7 +658,8 @@ along edges, on outlines inside one another or on room for labels throws a plain
   two of work. 5,000 squares stacked on one another take some 70% of it. Past it goes a region of 1,000 places that lies
   on 900 others and leaves their names no room: draw such a map with `labels: 'none'`.
 - **Room for labels among marks** of [places](#places): at most 200,000,000 boxes of marks looked at, a second or so of
-  work. 40,000 spikes on a world map, each with a name, take a third of it.
+  work. Finding those near a label counts as five more for each 64 units or so of it. 40,000 spikes on a world map, each
+  with a name, take a fifth of the limit at 960 × 500, and nearly half at 640 × 340.
 - **Texts:** at most 10,000 labels drawn, and 8,000,000 characters in labels and tooltips together. 10,001 dots whose
   names all find room are past the first.
 - **Places along edges:** at most 1,000,000 added in all, to keep edges straight and to let them curve with the

@@ -47,7 +47,7 @@ const LAND = '#ffffff';
 const BLANK: Look = { style: { fill: LAND, fillStyle: 'solid', stroke: 'none', roughness: 0 }, ground: undefined };
 const BORDER: SketchStyle = { stroke: INK, strokeWidth: BORDER_WIDTH };
 const PALE: SketchStyle = { stroke: '#a8a8a8', strokeWidth: BORDER_WIDTH };
-// The most boxes of marks that labels are kept clear of, one after the other: a second or so of work.
+// The most work of keeping labels clear of marks, in boxes looked at: a second or so.
 const MOST_BOXES = 200_000_000;
 
 /** An area as drawn, and its place among all of its region. */
@@ -100,7 +100,7 @@ export function layoutMap(spec: MapSpec, options: LayoutMapOptions = {}): ChartL
   // Every name keeps clear of bubbles, spikes and pies. Only the names of places keep clear of dots too: among thousands of
   // dots, a region would find no room for its name.
   const tried = new Steps(MOST_BOXES, 'boxes tried to find room for labels among marks');
-  const taken = new LabelRoom(drawing.lineHeight(), (boxes) => tried.take(boxes));
+  const taken = new LabelRoom(drawing.lineHeight(), (work) => tried.take(work));
   for (const { type, box } of marks) if (type !== 'points') taken.add(box);
   const [density] = seriesOf(map.series, 'density');
   // Worked out only for what is counted: it adds places along the edge of the globe.
