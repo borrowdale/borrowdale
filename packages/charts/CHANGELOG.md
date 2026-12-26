@@ -1,5 +1,17 @@
 # @borrowdale/charts
 
+## 0.21.0
+
+### Minor Changes
+
+- 0509e60: Put a chart on another, and a map beside one. `layoutPanels` draws `insets` on the plot of a panel, such as a close-up in an empty corner: `left`, `right`, `top` and `bottom` say how much of the plot stays free. An inset that would hide marks or labels is an error that counts them, unless it has `covered: 'hide'`. A panel or an inset can also hold a finished drawing, such as a map of `@borrowdale/geo`: the spec names it with `drawing`, and the new option `drawings` has a function that lays it out in the size that a plot has there. `InsetSpec`, `DrawingPanelSpec`, `LayoutPanelsOptions`, `PanelDrawing` and `DrawingBox` are exported. In TypeScript, the `panels` of a `PanelsSpec` can now hold a chart or a finished drawing. Code that reads the `series` of a panel, or passes one on as a `PanelSpec`, has to ask first, with `if (panel.series)`: it is `undefined` for a drawing.
+
+### Patch Changes
+
+- c156120: Name the clip paths of an SVG by their place and size. Until now they were numbered, so of two SVG strings on one page without an `idPrefix` of their own, the second was cut by the clip path of the first in some browsers, and could stay empty. Pictorial bars and stacked pictorials have clip paths, and so do insets. Only these ids differ: every chart looks as before. An `idPrefix` for each SVG string is still the safe choice, and needed for gradients and images.
+- @borrowdale/core@0.21.0
+  - @borrowdale/text@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes
