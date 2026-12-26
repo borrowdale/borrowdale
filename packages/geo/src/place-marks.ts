@@ -92,12 +92,11 @@ const LAYERS: Readonly<Record<PlaceSeriesType, { layer: number; order: (a: Place
   points: { layer: 2, order: () => 0 },
 };
 
-/** Those of `marks` whose places a map shows inside `frame`, where it has them and in the order they are drawn. */
-export function placeMarks(marks: readonly Mark[], projected: Projected, frame: Frame): PlaceMark[] {
+/** Those of `marks` whose places a map shows, where it has them and in the order they are drawn. */
+export function placeMarks(marks: readonly Mark[], projected: Projected): PlaceMark[] {
   const placed = marks.flatMap((mark): PlaceMark[] => {
     const at = projected.at(mark.place);
-    // A plan gives a place for any numbers, also outside it.
-    return at && at[0] >= frame.left && at[0] <= frame.right && at[1] >= frame.top && at[1] <= frame.bottom ? [standing(mark, at)] : [];
+    return at ? [standing(mark, at)] : [];
   });
   return placed.sort((a, b) => LAYERS[a.type].layer - LAYERS[b.type].layer || LAYERS[a.type].order(a, b));
 }

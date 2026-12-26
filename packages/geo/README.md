@@ -2,8 +2,9 @@
 
 Hand-drawn maps for SVG and canvas: the regions of GeoJSON and TopoJSON files, laid flat in seven projections, a globe
 among them, and plans drawn from SVG paths, such as the seats of a theatre. Colour their regions by one value or two, or
-in groups, or draw each as large as a value. Put places on the map as dots, bubbles or spikes. The same map draws the
-same strokes: every reference map is byte for byte alike in Node, Chromium, Firefox and WebKit.
+in groups, or draw each as large as a value. Put places on the map as dots, bubbles or spikes, and show how many lie
+where as hexagons or as density. The same map draws the same strokes: every reference map is byte for byte alike in Node,
+Chromium, Firefox and WebKit.
 
 ```sh
 npm install @borrowdale/geo @borrowdale/text
@@ -48,8 +49,8 @@ font every text of the map is measured and drawn in, Excalifont by default.
 | `sphere` | boolean | `true` | Whether the edge of the globe is drawn, and the drawing's own edge where it cuts the globe |
 | `graticule` | boolean or `{ step: [longitude, latitude] }` | `true` | Lines of longitude and latitude, every 10 degrees or every `step`, each 1 to 90 |
 | `color` | colour | a pale green | The colour of land in no series. An error on a map whose regions show values |
-| `series` | 1 to 100 series | none | What the map shows; see [regions by value and in groups](#regions-by-value-and-in-groups) and [places](#places) |
-| `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places whose rows have a value |
+| `series` | 1 to 100 series | none | What the map shows; see [regions by value and in groups](#regions-by-value-and-in-groups), [places](#places) and [hexagons and density](#hexagons-and-density) |
+| `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places whose rows have a value, or a `hexbin` or a `density` |
 | `sizeAxis` | `{ title?, format?, largest? }` | from the sizes | How sizes become bubbles or spikes; see [places](#places). Needs a `bubble` or a `spike` series |
 | `legend` | `'top'`, `'bottom'`, `'right'`, `'none'` | see below | Where the legend stands. All but `'none'` need `series` |
 | `labels` | `'none'`, `'name'`, `'value'` | `'none'`; on a plan `'name'` | What is written on the regions, where it fits. `'value'` needs a `choropleth`, a `bivariate` or a `cartogram` |
@@ -116,12 +117,14 @@ Releases add series types, so code that switches over them needs a default branc
 | `cartogram` | `[id, size]` or `[id, size, value]` rows; `null` for none | Each region as large as its size; see [regions as large as a value](#regions-as-large-as-a-value) |
 | `points` | rows of a place | A dot on each place; see [places](#places) |
 | `bubble`, `spike` | rows of a place and its `size` | A circle on each place whose area follows its size, or a spike whose height does; see [places](#places) |
+| `hexbin`, `density` | rows of a place | How many places lie where; see [hexagons and density](#hexagons-and-density) |
 
 Every series has a `name` of at most 100 characters, unique in the map, and may have a `style`, over the map's. On a
 series of regions it takes no `stroke`: outlines are drawn in the style of the map. The name of a `choropleth` is not
 shown: say what the values are in `colorAxis.title`. Nor is that of a `bivariate` series, whose values have a title
-each, or of a `cartogram` or a series of places whose rows have a value. That of a `cartogram` of sizes alone is in the
-legend, where you ask for one. The series of a map have at most 100,000 rows in all.
+each, or of a `cartogram` or a series of places whose rows have a value, or of a `hexbin` or a `density`. That of a
+`cartogram` of sizes alone is in the legend, where you ask for one. The series of a map have at most 100,000 rows in
+all.
 
 A `regions` series may have a `color`. Without one it takes the next of the palette's 28 pairs of colour and hatching,
 and a 29th such group is an error. Series of [places](#places) take from the same 28, after the groups. A `fillStyle` of
@@ -134,12 +137,12 @@ and a 29th such group is an error. Series of [places](#places) take from the sam
 - **No value is drawn as such.** On a map with a `choropleth` or a `bivariate` series, a region with `null`, or in no
   series of regions, is hatched in grey, and the legend shows it where such a region is in view. A `cartogram` leaves a
   region without a size blank. On these three the land's `color` is an error. Zero is a value. On any other map, such as
-  one of groups or of places, a region in no group keeps the land's `color`.
+  one of groups, of places or of hexagons, a region in no group keeps the land's `color`.
 - **The colour axis** is that of charts, with its scales, classes, schemes and formats: see
   [colour by value](../charts/README.md#colour-by-value). Every `choropleth` of a map shares it.
-- **Where values colour regions or places,** a `fill` in the map's `style` or in that of the series would hide the
-  colours, and is an error. So is a `color` on the series. A `spike` coloured by value shows the colour in its line: there
-  a `stroke` in either `style` is an error too.
+- **Where values colour regions, places, hexagons or a density,** a `fill` in the map's `style` or in that of the series
+  would hide the colours, and is an error. So is a `color` on the series. A `spike` coloured by value and a `density` in
+  lines show the colour in their lines: there a `stroke` in either `style` is an error too.
 - **The legend** stands on the `right` by default with a `bivariate`, a `bubble` or a `spike` series, unless a colour
   axis beside these, with its title, is wider than half the drawing, which is all it has there. Otherwise it stands at
   the `top` where there is a colour axis, or two or more names to show: of groups or of series of places. Without these
@@ -353,6 +356,69 @@ Three types of series show places: `points` as dots of one size, `bubble` as cir
 
 Give the values in a table beside the map too: a mark hidden by others has no tooltip to point at.
 
+## Hexagons and density
+
+```js
+// Rounded, as engines can differ in the last digits of a sine.
+const sightings = Array.from({ length: 600 }, (_, i) => ({
+  longitude: Number((-19 + (i / 80) * Math.cos(2.4 * i)).toFixed(2)),
+  latitude: Number((65 + (i / 190) * Math.sin(2.4 * i)).toFixed(2)),
+}));
+const layout = layoutMap({
+  width: 560,
+  height: 480,
+  title: 'Invented sightings of puffins round Iceland',
+  map: countries,
+  projection: { type: 'azimuthalEqualArea', rotate: [19, -65] },
+  fit: { west: -29, south: 61.5, east: -9, north: 68.5 },
+  borders: 'coast',
+  graticule: false,
+  colorAxis: { type: 'linear', title: 'Sightings' },
+  series: [{ type: 'hexbin', name: 'Sightings', binWidth: 30, data: sightings }],
+});
+```
+
+It takes the place of `layout` in the example at the top. Where thousands of places hide one another, these two series show
+how many lie where:
+
+- **`hexbin`** counts the places in hexagons on the drawing, each coloured through the
+  [colour axis](../charts/README.md#colour-by-value). Hexagons without a place are left out. Tooltips say `93 places`, or
+  `93 places, mean magnitude 4.9`, with the title of the colour axis.
+- **`density`** shows how close together places lie, as bands or lines at shares of the highest density in view.
+
+Their rows are those of [places](#places), without a `size`. Names are not shown. Each place counts once: only a `hexbin`
+with `reduce: 'sum'` or `'mean'` uses a `value`, and a `density` never does.
+
+| Option | Values | Default | Meaning |
+|---|---|---|---|
+| `binWidth` of a `hexbin` | 4 to 1,000 | 16 | How wide a hexagon is from corner to corner, in units of the drawing |
+| `reduce` of a `hexbin` | `'count'`, `'sum'`, `'mean'` | `'count'` | What colours a hexagon: how many places it holds, or the sum or the mean of their `value`. A `null` is passed over, and a hexagon with nothing else is hatched in grey |
+| `display` of a `density` | `'filled'`, `'lines'` | `'filled'` | Bands, solid and even whatever the `style`, or a line at each share |
+| `shares` of a `density` | 2 to 12 numbers from 0.001 to 0.999, read to six decimals, each above the one before | `[0.05, 0.1, 0.2, 0.4, 0.6, 0.8]` | The shares of the highest density in view where bands begin or lines run |
+| `bandwidth` of a `density` | 2 to 1,000 | a 32nd of the drawing's shorter side | How far around itself a place counts, as the standard deviation of a bell curve, in units of the drawing. A larger one is smoother |
+
+- **A few hexagons often hold most of the places.** Classes show the others apart:
+  `colorAxis: { type: 'linear', scale: 'threshold', breaks: [2, 5, 10, 20] }`.
+- **The colour axis of a density** takes, beside its `type`, a `title`, and a `scheme` or `stops`. Any other option is an
+  error, as the classes are the shares. Without a `title` the legend says `Share of the peak`, where that fits.
+- **A sum** has as many decimals as the value with the most. Below -1e15 or above 1e15 it is an error.
+- **A mean** is coloured as it is. It is written with two decimals more than its values have, or with three digits where
+  that says more: 1 in 300 is `0.00333`. With `decimals` in the `format` of the colour axis it is written with these.
+- **Both need areas in proportion,** as a cell that covers more ground holds more places: `equalEarth`,
+  `azimuthalEqualArea`, `conicEqualArea`, or a [plan](#plans).
+- **They lie over the regions and under their borders,** and names of regions stand on plates over them. Groups of regions
+  can stand on the map too, and series of places without a `value`. A `choropleth`, a `bivariate`, a `cartogram`, places
+  coloured by value, and a second `hexbin` or `density` are an error.
+- **Colours** run from pale for few to dark for many by default. A `scheme` or `stops` replaces them.
+- **At the edge:** hexagons and density end at the edge of the globe or of the drawing, not at the coast or at the walls
+  of a plan. On a `conicEqualArea` map that shows a pole, all of the globe, or both sides of the cut on its far side, they
+  end at the edge of the drawing alone. Places out of view do not count, so near the edge of a map that shows a part of the world
+  a density is lower than it would be with its surroundings.
+- **Limits:** a density is worked out at points a third of its `bandwidth` apart. A `bandwidth` that needs more than
+  400,000 of them is an error, and so are more than 25,000 hexagons. 100,000 rows take less than a second. About 20,000
+  hexagons fit on a world map 760 units wide, before the limit on drawing work, and about 8,000 without a value, which
+  are hatched.
+
 ## Projections
 
 | `type` | Shows | Areas in proportion |
@@ -370,7 +436,8 @@ Give the values in a table beside the map too: a mark hidden by others has no to
 true, from -89 to 89, by default `[29.5, 45.5]`. Added up, north above 0 and south below it, they must come to at
 least 1 degree either way, as a cone needs one side of the equator: `[-20, 50]` does, `[-30, 30]` does not.
 
-Use a projection that keeps areas in proportion wherever sizes are compared. A `cartogram` needs one.
+Use a projection that keeps areas in proportion wherever sizes are compared. A `cartogram`, a `hexbin` and a `density`
+need one.
 
 ## Maps
 

@@ -3,20 +3,21 @@
 export { openHead } from './arrow.js';
 export { BASE_KEYS, checkStyle, readChartBase, type CheckedChartBase } from './chart-base.js';
 export { MAX_NAME, readNumberFormat } from './check-axis.js';
-export { checkColorAxis, sharedColors } from './color-axis.js';
-export { classOf, colorAxisOf, colorScaleOf, inkOn, interpolate, isHex, type CheckedColorAxis, type ColorScale } from './color-scale.js';
+export { checkColorAxis, COLOR_AXIS_KEYS, sharedAxis } from './color-axis.js';
+export { classOf, colorAxisOf, colorScaleOf, inkOn, interpolate, isHex, SCHEMES, type CheckedColorAxis, type ColorScale } from './color-scale.js';
+export { contourLines, contoursOf } from './contour-geometry.js';
 export { ringsPath } from './curves.js';
-export { writesExactly } from './decimals.js';
+export { decimalsOf, writesExactly } from './decimals.js';
 export { CENTRED, Drawing, START, Steps, type Extent, type SeedKey, type SketchNode } from './drawing.js';
 export { assertRoom } from './frame.js';
 export { boxAt, LabelRoom, takeRoom } from './label-room.js';
 export { colorItem, namedItem, noValueItem, placeLegend, SWATCH, swatchBox, swatchHatching, type LegendItem, type PlacedLegend } from './legend.js';
-export { NO_VALUE } from './marks.js';
+export { NO_VALUE, solid } from './marks.js';
 export { drawTitle, finished } from './page.js';
 export { GRID, GRID_WIDTH, hatched, INK, ownPaint, paints, type Paint } from './palette.js';
 export { clipHalfPlane, polygonArea, polygonCentroid, polygonContains } from './polygon.js';
 export {
   aSeries, boolean, color, enumerated, fail, fields, list, MAX_VALUE, nullable, number, oneOf, probe, rising, shortText, show, text, unique, uniqueBy, type Check, type Fields,
 } from './read.js';
-export { formatValue } from './scale.js';
+export { formatShare, formatValue } from './scale.js';
 export type { ChartNode } from './types.js';

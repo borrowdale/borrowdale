@@ -1,11 +1,13 @@
 // Reading a map's spec: every field checked once, with its defaults, into what the layout draws from.
 import {
-  aSeries, BASE_KEYS, boolean, color, enumerated, fail, fields, number, oneOf, readChartBase, sharedColors, shortText, show,
-  type Check, type CheckedChartBase, type Fields,
+  aSeries, BASE_KEYS, boolean, color, COLOR_AXIS_KEYS, colorScaleOf, enumerated, fail, fields, number, oneOf, readChartBase, SCHEMES, sharedAxis, shortText,
+  show, type Check, type CheckedChartBase, type CheckedColorAxis, type Fields,
 } from '@borrowdale/charts/internal';
 import type { Font } from '@borrowdale/text';
 import type { Added } from './added.js';
-import { checkMapSeries, COLORED_TYPES, encodingOf, seriesOf, VALUED_TYPES, valuedSeries, type CheckedMapSeries } from './map-series.js';
+import {
+  checkMapSeries, COLORED_TYPES, countSeries, encodingOf, seriesOf, VALUED_TYPES, valuedSeries, type CheckedMapSeries, type SeriesOf,
+} from './map-series.js';
 import { formatOf, readMap } from './map-source.js';
 import { PROJECTION_TYPES, PROJECTIONS } from './projections.js';
 import type { Fit, View } from './projection.js';
@@ -38,6 +40,8 @@ export interface CheckedMap extends CheckedChartBase {
   borders: MapBorders;
   land: string;
   series: readonly CheckedMapSeries[];
+  /** The series of hexagons, if there is one. Their colours are known once they are counted: its axis makes them, in place of `color`. */
+  hexagons: { series: SeriesOf<'hexbin'>; axis: CheckedColorAxis } | undefined;
   /** The scale of the sizes of places, `undefined` for a map without. */
   sizes: CheckedSizeAxis | undefined;
   labels: MapLabels;
@@ -146,10 +150,10 @@ export function checkMap(spec: MapSpec, font: Font, added: Added): CheckedMap {
   const borders = r.optional('borders', oneOf(BORDERS)) ?? 'all';
   const land = r.optional('color', color);
   const series = checkMapSeries(r, regions, globe !== undefined);
-  const [sized] = seriesOf(series, 'cartogram');
-  if (sized && globe && !PROJECTIONS[globe.view.type].equalArea) {
+  const [compared = countSeries(series)] = seriesOf(series, 'cartogram');
+  if (compared && globe && !PROJECTIONS[globe.view.type].equalArea) {
     const equal = PROJECTION_TYPES.filter((type) => PROJECTIONS[type].equalArea);
-    fail('projection', `must keep areas in proportion for ${sized.path}, a cartogram series: ${enumerated(equal, 'or')}, got ${globe.view.type}`);
+    fail('projection', `must keep areas in proportion for ${compared.path}, ${aSeries(compared.type)}: ${enumerated(equal, 'or')}, got ${globe.view.type}`);
   }
   if (base.legend !== undefined && base.legend !== 'none' && series.length === 0) fail('legend', 'needs series: a map without any has nothing for it to show');
   const colors = colorsOf(r, base, land, series);
@@ -158,7 +162,7 @@ export function checkMap(spec: MapSpec, font: Font, added: Added): CheckedMap {
   if (labels === 'value' && !valuedSeries(series)) fail('labels', `is value, which needs a ${VALUED_TYPES}: without one, no region has a value`);
   return {
     ...base,
-    color: colors,
+    ...colors,
     regions,
     globe,
     borders,
@@ -169,12 +173,27 @@ export function checkMap(spec: MapSpec, font: Font, added: Added): CheckedMap {
   };
 }
 
-/** The colours of a map's values, or `undefined` for a map with none on a colour axis. */
-function colorsOf(r: Fields, base: CheckedChartBase, land: string | undefined, series: readonly CheckedMapSeries[]): CheckedChartBase['color'] {
+// Where places are counted, few are pale and many dark, the way round that reads as dense on a pale map.
+const DENSER_IS_DARKER = [...SCHEMES.viridis].reverse();
+/** The scale of values where the spec does not say. */
+export const SEQUENTIAL = { scale: 'sequential' } as const;
+
+const DENSITY_AXIS_KEYS = ['type', 'title', 'scheme', 'stops'];
+/** Refuses what a colour axis says of its scale and its classes: those of a density are its shares, in percent. */
+function refuseClasses(r: Fields, path: string): void {
+  const axis = r.optional('colorAxis', fields);
+  const key = COLOR_AXIS_KEYS.find((one) => !DENSITY_AXIS_KEYS.includes(one) && axis?.has(one));
+  if (key !== undefined) fail(`colorAxis.${key}`, `must be left out: ${path} is a density series, whose classes are its shares`);
+}
+
+/** The colours of a map's values, or for hexagons the axis that gives them; nothing for a map with none on a colour axis. */
+function colorsOf(
+  r: Fields, base: CheckedChartBase, land: string | undefined, series: readonly CheckedMapSeries[],
+): Pick<CheckedMap, 'color' | 'hexagons'> {
   const encoded = series.flatMap((entry) => {
     const { path, type, style, color: own } = entry;
     const encoding = encodingOf(entry);
-    return encoding ? [{ path, type, style, color: own, defaults: { scale: 'sequential' as const }, ...encoding }] : [];
+    return encoding ? [{ path, type, style, color: own, ...encoding }] : [];
   });
   // Values of two types are of two kinds, which one scale would show as one: of countries and of the cities in them.
   const [first] = encoded;
@@ -192,5 +211,13 @@ function colorsOf(r: Fields, base: CheckedChartBase, land: string | undefined, s
     if (style.fill !== undefined) fail(`${path}.style.fill`, 'is not allowed: its two values colour it');
     if (own !== undefined) fail(`${path}.color`, 'is not allowed: its two values colour it');
   }
-  return sharedColors(r, base.style, encoded, COLORED_TYPES);
+  const counted = countSeries(series);
+  if (counted?.type === 'density') refuseClasses(r, counted.path);
+  const given = sharedAxis(r, base.style, encoded, COLORED_TYPES);
+  if (!given) return { color: undefined, hexagons: undefined };
+  const values = encoded.flatMap((entry) => entry.values);
+  if (!counted) return { color: colorScaleOf(given, values, SEQUENTIAL), hexagons: undefined };
+  const axis = { ...given, stops: given.stops ?? (given.scheme === undefined && given.scale !== 'diverging' ? DENSER_IS_DARKER : undefined) };
+  if (counted.type === 'hexbin') return { color: undefined, hexagons: { series: counted, axis } };
+  return { color: colorScaleOf({ ...axis, scale: 'threshold', breaks: values.slice(1), format: { ...axis.format, suffix: '%' } }, values, SEQUENTIAL), hexagons: undefined };
 }

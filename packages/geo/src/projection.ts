@@ -86,14 +86,17 @@ export function projectInto(view: View, fit: Fit, frame: Frame, room: Frame, add
   const { scale, x, y } = placementOf(extent, room);
   const { whole, cut, path, outline, at } = drawn(view, { scale: TRIAL.scale * scale, x, y }, frame, added);
   const rings = (found: Lines): Point[][] => found.map((ring) => distinct(ring, true)).filter((ring) => ring.length > 2);
+  // Asked for more than once, and each time adds places.
+  let edge: Point[][] | undefined;
+  const edgeOf = (): Point[][] => (edge ??= rings(outline()));
   return {
     area: (given) => rings(cut(whole(given))),
     whole,
     cut: (given) => rings(cut(given)),
     path: (given) => path(given).map((line) => distinct(line, false)).filter((line) => line.length > 1),
-    outline: () => rings(outline()),
+    outline: edgeOf,
     // What was fitted lies on the globe and in the frame: of a ring round all of the globe some is always left.
-    ground: () => extentOf(rings(outline())),
+    ground: () => extentOf(edgeOf()),
     at,
   };
 }
@@ -189,7 +192,7 @@ function settled(value: number, low: number, high: number): number {
 const near = (a: Point, b: Point): boolean => Math.abs(a[0] - b[0]) < SAME_POINT && Math.abs(a[1] - b[1]) < SAME_POINT;
 
 /** The points without those that repeat the one before, or in a ring the first. */
-function distinct(points: readonly Point[], closed: boolean): Point[] {
+export function distinct(points: readonly Point[], closed: boolean): Point[] {
   const kept: Point[] = [];
   for (const point of points) if (kept.length === 0 || !near(kept[kept.length - 1]!, point)) kept.push(point);
   while (closed && kept.length > 1 && near(kept[kept.length - 1]!, kept[0]!)) kept.pop();

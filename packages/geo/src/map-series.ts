@@ -4,6 +4,7 @@ import {
   aSeries, checkStyle, color, enumerated, fail, fields, list, MAX_NAME, oneOf, shortText, show, text, unique, type Check, type Fields,
 } from '@borrowdale/charts/internal';
 import type { SketchStyle } from '@borrowdale/core';
+import { COUNT_KINDS, type CountRows } from './counted-series.js';
 import { PLACE_KINDS, placeReader, type PlaceRows } from './place-series.js';
 import { REGION_KINDS, type RegionRows } from './region-series.js';
 import type { ColoredPart, Find, Kind, When } from './series-kind.js';
@@ -26,10 +27,11 @@ interface CheckedSeriesBase {
   style: SketchStyle;
 }
 
-type Rows = RegionRows & PlaceRows;
-/** The types that show something of regions, and those that show places. */
+type Rows = RegionRows & PlaceRows & CountRows;
+/** The types that show something of regions, those that show places, and those that count them. */
 export type RegionSeriesType = keyof RegionRows;
 export type PlaceSeriesType = keyof PlaceRows;
+export type CountSeriesType = keyof CountRows;
 
 /** A series of type `K`, or of one of them. */
 export type SeriesOf<K extends MapSeriesType> = { [T in K]: CheckedSeriesBase & { type: T } & Rows[T] }[K];
@@ -41,13 +43,18 @@ export function seriesOf<K extends MapSeriesType>(series: readonly CheckedMapSer
 }
 
 /** Every type. A `Record`, so one added without its entry fails to compile. */
-const KINDS: { [K in MapSeriesType]: Kind<Rows[K]> } = { ...REGION_KINDS, ...PLACE_KINDS };
+const KINDS: { [K in MapSeriesType]: Kind<Rows[K]> } = { ...REGION_KINDS, ...PLACE_KINDS, ...COUNT_KINDS };
 const TYPES = Object.keys(KINDS) as MapSeriesType[];
 
 const isOfRegions = (type: MapSeriesType): boolean => Object.hasOwn(REGION_KINDS, type);
 /** The series of `series` that show places, in their order. */
 export const placeSeries = (series: readonly CheckedMapSeries[]): SeriesOf<PlaceSeriesType>[] =>
-  series.filter((entry): entry is SeriesOf<PlaceSeriesType> => !isOfRegions(entry.type));
+  series.filter((entry): entry is SeriesOf<PlaceSeriesType> => Object.hasOwn(PLACE_KINDS, entry.type));
+/** The one series of `series` that counts places, if there is one: two cannot share a map. */
+export const countSeries = (series: readonly CheckedMapSeries[]): SeriesOf<CountSeriesType> | undefined =>
+  series.find((entry): entry is SeriesOf<CountSeriesType> => Object.hasOwn(COUNT_KINDS, entry.type));
+/** Whether one of `series` paints regions. */
+export const paintsRegions = (series: readonly CheckedMapSeries[]): boolean => series.some(({ type }) => isOfRegions(type));
 
 const canShare = (a: MapSeriesType, b: MapSeriesType): boolean => KINDS[a].beside.includes(b) || KINDS[b].beside.includes(a);
 

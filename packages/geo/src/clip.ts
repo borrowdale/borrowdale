@@ -52,6 +52,23 @@ export function clipPolygon(clip: Clip, polygon: readonly (readonly Vertex[])[])
   return inside ? [...whole, clip.outline()] : whole;
 }
 
+/** The part of the way from `a` to `b` that can be seen, as shares of it: `from` is not below `to` where none can. */
+type VisiblePart = (a: Vertex, b: Vertex) => readonly [from: number, to: number];
+
+/**
+ * Where the way from one corner to the next goes out of what bends outwards all round, or comes in: once where one of the
+ * two can be seen, however near the edge it lies, and twice or not at all where neither can.
+ */
+export const crossingsBy = (visible: Clip['visible'], visiblePart: VisiblePart) => (a: Vertex, b: Vertex): Vertex[] => {
+  const [seen, sees] = [visible(a), visible(b)];
+  if (seen && sees) return [];
+  const [from, to] = visiblePart(a, b);
+  const at = (t: number): Vertex => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+  if (seen) return [at(to)];
+  if (sees) return [at(from)];
+  return from < to ? [at(from), at(to)] : [];
+};
+
 /**
  * Cuts a line wherever it goes out of sight or comes back. `crossings` gives the places where the edge from
  * one corner to the next does so, in order.

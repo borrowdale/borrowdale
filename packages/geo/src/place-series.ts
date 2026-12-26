@@ -78,7 +78,7 @@ export function placeReader(regions: readonly Region[], globe: boolean): (find: 
 }
 
 /** Reads the rows of a series of places, which have a size where they are `sized`. */
-function readPlaces(r: Fields, { place, rows, axis }: Reader, sized: boolean): Omit<Places, 'symbolSize'> {
+export function readPlaces(r: Fields, { place, rows, axis }: Reader, sized: boolean): Omit<Places, 'symbolSize'> {
   const labels = r.optional('labels', oneOf(LABELS)) ?? 'none';
   // The first row says whether they have a value to be coloured by.
   let valued: boolean | undefined;
