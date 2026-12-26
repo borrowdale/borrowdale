@@ -15,6 +15,7 @@ import { figureCode, mapCode, patternCode, recipeCode, shapeCode, specCode, text
 import { layingOf, mapExamples, mapSpec } from './map-examples';
 import { drawingsOf, panelExamples } from './panel-examples';
 import { chart, map, panels, shapeSvg, textSvg, patternSvg, scribble, escape, seed } from './drawing';
+import { familiesOf, familyLabel, familyPanel, familyPickerButton, usesPicker } from './family-picker';
 type CategoryInfo = {
   /** The heading of the group, on its tab and in the index. */
   label: string;
@@ -24,18 +25,20 @@ type CategoryInfo = {
   described: string;
   /** Whether it is drawn by toSvgChart, and so on a canvas too. */
   canvas: boolean;
+  /** Whether its families are chart series types, which have plain names and groups. */
+  series: boolean;
   /** Whether some of it draws the country map, which has to be loaded first. */
   countries: boolean;
 };
 /** The groups of the collection, in the order of their tabs. */
 export const categoryInfo = {
-  charts: { label: 'Charts', kind: 'Chart', described: 'charts', canvas: true, countries: false },
-  panels: { label: 'Several panels', kind: 'Multi-panel', described: 'multi-panel', canvas: true, countries: true },
-  maps: { label: 'Maps', kind: 'Map', described: 'maps', canvas: true, countries: true },
-  shapes: { label: 'Shapes', kind: 'Shape', described: 'shapes', canvas: false, countries: false },
-  text: { label: 'Text', kind: 'Text', described: 'text', canvas: false, countries: false },
-  patterns: { label: 'Patterns', kind: 'Pattern', described: 'patterns', canvas: false, countries: false },
-  components: { label: 'Components', kind: 'UI recipe', described: 'components', canvas: false, countries: false },
+  charts: { label: 'Charts', kind: 'Chart', described: 'charts', canvas: true, series: true, countries: false },
+  panels: { label: 'Several panels', kind: 'Multi-panel', described: 'multi-panel', canvas: true, series: true, countries: true },
+  maps: { label: 'Maps', kind: 'Map', described: 'maps', canvas: true, series: false, countries: true },
+  shapes: { label: 'Shapes', kind: 'Shape', described: 'shapes', canvas: false, series: false, countries: false },
+  text: { label: 'Text', kind: 'Text', described: 'text', canvas: false, series: false, countries: false },
+  patterns: { label: 'Patterns', kind: 'Pattern', described: 'patterns', canvas: false, series: false, countries: false },
+  components: { label: 'Components', kind: 'UI recipe', described: 'components', canvas: false, series: false, countries: false },
 } satisfies Record<string, CategoryInfo>;
 export type Category = keyof typeof categoryInfo;
 export const categories = Object.keys(categoryInfo) as Category[];
@@ -337,23 +340,66 @@ function exampleIndex() {
     )
     .join('')}</details>`;
 }
+/** Shows the examples of one family, or of `all`, from the first page. */
+export function showFamily(family: string): void {
+  galleryState.tag = family;
+  galleryState.page = 0;
+}
+/** What a link changes in what the collection shows: nothing; the family; or the category with its family. */
+export type Arrival = { category?: never; tag?: never; page?: never } | { category?: never; tag: string; page: 0 } | { category: Category; tag: string; page: 0 };
+// A family's name is short. A link that asks for one longer than this asks for none: at a million
+// letters it would stop the page.
+const LONGEST_FAMILY = 32;
+/**
+ * How a followed link or a fresh load changes what the collection shows: not at all; to a `family`,
+ * from its first page; or to a `category`, with the family asked for or else all of them. A family no
+ * example has shows the page of no examples; one of more than 32 letters is none.
+ */
+export function arrival(search: string): Arrival {
+  const params = new URLSearchParams(search);
+  const category = categories.find((name) => name === params.get('category'));
+  const asked = params.get('family')?.trim();
+  const family = asked && asked.length <= LONGEST_FAMILY ? asked : undefined;
+  if (category) return { category, tag: family ?? 'all', page: 0 };
+  return family ? { tag: family, page: 0 } : {};
+}
+// The control a family of `category` is chosen with. A long list of families that are drawn as
+// charts gets the button that opens the panel of drawings. Any other list is a dropdown, with an
+// option for a family a link asked for that no example here has.
+function familyFilter(category: Category, families: string[], chosen: string): string {
+  const { canvas, series } = categoryInfo[category];
+  if (usesPicker(families, canvas)) return familyPickerButton(chosen === 'all' ? 'All families' : familyLabel(chosen, series));
+  const option = (family: string) => `<option value="${escape(family)}"${chosen === family ? ' selected' : ''}>${escape(familyLabel(family, series))}</option>`;
+  return `<label>Family <select id="gallery-family"><option value="all">All families</option>${families.map(option).join('')}${chosen === 'all' || families.includes(chosen) ? '' : option(chosen)}</select></label>`;
+}
+/** What the panel of drawings holds when it opens: the families of the category shown, the chosen one pressed. */
+export function shownFamilyPanel(): string {
+  const { category, tag } = galleryState;
+  return familyPanel(
+    examples.filter((example) => example.category === category),
+    tag,
+    categoryInfo[category].series,
+  );
+}
 export function gallery() {
   const state = galleryState;
-  const tags = [
-    ...new Set(examples.filter((x) => x.category === state.category).flatMap((x) => x.families ?? [x.tag])),
-  ];
+  const tags = [...new Set(examples.filter((x) => x.category === state.category).flatMap(familiesOf))];
+  const { series } = categoryInfo[state.category];
   const filtered = examples.filter(
     (x) =>
       x.category === state.category &&
-      (state.tag === 'all' || (x.families ?? [x.tag]).includes(state.tag)) &&
-      `${x.name} ${x.tag} ${x.families?.join(' ') ?? ''} ${x.words ?? ''}`.toLowerCase().includes(state.search.toLowerCase()),
+      (state.tag === 'all' || familiesOf(x).includes(state.tag)) &&
+      // By the names the filter shows too, such as "Prices and indicators" for `market`.
+      `${x.name} ${x.tag} ${x.families?.join(' ') ?? ''} ${familiesOf(x).map((family) => familyLabel(family, series)).join(' ')} ${x.words ?? ''}`
+        .toLowerCase()
+        .includes(state.search.toLowerCase()),
   );
   const pages = Math.max(1, Math.ceil(filtered.length / 12));
   state.page = Math.min(state.page, pages - 1);
   const visible = filtered.slice(state.page * 12, state.page * 12 + 12);
   return `<section class="page-heading"><p class="eyebrow">THE PLAYGROUND / ${examples.length} EXAMPLES</p><h1>A mark for every idea.</h1><p>Explore every reference example, then take the code and make it yours.<br>Real BorrowdaleJS output. No screenshot stand-ins.</p></section>
  <div class="gallery-tools"><div class="tabs" role="group" aria-label="Example category">${categories.map((c) => `<button data-category="${c}" class="${c === state.category ? 'selected' : ''}" aria-pressed="${c === state.category}">${categoryInfo[c].label} <small>${examples.filter((e) => e.category === c).length}</small></button>`).join('')}</div>
- <div class="filter-row"><label class="search">⌕ <input id="gallery-search" type="search" placeholder="Find an example…" aria-label="Search examples" value="${escape(state.search)}"></label><label>Family <select id="gallery-family"><option value="all">All families</option>${tags.map((t) => `<option ${state.tag === t ? 'selected' : ''}>${escape(t)}</option>`).join('')}</select></label>${categoryInfo[state.category].canvas ? `<label>Render <select id="gallery-renderer"><option value="svg" ${state.renderer === 'svg' ? 'selected' : ''}>SVG</option><option value="canvas" ${state.renderer === 'canvas' ? 'selected' : ''}>Canvas</option></select></label>` : ''}</div></div>
+ <div class="filter-row"><label class="search">⌕ <input id="gallery-search" type="search" placeholder="Find an example…" aria-label="Search examples" value="${escape(state.search)}"></label>${familyFilter(state.category, tags, state.tag)}${categoryInfo[state.category].canvas ? `<label>Render <select id="gallery-renderer"><option value="svg" ${state.renderer === 'svg' ? 'selected' : ''}>SVG</option><option value="canvas" ${state.renderer === 'canvas' ? 'selected' : ''}>Canvas</option></select></label>` : ''}</div></div>
  <p class="gallery-note">${state.category === 'components' ? 'UI recipes built with BorrowdaleJS primitives and native HTML—not a separate component package.' : state.category === 'text' ? 'Includes anchors, baselines, rotation, character sets, normalization and explicit fallback cases.' : 'Reference fixtures cover supported families and edge cases. Numeric and style combinations are open-ended.'}</p>
  <div class="gallery-grid">${
    visible
