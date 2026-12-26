@@ -5,7 +5,7 @@
 // its borders.
 import {
   assertRoom, colorItem, Drawing, drawTitle, fail, finished, GRID, GRID_WIDTH, INK, LabelRoom, placeLegend, ringsPath, Steps,
-  type ChartNode, type PlacedLegend, type SeedKey, type SketchNode,
+  type ChartNode, type ColorScale, type LegendItem, type PlacedLegend, type SeedKey, type SketchNode,
 } from '@borrowdale/charts/internal';
 import type { ChartLayout, LegendPosition } from '@borrowdale/charts';
 import type { Point, Shape, SketchStyle } from '@borrowdale/core';
@@ -23,7 +23,7 @@ import { countSeries, paintsRegions, placeSeries, seriesOf } from './map-series.
 import { checkMap, type CheckedMap } from './map-spec.js';
 import { nameMarks, onSmaller, paintedPlaces, placeMarks, type PlaceMark } from './place-marks.js';
 import { placePlan } from './plan.js';
-import { projectInto, type Projected } from './projection.js';
+import { measured, projectInto, type Projected } from './projection.js';
 import { regionLabel } from './region-labels.js';
 import { missingItem, paintedMap, paintedShape, type Look, type RegionPaint } from './region-paint.js';
 import type { Rings } from './rings.js';
@@ -47,7 +47,7 @@ const LAND = '#ffffff';
 const BLANK: Look = { style: { fill: LAND, fillStyle: 'solid', stroke: 'none', roughness: 0 }, ground: undefined };
 const BORDER: SketchStyle = { stroke: INK, strokeWidth: BORDER_WIDTH };
 const PALE: SketchStyle = { stroke: '#a8a8a8', strokeWidth: BORDER_WIDTH };
-// The most boxes of marks that labels are kept clear of, one after the other: a second or so of work.
+// The most work of keeping labels clear of marks, in boxes looked at: a second or so.
 const MOST_BOXES = 200_000_000;
 
 /** An area as drawn, and its place among all of its region. */
@@ -100,7 +100,7 @@ export function layoutMap(spec: MapSpec, options: LayoutMapOptions = {}): ChartL
   // Every name keeps clear of bubbles, spikes and pies. Only the names of places keep clear of dots too: among thousands of
   // dots, a region would find no room for its name.
   const tried = new Steps(MOST_BOXES, 'boxes tried to find room for labels among marks');
-  const taken = new LabelRoom(drawing.lineHeight(), (boxes) => tried.take(boxes));
+  const taken = new LabelRoom(drawing.lineHeight(), (work) => tried.take(work));
   for (const { type, box } of marks) if (type !== 'points') taken.add(box);
   const [density] = seriesOf(map.series, 'density');
   // Worked out only for what is counted: it adds places along the edge of the globe.
@@ -141,12 +141,13 @@ const PLACINGS = 10;
  * a map that takes it back would go to and fro between two places.
  */
 function placedWithLegend(drawing: Drawing, map: CheckedMap, painted: MapPaint, room: Frame, added: Added): MarkedMap & Seen {
+  const place = placerOf(map, added);
   let seen: Seen = { missing: false, cells: undefined };
   let legend = mapLegend(drawing, map, painted, room, seen);
   let { rest } = legend;
   for (let placing = 1; ; placing++) {
     const given = rest;
-    const shown = placedWithMarks(map, painted, given, added);
+    const shown = placedWithMarks(map, painted, given, place);
     seen = seenOn(map, painted, shown, seen);
     const { position } = legend;
     legend = mapLegend(drawing, map, painted, room, seen, position);
@@ -160,15 +161,15 @@ function placedWithLegend(drawing: Drawing, map: CheckedMap, painted: MapPaint, 
 }
 
 /** Places a map in `rest`, and smaller where a mark on it would reach over the edge of that. */
-function placedWithMarks(map: CheckedMap, painted: MapPaint, rest: Frame, added: Added): MarkedMap {
-  const large = placed(map, rest, added, AS_LARGE);
+function placedWithMarks(map: CheckedMap, painted: MapPaint, rest: Frame, place: Placer): MarkedMap {
+  const large = place(rest, AS_LARGE);
   const marks = placeMarks(painted.places.marks, large.projected);
   const around = large.frame;
   if (!reachOver(marks, rest)) return { ...large, marks, around };
   // Places that are counted can lie anywhere in the frame, also beside the walls of a plan.
   const ground = countSeries(map.series) ? around : large.projected.ground();
   const smaller = roomFor(marks, ground, around, rest);
-  return { ...placed(map, rest, added, smaller), marks: marks.map((mark) => onSmaller(mark, smaller)), around };
+  return { ...place(rest, smaller), marks: marks.map((mark) => onSmaller(mark, smaller)), around };
 }
 
 /** What is seen on a map as placed. What was `missing` once stays so: the row it adds could push the last of it out of view. */
@@ -186,6 +187,7 @@ function seenOn(map: CheckedMap, painted: MapPaint, { projected, areasOf, marks 
  */
 function mapLegend(drawing: Drawing, map: CheckedMap, { legend, places }: MapPaint, room: Frame, { cells, missing }: Seen, before?: LegendPosition): PlacedLegend & { position: LegendPosition } {
   const color = cells?.color ?? map.color;
+  const itemOfColors = cells?.problem ? standInItem : colorItem;
   const sizes = map.sizes && map.sizes.shown.length > 0 ? map.sizes : undefined;
   // The sizes stand for the one series of places that there is.
   const alone = sizes && legend.length === 0 && places.legend.length === 1 && placeSeries(map.series).length === 1;
@@ -195,38 +197,55 @@ function mapLegend(drawing: Drawing, map: CheckedMap, { legend, places }: MapPai
   // its own does not count: it gives way.
   const isHigh = sizes !== undefined || seriesOf(map.series, 'bivariate').length > 0;
   const across = room.right - room.left;
-  const fitsRight = (): boolean => !color || colorItem(drawing, color, across).width <= across / 2;
+  const fitsRight = (): boolean => !color || itemOfColors(drawing, color, across).width <= across / 2;
   const position = map.legend ?? (isHigh && before !== 'top' && fitsRight() ? 'right' : color || named.length > 1 ? 'top' : 'none');
   const inPlace = placeLegend(drawing, room, map.legend, position, (row) => [
     ...named.map((itemOf) => itemOf(drawing, row)),
     ...(sizes ? [sizeItem(drawing, sizes, row)] : []),
-    ...(color ? [colorItem(drawing, color, row, seriesOf(map.series, 'density').length > 0 ? DENSITY_TITLE : undefined)] : []),
+    ...(color ? [itemOfColors(drawing, color, row, seriesOf(map.series, 'density').length > 0 ? DENSITY_TITLE : undefined)] : []),
     ...(missing ? [missingItem(drawing)] : []),
   ]);
   return { ...inPlace, position };
 }
 
-function placed({ regions, globe, series, width, height }: CheckedMap, given: Frame, added: Added, smaller: Smaller): PlacedMap {
-  const large = { left: given.left + MARGIN, top: given.top + MARGIN, right: given.right - MARGIN, bottom: given.bottom - MARGIN };
-  assertRoom(large, width, height);
-  const padding = !globe || globe.fit.kind === 'areas' ? PADDING * Math.min(large.right - large.left, large.bottom - large.top) : 0;
-  const frame = drawnSmaller(large, smaller);
-  const room = drawnSmaller({ left: large.left + padding, top: large.top + padding, right: large.right - padding, bottom: large.bottom - padding }, smaller);
-  const projected = !globe ? placePlan(regions, frame, room) : projectInto(globe.view, globe.fit, frame, room, added)
-    ?? fail('fit', 'leaves nothing to fill the drawing with: it has no width or no height in this projection');
-  const [sized] = seriesOf(series, 'cartogram');
-  if (sized) return { projected, frame, ...sizedAreas(regions, projected, sized.sizes) };
-  const known = new Map<number, readonly Drawn[]>();
-  return {
-    projected,
-    frame,
-    order: [...regions.keys()],
-    areasOf(region) {
-      const drawn = known.get(region) ?? drawnAreas(regions[region]!.areas.map((area) => projected.area(area)));
-      known.set(region, drawn);
-      return drawn;
-    },
-    landOf: undefined,
+/**
+ * The item of a scale that stands in for the one to come: with its title whole, but never wider than its row. It must not
+ * refuse a map, and the one to come can be narrower.
+ */
+function standInItem(drawing: Drawing, color: ColorScale, row: number): LegendItem {
+  const item = colorItem(drawing, { ...color, title: undefined }, Infinity, color.title);
+  return { ...item, width: Math.min(item.width, row) };
+}
+
+/** Places a map in the room it is given, and as much smaller as said. */
+type Placer = (given: Frame, smaller: Smaller) => PlacedMap;
+
+/** Places `map` as often as asked. What it is fitted to is measured the first time only, as it is the same in every room. */
+function placerOf({ regions, globe, series, width, height }: CheckedMap, added: Added): Placer {
+  let extent: Frame | undefined;
+  return (given, smaller) => {
+    const large = { left: given.left + MARGIN, top: given.top + MARGIN, right: given.right - MARGIN, bottom: given.bottom - MARGIN };
+    assertRoom(large, width, height);
+    const padding = !globe || globe.fit.kind === 'areas' ? PADDING * Math.min(large.right - large.left, large.bottom - large.top) : 0;
+    const frame = drawnSmaller(large, smaller);
+    const room = drawnSmaller({ left: large.left + padding, top: large.top + padding, right: large.right - padding, bottom: large.bottom - padding }, smaller);
+    const extentOf = ({ view, fit }: NonNullable<CheckedMap['globe']>): Frame => extent ??= measured(view, fit, added)
+      ?? fail('fit', 'leaves nothing to fill the drawing with: it has no width or no height in this projection');
+    const projected = globe ? projectInto(globe.view, extentOf(globe), frame, room, added) : placePlan(regions, frame, room);
+    const [sized] = seriesOf(series, 'cartogram');
+    if (sized) return { projected, frame, ...sizedAreas(regions, projected, sized.sizes) };
+    const known = new Map<number, readonly Drawn[]>();
+    return {
+      projected,
+      frame,
+      order: [...regions.keys()],
+      areasOf(region) {
+        const drawn = known.get(region) ?? drawnAreas(regions[region]!.areas.map((area) => projected.area(area)));
+        known.set(region, drawn);
+        return drawn;
+      },
+      landOf: undefined,
+    };
   };
 }
 

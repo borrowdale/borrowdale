@@ -1,6 +1,6 @@
 // Counting the places of a map in hexagons on the drawing.
 import { InvalidChartError } from '@borrowdale/charts';
-import { colorScaleOf, fail, formatValue, MAX_VALUE, NO_VALUE, solid, type CheckedColorAxis, type ColorScale, type Drawing, type SeedKey } from '@borrowdale/charts/internal';
+import { checkColorAxis, colorScaleOf, fail, formatValue, MAX_VALUE, NO_VALUE, solid, type CheckedColorAxis, type ColorScale, type Drawing, type SeedKey } from '@borrowdale/charts/internal';
 import type { Point, Shape, SketchStyle } from '@borrowdale/core';
 import type { CountRows } from './counted-series.js';
 import type { Edge } from './edge.js';
@@ -43,8 +43,9 @@ export function countedCells({ series, axis }: { series: Hexagons; axis: Checked
     return { series, held, color: colorScaleOf(axis, held.flatMap(({ value }) => value ?? []), SEQUENTIAL), problem: undefined };
   } catch (problem) {
     if (!(problem instanceof InvalidChartError)) throw problem;
-    // For the legend to take about as much room as it will.
-    const plain = { ...axis, scale: undefined, classes: undefined, breaks: undefined, midpoint: undefined };
+    // A scale that stands in for the one to come, for the legend to take about as much room as it will. What else the axis
+    // says, such as a step, could be a problem of its own without values.
+    const plain = { ...checkColorAxis(axis.path, { type: 'linear' }), title: axis.title, format: axis.format };
     return { series, held, color: colorScaleOf(plain, [], SEQUENTIAL), problem };
   }
 }

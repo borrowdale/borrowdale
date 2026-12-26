@@ -2,7 +2,7 @@ import '../../core/test/support/forbid-unportable-calls.js';
 import { describe, expect, it } from 'vitest';
 import type { Point } from '@borrowdale/core';
 import { Added } from '../src/added.js';
-import { projectInto, type Fit, type Projected, type View } from '../src/projection.js';
+import { measured, projectInto, type Fit, type Projected, type View } from '../src/projection.js';
 import type { ProjectionType } from '../src/projections.js';
 import { RADIANS } from '../src/math.js';
 import { resample } from '../src/resample.js';
@@ -19,7 +19,7 @@ const FRAME: Frame = { left: 0, top: 0, right: 960, bottom: 500 };
 const SPHERE: Fit = { kind: 'sphere' };
 const view = (type: ProjectionType, rotate: Turn = [0, 0, 0], parallels: View['parallels'] = [30, 60]): View => ({ type, rotate, parallels });
 /** What is fitted, drawn into a frame: all that is fitted here has a size, but where a test says otherwise. */
-const drawInto = (from: View, fit: Fit, frame: Frame, room = frame): Projected => projectInto(from, fit, frame, room, new Added())!;
+const drawInto = (from: View, fit: Fit, frame: Frame, room = frame): Projected => projectInto(from, measured(from, fit, new Added())!, frame, room, new Added());
 const globe = (type: ProjectionType, rotate?: Turn): Projected => drawInto(view(type, rotate), SPHERE, FRAME);
 /** An area as a map has it, its rings turned. */
 const turned = (...area: LonLat[][]): Area => wound(area, new Added()) as Area;
@@ -481,8 +481,8 @@ describe('fit', () => {
     ['an area without a height', view('equirectangular'), { kind: 'areas', areas: [[[[0, 0], [1, 0], [2, 0]]]] }],
     ['a box past where Mercator is cut', view('mercator'), { kind: 'box', west: 0, south: 86, east: 10, north: 89 }],
     ['an area a metre across', view('equalEarth'), { kind: 'areas', areas: [turned([[0, 0], [0, 1e-5], [1e-5, 1e-5], [1e-5, 0]])] }],
-  ] as [string, View, Fit][])('has nothing to draw when fitted to %s', (_, from, fit) => {
-    expect(projectInto(from, fit, FRAME, FRAME, new Added())).toBeUndefined();
+  ] as [string, View, Fit][])('has no size to be fitted by in %s', (_, from, fit) => {
+    expect(measured(from, fit, new Added())).toBeUndefined();
   });
 });
 

@@ -1,7 +1,9 @@
 import '../../core/test/support/forbid-unportable-calls.js';
 import { describe, expect, it } from 'vitest';
 import type { Point } from '@borrowdale/core';
+import { cos, sin } from '@borrowdale/core/math';
 import { edgeAlong } from '../src/edge.js';
+import { TAU } from '../src/math.js';
 
 const FRAME = { left: 0, top: 0, right: 100, bottom: 100 };
 const DIAMOND: Point[] = [[50, 0], [100, 50], [50, 100], [0, 50]];
@@ -13,6 +15,17 @@ const IN_TWO: Point[][] = [[[0, 0], [30, 0], [30, 100], [0, 100]], [[70, 0], [10
 const box = (left: number, top: number, right: number, bottom: number): Point[] => [[left, top], [right, top], [right, bottom], [left, bottom]];
 /** The corners of a ring in the order of their numbers, whichever comes first. */
 const corners = (ring: readonly Point[]) => [...ring].sort(([a, b], [c, d]) => a - c || b - d);
+
+/** Points on a circle about the middle of the frame. */
+const around = (points: number, radius: number): Point[] => Array.from({ length: points }, (_, i) => [50 + radius * cos((i * TAU) / points), 50 + radius * sin((i * TAU) / points)]);
+
+/** How often each of 100 corners of a line is held against one of the 360 sides of an edge. */
+function readsOfEach(): number {
+  let reads = 0;
+  const counted = around(100, 30).map((point) => new Proxy(point, { get: (whole, key) => { reads += key === '0' ? 1 : 0; return Reflect.get(whole, key) as unknown; } }));
+  edgeAlong([around(360, 45)], FRAME).line({ points: counted, closed: false });
+  return reads / 100;
+}
 
 describe('cutting at an edge', () => {
   it.each<[what: string, edge: Point[][], ring: Point[], kept: Point[]]>([
@@ -48,5 +61,11 @@ describe('cutting a line at an edge', () => {
     ['leaves nothing of one that passes a corner of it', [], [[90, -10], [110, 10]], false, []],
   ])('%s', (_, edge, line, closed, kept) => {
     expect(edgeAlong(edge, FRAME).line({ points: line, closed })).toEqual(kept);
+  });
+
+  // Each is the end of one step and the start of the next.
+  it('holds each corner against every side once', () => {
+    expect(readsOfEach()).toBeGreaterThan(350);
+    expect(readsOfEach()).toBeLessThan(400);
   });
 });

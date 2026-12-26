@@ -10,6 +10,10 @@ import type { ChartNode } from './types.js';
 // so a label is in few cells whatever the font size.
 const CELL = 64;
 const CELL_LINES = 4;
+// The work of finding a cell, in boxes looked at.
+const CELL_WORK = 5;
+// More rows than a drawing has. Two cells with one number would share their boxes, which are each held against the new one.
+const ROWS = 2 ** 20;
 
 /** A label's box on the chart, from its extent about the point it is placed at. */
 export function boxAt({ left, right, up, down }: Extent, x: number, y: number): Rect {
@@ -18,12 +22,12 @@ export function boxAt({ left, right, up, down }: Extent, x: number, y: number): 
 
 /** The boxes of the labels placed so far, in a grid of cells, so a new one is checked only against those near it. */
 export class LabelRoom {
-  readonly #cells = new Map<string, Rect[]>();
+  readonly #cells = new Map<number, Rect[]>();
   readonly #size: number;
-  readonly #tried: ((boxes: number) => void) | undefined;
+  readonly #tried: ((work: number) => void) | undefined;
 
-  /** `tried` is told of the boxes that each new one is checked against, for a caller that bounds them. */
-  constructor(line: number, tried?: (boxes: number) => void) {
+  /** `tried` is told of the work that finding room takes, in boxes looked at, for a caller that bounds it. */
+  constructor(line: number, tried?: (work: number) => void) {
     this.#size = Math.max(CELL, CELL_LINES * line);
     this.#tried = tried;
   }
@@ -33,7 +37,7 @@ export class LabelRoom {
     return !hasArea(box) || !this.#some(box, (key) => {
       const cell = this.#cells.get(key) ?? [];
       const crossed = cell.findIndex((other) => overlaps(box, other));
-      this.#tried?.(crossed < 0 ? cell.length : crossed + 1);
+      this.#tried?.(CELL_WORK + (crossed < 0 ? cell.length : crossed + 1));
       return crossed >= 0;
     });
   }
@@ -50,11 +54,11 @@ export class LabelRoom {
   }
 
   // Whether `found` is true of a cell `box` is in, asked of each in turn until it is.
-  #some({ left, top, right, bottom }: Rect, found: (key: string) => boolean): boolean {
+  #some({ left, top, right, bottom }: Rect, found: (key: number) => boolean): boolean {
     const size = this.#size;
     for (let column = Math.floor(left / size); column <= Math.floor(right / size); column++) {
       for (let row = Math.floor(top / size); row <= Math.floor(bottom / size); row++) {
-        if (found(`${column} ${row}`)) return true;
+        if (found(column * ROWS + row)) return true;
       }
     }
     return false;

@@ -24,6 +24,8 @@ const LARGEST_DOT = 8;
 const DOT_WOBBLE = 0.4;
 // The room between a mark and its name.
 const NAME_GAP = 3;
+// How much of a name lies to the left of its spot.
+const BEFORE = { start: 0, middle: 1 / 2, end: 1 } as const;
 
 /** A mark of a place, wherever the map has it. */
 export interface Mark {
@@ -159,8 +161,9 @@ const aboutPlace = ([x, y]: Point, diameter: number, ring: readonly Point[]): Sh
 export function nameMarks(drawing: Drawing, marks: readonly PlaceMark[], frame: Frame, room: LabelRoom, plated: boolean): void {
   const line = drawing.lineHeight();
   for (const { type, at: [x], box, label, key } of [...marks].sort((a, b) => b.extent - a.extent)) {
-    // One too wide for any side is measured this once, not on each of them.
-    if (label === undefined || drawing.width(label) > frame.right - frame.left) continue;
+    // Measured this once, not on each side: names can be long, and many.
+    const wide = label === undefined ? 0 : drawing.width(label);
+    if (label === undefined || wide > frame.right - frame.left) continue;
     const middle = type === 'spike' ? box.bottom - line / 2 : (box.top + box.bottom) / 2;
     const spots = [
       { x: box.right + NAME_GAP, y: middle, anchor: 'start', baseline: 'middle' },
@@ -169,8 +172,10 @@ export function nameMarks(drawing: Drawing, marks: readonly PlaceMark[], frame: 
       { x, y: box.bottom + NAME_GAP, anchor: 'middle', baseline: 'top' },
     ] as const;
     for (const spot of spots) {
-      const { x: left, y: top, ...options } = spot;
-      const taken = boxAt(drawing.extent(label, options), left, top);
+      const { x: at, y, anchor, baseline } = spot;
+      const before = BEFORE[anchor] * wide;
+      // Every line reaches as far up and down, whatever it says.
+      const taken = boxAt({ ...drawing.extent('x', { anchor, baseline }), left: before, right: wide - before }, at, y);
       if (!takeRoom(taken, frame, room)) continue;
       if (plated) drawing.push(drawing.plate(taken, [...key, 'plate']));
       drawing.push(drawing.textMark(label, spot));

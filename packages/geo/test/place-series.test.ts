@@ -127,9 +127,15 @@ describe('the places of a series', () => {
     ['a next line', { ...AT, name: 'He\u0085re' }, 'series[0].data[0].name is not valid: Text must be a single line'],
     ['a line separator', { ...AT, name: 'He\u2028re' }, 'series[0].data[0].name is not valid: Text must be a single line'],
     ['a paragraph separator', { ...AT, name: 'He\u2029re' }, 'series[0].data[0].name is not valid: Text must be a single line'],
+    // Each is drawn as three characters.
+    ['too many characters once they are drawn', { ...AT, name: '\ufb2c'.repeat(334) }, 'series[0].data[0].name is not valid: Text is too long (more than 1000 characters)'],
     ['such a character in an id that is its name', { ...AT, id: 'x\u0000' }, 'series[0].data[0].id is not valid: Text contains U+0000, which SVG cannot hold'],
   ])('refuses a name with %s', (_, row, problem) => {
     expect(drawing([points([row], { unmatched: 'leave-out' })])).toThrow(`Invalid chart: ${problem}`);
+  });
+
+  it('takes a name that has 1,000 characters once it is drawn', () => {
+    expect(drawing([points([{ ...AT, name: `${'\ufb2c'.repeat(333)}a` }, { ...AT, name: 'e\u0301'.repeat(500) }], { labels: 'name' })])).not.toThrow();
   });
 
   it('refuses a sized row with an empty name', () => {

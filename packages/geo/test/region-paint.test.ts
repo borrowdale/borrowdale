@@ -29,6 +29,10 @@ const everyValue = (extra: object) => byValue([['a', 0], [2, 5], ['c', 10]], ext
 const seams = (layout: ChartLayout) => shapes(layout).map(({ paths }) => paths[0]!)
   .filter(({ fill, stroke, strokeWidth }) => fill === 'none' && strokeWidth === 1 && stroke !== GREY).map(({ stroke }) => stroke);
 
+// A square in view, and a region behind the globe with 3,600 edges of 160 degrees.
+const FAR_UP = Array.from({ length: 3600 }, (_, i) => [i % 2 ? -100 : 100, 20 + i / 180]);
+const WITH_FAR_SIDE = mapOf(square('a', 'Ay', [0, 0, 10, 10]), { type: 'Feature', id: 'far', geometry: { type: 'Polygon', coordinates: [[...FAR_UP, [100, 41], [100, 19], FAR_UP[0]]] } });
+
 const IN_VIEW = [{ longitude: 19.005, latitude: 47.005 }];
 
 // Each on its own, as one takes a second or so.
@@ -248,6 +252,12 @@ describe('the legend of a map', () => {
   it('counts the places along edges of a map that is placed twice', { timeout: 30_000 }, () => {
     expect(() => byValue([['AUT', 1]], { ...CLOSE_UP, legend: 'top' })).not.toThrow();
     expect(() => byValue([['AUT', 1]], { ...CLOSE_UP, legend: 'top', colorAxis: { type: 'linear', title: 'x'.repeat(150) } })).toThrow('places along its edges');
+  });
+
+  // Its other region takes some 280,000 places along its edges each time it is read, measured or drawn: measured twice, the
+  // map would be past the limit of a million.
+  it('has the map below it measured once, however often that is placed', { timeout: 30_000 }, () => {
+    expect(() => byValue([['far', 1], ['a', null]], { legend: 'top', width: 160, height: 200, projection: { type: 'orthographic' }, map: WITH_FAR_SIDE })).not.toThrow();
   });
 
   it('stands clear of the map below it, on as many rows as it takes', () => {
