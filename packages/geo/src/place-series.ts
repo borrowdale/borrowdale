@@ -58,7 +58,8 @@ const name: Check<string> = (path, raw) => {
   const stray = notXml(given);
   if (stray !== undefined) fail(path, `is not valid: Text contains ${stray}, which SVG cannot hold`);
   if (LINE_BREAK.test(given)) fail(path, 'is not valid: Text must be a single line');
-  return given;
+  // Drawn, one character can become three. Only then is it laid out, to be refused with the reason.
+  return given.length > MAX_NAME_LENGTH / 3 && given.normalize('NFC').length > MAX_NAME_LENGTH ? text(MAX_NAME_LENGTH)(path, given) : given;
 };
 const degreesUpTo = (most: number): Check<number> => number(-most, most);
 
