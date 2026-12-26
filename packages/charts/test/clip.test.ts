@@ -12,6 +12,8 @@ const clipped = layoutOf([{ kind: 'clip', box, nodes: [line] }]);
 const twice = layoutOf([{ kind: 'clip', box, nodes: [line] }, { kind: 'clip', box, nodes: [line] }]);
 /** Two clips whose boxes differ in their height only. */
 const taller = layoutOf([{ kind: 'clip', box, nodes: [line] }, { kind: 'clip', box: { ...box, height: 41 }, nodes: [line] }]);
+/** A clip as large, one unit further to the right. */
+const elsewhere = layoutOf([{ kind: 'clip', box: { ...box, x: 11 }, nodes: [line] }]);
 /** Three clips with boxes of their own, so three ids to place. */
 const three = layoutOf([1, 2, 3].map((width) => ({ kind: 'clip' as const, box: { ...box, width }, nodes: [line] })));
 
@@ -19,6 +21,9 @@ const three = layoutOf([1, 2, 3].map((width) => ({ kind: 'clip' as const, box: {
 const inDocument = () => document.body.appendChild(document.createElement('div'));
 const wrappingGradient = layoutOf([{ kind: 'clip', box, nodes: [gradient] }]);
 const wrappingImage = layoutOf([{ kind: 'mark', title: 'Bar', nodes: [{ kind: 'clip', box, nodes: [image] }] }]);
+
+/** The ids of the clip paths in the SVG of a layout. */
+const definedIn = (layout: ChartLayout) => toSvgChart(layout).match(/<clipPath id="[^"]+"/g);
 
 /** Rendering `layout` to SVG, run later, so that an error it throws can be expected. */
 function rendering(layout: ChartLayout, options: Parameters<typeof toSvgChart>[1] = {}) {
@@ -46,19 +51,25 @@ describe('clip nodes in SVG', () => {
   it('draws the clipped nodes in a group cut by a clip path of the box', () => {
     const svg = toSvgChart(clipped);
 
-    expect(svg).toContain('<defs><clipPath id="chart-clip-0"><rect x="10" y="20" width="30" height="40"/></clipPath></defs>');
-    expect(svg).toContain('<g clip-path="url(#chart-clip-0)"><path d="M0 0 L1 1" stroke="#000" stroke-width="1" fill="none"/></g>');
+    expect(svg).toContain('<defs><clipPath id="chart-clip-10_20_30_40"><rect x="10" y="20" width="30" height="40"/></clipPath></defs>');
+    expect(svg).toContain('<g clip-path="url(#chart-clip-10_20_30_40)"><path d="M0 0 L1 1" stroke="#000" stroke-width="1" fill="none"/></g>');
   });
 
   it('defines one clip path for clips with the same box', () => {
     const svg = toSvgChart(twice);
 
     expect(svg.split('<clipPath ').length - 1).toBe(1);
-    expect(svg.split('clip-path="url(#chart-clip-0)"').length - 1).toBe(2);
+    expect(svg.split('clip-path="url(#chart-clip-10_20_30_40)"').length - 1).toBe(2);
   });
 
   it('defines a clip path for each box, however little the boxes differ', () => {
     expect(toSvgChart(taller).split('<clipPath ').length - 1).toBe(2);
+  });
+
+  // Of two definitions with one id, a browser takes the first for both drawings.
+  it('names clip paths alike in two drawings on one page only where they cut alike', () => {
+    expect(definedIn(twice)).toEqual(definedIn(clipped));
+    expect(definedIn(elsewhere)).not.toEqual(definedIn(clipped));
   });
 
   it('defines a gradient drawn inside a clip', () => {
@@ -75,7 +86,7 @@ describe('clip nodes in SVG', () => {
   });
 
   it('keeps the box in the ids of an explicit prefix', () => {
-    expect(toSvgChart(clipped, { idPrefix: 'sales' })).toContain('<clipPath id="sales-clip-0">');
+    expect(toSvgChart(clipped, { idPrefix: 'sales' })).toContain('<clipPath id="sales-clip-10_20_30_40">');
   });
 
   // Checked before any id is made, so a chart with nothing to define rejects one too.

@@ -20,8 +20,11 @@ export interface SvgResources {
   clips: Map<ClipNode, string>;
 }
 
-/** Clips with the same box cut alike, so they share one definition. */
-const clipKey = ({ box }: ClipNode): string => JSON.stringify([box.x, box.y, box.width, box.height]);
+/**
+ * Clips are named by their box: those with the same one cut alike, so they share a definition. So do those of other
+ * drawings on the same page, where a number would have one drawing cut by the box of another.
+ */
+const clipName = ({ box }: ClipNode): string => `clip-${[box.x, box.y, box.width, box.height].join('_')}`;
 
 /**
  * The nodes `is` picks, in painting order, each with an index it shares with the nodes of the same
@@ -49,7 +52,10 @@ export function svgResources(
   }
   // Which nodes share a definition does not depend on the prefix, so it is found once.
   const gradients = sharedIndexes(nodes, (node): node is GradientNode => node.kind === 'gradient', gradientKey);
-  const clips = sharedIndexes(nodes, (node): node is ClipNode => node.kind === 'clip', clipKey);
+  const clips: ClipNode[] = [];
+  eachNode(nodes, (node) => {
+    if (node.kind === 'clip') clips.push(node);
+  });
   const automatic = parent !== undefined && idPrefix === undefined;
   let index = automatic ? nextPrefix : 0n;
   const root = parent?.getRootNode();
@@ -66,7 +72,7 @@ export function svgResources(
     const named = <N>(indexes: ReadonlyMap<N, number>, family: string) =>
       new Map([...indexes].map(([node, i]) => [node, `${prefix}-${family}-${i}`]));
     const result = { gradients: named(gradients, 'gradient'),
-      images: new Map([...images.keys()].map((name, i) => [name, `${prefix}-image-${i}`])), clips: named(clips, 'clip') };
+      images: new Map([...images.keys()].map((name, i) => [name, `${prefix}-image-${i}`])), clips: new Map(clips.map((node) => [node, `${prefix}-${clipName(node)}`])) };
     const ids = [...result.gradients.values(), ...result.images.values(), ...result.clips.values()];
     if (!automatic || ids.length === 0 || (!reservedPrefixes.has(prefix) && ids.every((id) => !occupied(id)))) {
       if (parent && ids.length > 0) {
