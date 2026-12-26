@@ -105,7 +105,8 @@ select {
   background: #fffefa;
 }
 input,
-select {
+select,
+.family-button {
   padding: 10px 12px;
   max-width: 100%;
   color: var(--ink);
@@ -737,8 +738,16 @@ footer > span {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   font-size: 12px;
   color: #65705e;
+}
+/* A link can ask for a family by a long name, which the dropdown then has as an option: the
+   dropdown gets narrower for it, not the page wider, and cuts the name off at its own edge, which
+   WebKit would let it run past. */
+.filter-row select {
+  min-width: 0;
+  overflow: hidden;
 }
 .search {
   display: flex;
@@ -758,6 +767,192 @@ footer > span {
   background: none;
   font-size: 13px;
   padding-left: 0;
+}
+/* The family filter's button, and the panel a family is chosen in: a panel near the top of a wide
+   screen, a sheet from the bottom of a narrow one. */
+.family-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+}
+/* A link can ask for a family by any name: a long one breaks instead of widening the row. */
+.family-button b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.family-picker {
+  width: min(880px, calc(100vw - 48px));
+  max-height: min(600px, calc(100dvh - 96px));
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #b9beae;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 18px 50px #283c3438;
+}
+/* Only while open: a closed dialog must stay undisplayed. */
+.family-picker[open] {
+  display: flex;
+}
+.family-picker::backdrop {
+  background: #283c3459;
+}
+/* The page behind an open panel does not scroll. Its scrollbar's room is not kept with
+   `scrollbar-gutter`: where scrollbars take no room, Chromium would then take 15 px from the page
+   and from the sheet. */
+html:has(.family-picker[open]) {
+  overflow: hidden;
+}
+.family-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+.family-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.family-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+/* On a touch screen the heading takes focus when the panel opens; like the page's, it shows no ring. */
+.family-head h2:focus {
+  outline: none;
+}
+.family-head .search {
+  grid-column: 1/-1;
+  max-width: none;
+}
+.family-close {
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: none;
+  font-size: 22px;
+  line-height: 1;
+}
+/* It has no border and no background for the page's hover on buttons to darken. */
+.family-close:hover {
+  background: #f1efe6;
+}
+/* Positioned, so that the hidden status line of the search is placed in the list: against the
+   dialog it would give the dialog room to scroll its own head out of sight. */
+.family-groups {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* A tile scrolled to for the keyboard stops below its group's heading, which stays at the top. */
+  scroll-padding-top: 34px;
+  padding: 0 16px 18px;
+}
+.family-group h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 14px 0 8px;
+  background: var(--paper);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.family-group:first-child {
+  padding-top: 14px;
+}
+/* A heading keeps its group apart from the one above; a group without one needs the tiles' own gap. */
+.family-group + .family-group:not(:has(h3)) {
+  margin-top: 8px;
+}
+.family-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 8px;
+}
+/* Positioned, so that the hidden word after its count is placed against the tile, not the panel. */
+.family-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 8px 8px;
+  border-radius: 10px;
+  text-align: left;
+}
+/* The scrolling list would cut off an outline drawn outside the tile. */
+.family-tile:focus-visible {
+  outline-offset: -3px;
+}
+.family-tile[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  background: #fbf3d6;
+}
+/* Said in text too, so the chosen family does not depend on a colour. */
+.family-tile[aria-pressed='true'] .family-name::before {
+  content: '✓ ';
+}
+.family-drawing {
+  display: block;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+}
+.family-drawing svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* At this size a chart's lettering is only noise. */
+.family-drawing svg text {
+  display: none;
+}
+/* The tile of all families has no drawing: one row across the panel. */
+.family-all {
+  grid-column: 1/-1;
+  padding: 10px 12px;
+}
+/* The count stands beside the name, and goes below a name that needs the whole width. */
+.family-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  align-items: baseline;
+}
+/* The name may break anywhere only for a single word wider than the tile, which would run into the next one. */
+.family-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.family-kinds {
+  overflow: hidden;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.family-count {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--muted);
+}
+.family-found {
+  padding: 18px 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 .gallery-note {
   font-size: 11px;
@@ -1635,9 +1830,28 @@ tbody tr:hover {
   .filter-row > label:not(.search) {
     font-size: 10px;
   }
-  .filter-row select {
+  .filter-row select,
+  .family-button {
     padding: 8px;
     font-size: 11px;
+  }
+  .family-picker {
+    width: 100%;
+    max-width: 100%;
+    height: 88dvh;
+    max-height: 88dvh;
+    margin: auto 0 0;
+    border-bottom: none;
+    border-radius: 18px 18px 0 0;
+  }
+  .family-groups {
+    padding: 0 12px 18px;
+  }
+  .family-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .family-kinds {
+    display: none;
   }
   .gallery-grid {
     grid-template-columns: 1fr;
