@@ -2,7 +2,7 @@
 // see THIRD_PARTY_NOTICES.md), returning lists rather than drawing to a stream. A line that only touches the
 // rectangle from outside does not cross it here: d3 takes it to, and then loses an area that covers all of
 // the rectangle. Coordinates are finite, so d3's limits on them are left out.
-import { cutAt, type Clip, type Vertex } from './clip.js';
+import { crossingsBy, cutAt, type Clip, type Vertex } from './clip.js';
 import { EPSILON } from './math.js';
 import type { Frame } from './shapes.js';
 
@@ -43,16 +43,7 @@ export function clipRectangle(frame: Frame): Clip {
 
   const visible = ([x, y]: Vertex): boolean => left <= x && x <= right && top <= y && y <= bottom;
 
-  /** Where the edge from one corner to the next goes out of the rectangle or comes in. */
-  function edgeCrossings(a: Vertex, b: Vertex): Vertex[] {
-    const [seen, sees] = [visible(a), visible(b)];
-    if (seen && sees) return [];
-    const [from, to] = visiblePart(a, b, frame);
-    const at = (t: number): Vertex => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
-    if (seen) return [at(to)];
-    if (sees) return [at(from)];
-    return from < to ? [at(from), at(to)] : [];
-  }
+  const crossings = crossingsBy(visible, (a, b) => visiblePart(a, b, frame));
 
   /**
    * The place where the clip edge starts, by how often the polygon winds round it. That is as near to the bottom
@@ -104,5 +95,5 @@ export function clipRectangle(frame: Frame): Clip {
     return passed;
   }
 
-  return { visible, cut: (line) => cutAt(line, visible, edgeCrossings), startInside, order, along, outline: () => corners };
+  return { visible, cut: (line) => cutAt(line, visible, crossings), startInside, order, along, outline: () => corners };
 }

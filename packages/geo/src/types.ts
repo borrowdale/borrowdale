@@ -118,8 +118,9 @@ export interface MapSeriesBase {
   /**
    * Unique in the map, at most 100 characters. Names a `regions` series in the legend and in tooltips. The name of a
    * `choropleth` is not shown, as the legend shows its colour axis: say what the values are in `colorAxis.title`. Nor is
-   * that of a `bivariate` series, whose two values have a title each, nor of a `cartogram` or a series
-   * of places whose rows have a value. That of a `cartogram` of sizes alone is in the legend, where one is asked for.
+   * that of a `bivariate` series, whose two values have a title each, nor of a `cartogram` or a series of places whose
+   * rows have a value, nor of a `hexbin` or a `density`. That of a `cartogram` of sizes alone is in the legend, where one
+   * is asked for.
    */
   name: string;
   /**
@@ -129,8 +130,8 @@ export interface MapSeriesBase {
   unmatched?: UnmatchedRows | undefined;
   /**
    * Core style options for the series' regions or places, over the map's `style`. That of regions takes no `stroke`, as
-   * outlines are drawn in the style of the map. Where a value colours them it takes no `fill`, and that of a `spike` no
-   * `stroke`.
+   * outlines are drawn in the style of the map. Where a value colours them it takes no `fill`, and that of a `spike` or
+   * of a `density` in lines no `stroke`.
    */
   style?: SketchStyle | undefined;
 }
@@ -281,6 +282,49 @@ export interface SpikeSeries extends PlaceSeriesBase {
   data: readonly SizedPlace[];
 }
 
+/** What every series that counts places has. It is only for maps that keep areas in proportion, as a `cartogram` is. */
+export interface CountedSeriesBase extends MapSeriesBase {
+  /** The places. Their names are not shown, and only a `hexbin` whose `reduce` is `sum` or `mean` uses their `value`. */
+  data: readonly MapPlace[];
+}
+
+export const REDUCERS = ['count', 'sum', 'mean'] as const;
+/** What colours a hexagon: how many places it holds, or the sum or the mean of their values. */
+export type HexbinReducer = (typeof REDUCERS)[number];
+
+/**
+ * How many places lie where, as hexagons on the drawing, each coloured through the colour axis. Those without a place are
+ * left out.
+ */
+export interface HexbinSeries extends CountedSeriesBase {
+  type: 'hexbin';
+  /** How wide a hexagon is from corner to corner, from 4 to 1,000 units of the drawing. Defaults to 16. */
+  binWidth?: number | undefined;
+  /** Defaults to `count`. The others need a `value` in the rows, and pass over one of `null`. */
+  reduce?: HexbinReducer | undefined;
+}
+
+export const DENSITY_DISPLAYS = ['filled', 'lines'] as const;
+/** How a density is drawn: as filled bands, or as a line at each share. */
+export type DensityDisplay = (typeof DENSITY_DISPLAYS)[number];
+
+/** How close together places lie, at shares of the highest density in view, in the colours of the colour axis. */
+export interface DensitySeries extends CountedSeriesBase {
+  type: 'density';
+  /** Defaults to `filled`. */
+  display?: DensityDisplay | undefined;
+  /**
+   * How far around itself a place counts, as the standard deviation of a bell curve, from 2 to 1,000 units of the drawing: a
+   * larger one is smoother. Defaults to a 32nd of the drawing's shorter side.
+   */
+  bandwidth?: number | undefined;
+  /**
+   * The shares of the peak where bands begin or lines run: 2 to 12 numbers from 0.001 to 0.999, read to six decimals, each
+   * above the one before. Defaults to `[0.05, 0.1, 0.2, 0.4, 0.6, 0.8]`.
+   */
+  shares?: readonly number[] | undefined;
+}
+
 /** How sizes become bubbles or spikes: one scale for the whole map, so that equal sizes are drawn equal in every series. */
 export interface SizeAxis {
   /** What a size is, as in `People`: at most 100 characters. Required where the rows have a value too, as tooltips name both. */
@@ -298,7 +342,8 @@ export interface SizeAxis {
  * A series of a map. A region stands in one series of regions at most. Releases add types: code that switches over them
  * needs a default branch.
  */
-export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries | CartogramSeries | PointsSeries | BubbleSeries | SpikeSeries;
+export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries | CartogramSeries | PointsSeries | BubbleSeries | SpikeSeries
+  | HexbinSeries | DensitySeries;
 export type MapSeriesType = MapSeries['type'];
 
 /**
@@ -318,7 +363,7 @@ export interface MapSpec {
   /**
    * Applies to everything the map draws, under each series' own `style`. Its `fill` replaces `color` and the colours
    * of `regions` series, of places and of a `cartogram` of sizes alone, and is an error where values colour regions or
-   * places. A `fillStyle` other than `solid` hatches the regions. It takes no `seed`.
+   * places, or places are counted. A `fillStyle` other than `solid` hatches the regions. It takes no `seed`.
    */
   style?: SketchStyle | undefined;
   /**
@@ -359,7 +404,11 @@ export interface MapSpec {
   color?: string | undefined;
   /** What the map shows: from 1 to 100 series, of at most 100,000 rows in all. Left out, a map shows its regions alone. */
   series?: readonly MapSeries[] | undefined;
-  /** How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places whose rows have a value. */
+  /**
+   * How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places whose rows have a value, or
+   * a `hexbin` or a `density`. For a `density` it takes, beside its `type`, a `title` and a `scheme` or `stops`, and no
+   * more: its classes are the shares.
+   */
   colorAxis?: ColorAxis | undefined;
   /** How sizes become bubbles or spikes. Needs a `bubble` or a `spike` series. */
   sizeAxis?: SizeAxis | undefined;

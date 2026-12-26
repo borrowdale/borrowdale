@@ -1,21 +1,25 @@
 // Lays out a map: its legend, its lines of longitude and latitude, the regions, each a mark with its name and what it
-// shows, their borders, the marks of places with their names, then the globe's edge. A border two regions share is drawn
-// once, over both: outlined one by one, each with its own wobble, neighbours would show white gaps and double lines.
-// Regions as large as their size stand apart: each has an outline of its own, over the blank land and its borders.
+// shows, what is counted on them, their borders, the marks of places with their names, then the globe's edge. A border two
+// regions share is drawn once, over both: outlined one by one, each with its own wobble, neighbours would show white gaps
+// and double lines. Regions as large as their size stand apart: each has an outline of its own, over the blank land and
+// its borders.
 import {
   assertRoom, colorItem, Drawing, drawTitle, fail, finished, GRID, GRID_WIDTH, INK, LabelRoom, placeLegend, ringsPath, Steps,
   type ChartNode, type PlacedLegend, type SeedKey, type SketchNode,
 } from '@borrowdale/charts/internal';
-import type { ChartLayout } from '@borrowdale/charts';
+import type { ChartLayout, LegendPosition } from '@borrowdale/charts';
 import type { Point, Shape, SketchStyle } from '@borrowdale/core';
 import { ownOptions } from '@borrowdale/core/internal';
 import { excalifont } from '@borrowdale/text';
 import { Added } from './added.js';
 import { mapEdges, pathsOf, seamsOf, type MapEdges } from './borders.js';
 import { coversOf, type Covered } from './covers.js';
+import { DENSITY_TITLE, drawDensity } from './density.js';
 import { AS_LARGE, common, drawnSmaller, reachOver, roomFor, sameFrame, type Smaller } from './edge-room.js';
+import { edgeAlong, type Edge } from './edge.js';
 import { graticule } from './graticule.js';
-import { placeSeries, seriesOf } from './map-series.js';
+import { countedCells, drawCells, type Cells } from './hexagons.js';
+import { countSeries, paintsRegions, placeSeries, seriesOf } from './map-series.js';
 import { checkMap, type CheckedMap } from './map-spec.js';
 import { nameMarks, onSmaller, paintedPlaces, placeMarks, type PlaceMark } from './place-marks.js';
 import { placePlan } from './plan.js';
@@ -87,7 +91,7 @@ export function layoutMap(spec: MapSpec, options: LayoutMapOptions = {}): ChartL
   const regions = paintedMap(map);
   const painted: MapPaint = { ...regions, places: paintedPlaces(map, regions.paintOf) };
   const shown = placedWithLegend(drawing, map, painted, room, added);
-  const { projected, marks, around } = shown;
+  const { projected, frame, cells, marks, around } = shown;
   if (map.globe?.graticule) {
     for (const line of graticule(...map.globe.graticule)) {
       drawPath(drawing, projected, line, SMOOTH, { stroke: GRID, strokeWidth: GRID_WIDTH }, 'graticule');
@@ -98,10 +102,14 @@ export function layoutMap(spec: MapSpec, options: LayoutMapOptions = {}): ChartL
   const tried = new Steps(MOST_BOXES, 'boxes tried to find room for labels among marks');
   const taken = new LabelRoom(drawing.lineHeight(), (boxes) => tried.take(boxes));
   for (const { type, box } of marks) if (type !== 'points') taken.add(box);
-  drawRegions(drawing, map, painted.regions, shown, marks.length > 0 ? taken : undefined);
+  const [density] = seriesOf(map.series, 'density');
+  // Worked out only for what is counted: it adds places along the edge of the globe.
+  const edge = (): Edge => edgeAlong(projected.outline(), frame);
+  const drawCounted = cells ? () => drawCells(drawing, cells, edge()) : density && (() => drawDensity(drawing, map, density, projected, frame, edge()));
+  drawRegions(drawing, map, painted.regions, shown, marks.length > 0 ? taken : undefined, drawCounted);
   for (const { draw, at } of marks) draw(drawing, at);
   for (const { type, box } of marks) if (type === 'points') taken.add(box);
-  nameMarks(drawing, marks, around, taken, map.series.length > placeSeries(map.series).length);
+  nameMarks(drawing, marks, around, taken, paintsRegions(map.series) || drawCounted !== undefined);
   if (map.globe?.sphere) {
     projected.outline().forEach((ring, i) => {
       const points = thinned(ring, SMOOTH);
@@ -115,6 +123,8 @@ export function layoutMap(spec: MapSpec, options: LayoutMapOptions = {}): ChartL
 interface Seen {
   /** Whether something with no value is in view, which the legend shows. */
   missing: boolean;
+  /** The hexagons that hold places, whose colours the legend shows, once they are counted. */
+  cells: Cells | undefined;
 }
 
 /** A map placed with the marks of the places it shows, and the room that these and their names have. */
@@ -126,20 +136,22 @@ const PLACINGS = 10;
 
 /**
  * Draws the legend in `room`, and places the map in what is left. The legend shows how what has no value is drawn where
- * some is to be seen, which depends on the room the legend takes. So the map is placed without that first, and again as
- * long as what is seen on it asks for more room. What the legend has been given it keeps: a map that takes it back would go
- * to and fro between two places.
+ * some is to be seen, and how many places hexagons hold, which depends on the room the legend takes. So the map is placed
+ * without these first, and again as long as what is seen on it asks for more room. What the legend has been given it keeps:
+ * a map that takes it back would go to and fro between two places.
  */
 function placedWithLegend(drawing: Drawing, map: CheckedMap, painted: MapPaint, room: Frame, added: Added): MarkedMap & Seen {
-  let seen: Seen = { missing: false };
+  let seen: Seen = { missing: false, cells: undefined };
   let legend = mapLegend(drawing, map, painted, room, seen);
   let { rest } = legend;
   for (let placing = 1; ; placing++) {
     const given = rest;
     const shown = placedWithMarks(map, painted, given, added);
-    seen = seenOn(painted, shown, seen);
-    legend = mapLegend(drawing, map, painted, room, seen);
-    rest = common(given, legend.rest);
+    seen = seenOn(map, painted, shown, seen);
+    const { position } = legend;
+    legend = mapLegend(drawing, map, painted, room, seen, position);
+    // Where it moves, with the colours of hexagons once these are counted, the room it had is free again.
+    rest = legend.position === position ? common(given, legend.rest) : legend.rest;
     if (placing === PLACINGS || sameFrame(rest, given)) {
       legend.draw();
       return { ...shown, ...seen };
@@ -150,39 +162,48 @@ function placedWithLegend(drawing: Drawing, map: CheckedMap, painted: MapPaint, 
 /** Places a map in `rest`, and smaller where a mark on it would reach over the edge of that. */
 function placedWithMarks(map: CheckedMap, painted: MapPaint, rest: Frame, added: Added): MarkedMap {
   const large = placed(map, rest, added, AS_LARGE);
-  const marks = placeMarks(painted.places.marks, large.projected, large.frame);
+  const marks = placeMarks(painted.places.marks, large.projected);
   const around = large.frame;
   if (!reachOver(marks, rest)) return { ...large, marks, around };
-  const smaller = roomFor(marks, large.projected.ground(), around, rest);
+  // Places that are counted can lie anywhere in the frame, also beside the walls of a plan.
+  const ground = countSeries(map.series) ? around : large.projected.ground();
+  const smaller = roomFor(marks, ground, around, rest);
   return { ...placed(map, rest, added, smaller), marks: marks.map((mark) => onSmaller(mark, smaller)), around };
 }
 
 /** What is seen on a map as placed. What was `missing` once stays so: the row it adds could push the last of it out of view. */
-function seenOn(painted: MapPaint, { areasOf, marks }: MarkedMap, before: Seen): Seen {
-  return { missing: before.missing || marks.some((mark) => mark.missing) || painted.regions.some((paint, i) => paint.missing && areasOf(i).length > 0) };
+function seenOn(map: CheckedMap, painted: MapPaint, { projected, areasOf, marks }: MarkedMap, before: Seen): Seen {
+  const cells = map.hexagons && countedCells(map.hexagons, projected);
+  const missing = before.missing || marks.some((mark) => mark.missing) || cells?.held.some(({ value }) => value === undefined)
+    || painted.regions.some((paint, i) => paint.missing && areasOf(i).length > 0);
+  return { missing, cells };
 }
 
 /**
  * A map's legend, placed inside `room`. It shows the groups of regions and the series of places, then the sizes, then the
- * colours of the values, then, if something in view is `missing` its value, how that is drawn.
+ * colours of the values, then, if something in view is `missing` its value, how that is drawn. Where the spec does not
+ * say, it can move from the right to the top, but not back: `before` says where it stood.
  */
-function mapLegend(drawing: Drawing, map: CheckedMap, { legend, places }: MapPaint, room: Frame, { missing }: Seen): PlacedLegend {
+function mapLegend(drawing: Drawing, map: CheckedMap, { legend, places }: MapPaint, room: Frame, { cells, missing }: Seen, before?: LegendPosition): PlacedLegend & { position: LegendPosition } {
+  const color = cells?.color ?? map.color;
   const sizes = map.sizes && map.sizes.shown.length > 0 ? map.sizes : undefined;
   // The sizes stand for the one series of places that there is.
   const alone = sizes && legend.length === 0 && places.legend.length === 1 && placeSeries(map.series).length === 1;
   const named = [...legend, ...(alone ? [] : places.legend)];
   // The square of two values and the marks of the sizes are as high as several rows, and would take a map its height. On
-  // the right the colours beside them have half the width, though, which can be too little.
+  // the right the colours beside them have half the width, though, which can be too little. The title that a density has of
+  // its own does not count: it gives way.
   const isHigh = sizes !== undefined || seriesOf(map.series, 'bivariate').length > 0;
   const across = room.right - room.left;
-  const fitsRight = (): boolean => !map.color || colorItem(drawing, map.color, across).width <= across / 2;
-  const position = map.legend ?? (isHigh && fitsRight() ? 'right' : map.color || named.length > 1 ? 'top' : 'none');
-  return placeLegend(drawing, room, map.legend, position, (row) => [
+  const fitsRight = (): boolean => !color || colorItem(drawing, color, across).width <= across / 2;
+  const position = map.legend ?? (isHigh && before !== 'top' && fitsRight() ? 'right' : color || named.length > 1 ? 'top' : 'none');
+  const inPlace = placeLegend(drawing, room, map.legend, position, (row) => [
     ...named.map((itemOf) => itemOf(drawing, row)),
     ...(sizes ? [sizeItem(drawing, sizes, row)] : []),
-    ...(map.color ? [colorItem(drawing, map.color, row)] : []),
+    ...(color ? [colorItem(drawing, color, row, seriesOf(map.series, 'density').length > 0 ? DENSITY_TITLE : undefined)] : []),
     ...(missing ? [missingItem(drawing)] : []),
   ]);
+  return { ...inPlace, position };
 }
 
 function placed({ regions, globe, series, width, height }: CheckedMap, given: Frame, added: Added, smaller: Smaller): PlacedMap {
@@ -191,7 +212,7 @@ function placed({ regions, globe, series, width, height }: CheckedMap, given: Fr
   const padding = !globe || globe.fit.kind === 'areas' ? PADDING * Math.min(large.right - large.left, large.bottom - large.top) : 0;
   const frame = drawnSmaller(large, smaller);
   const room = drawnSmaller({ left: large.left + padding, top: large.top + padding, right: large.right - padding, bottom: large.bottom - padding }, smaller);
-  const projected = !globe ? placePlan(regions, room) : projectInto(globe.view, globe.fit, frame, room, added)
+  const projected = !globe ? placePlan(regions, frame, room) : projectInto(globe.view, globe.fit, frame, room, added)
     ?? fail('fit', 'leaves nothing to fill the drawing with: it has no width or no height in this projection');
   const [sized] = seriesOf(series, 'cartogram');
   if (sized) return { projected, frame, ...sizedAreas(regions, projected, sized.sizes) };
@@ -222,9 +243,13 @@ function sizedAreas(regions: readonly Region[], projected: Projected, sizes: Rea
   return { order, areasOf: (region) => shown.get(region) ?? [], landOf: (region) => land[region]! };
 }
 
-/** Draws the regions with their borders and names. Where `room` is given, names keep clear of what it holds, and take their own. */
+/**
+ * Draws the regions with their borders and names. Where `room` is given, names keep clear of what it holds, and take their
+ * own. `drawCounted` draws what is counted: over the regions, and under their borders and names.
+ */
 function drawRegions(
   drawing: Drawing, map: CheckedMap, painted: MapPaint['regions'], { projected, order, areasOf, landOf }: PlacedMap, room: LabelRoom | undefined,
+  drawCounted: (() => void) | undefined,
 ): void {
   const edges = mapEdges(map.regions, map.globe !== undefined);
   const drawBorders = (style: SketchStyle, own: SketchStyle = {}): void => {
@@ -242,6 +267,8 @@ function drawRegions(
   };
   // Regions that lie as they do on the map share their borders at most.
   const covers = landOf && map.labels !== 'none' ? coversOf(order.map((i) => areasOf(i).map(({ rings }) => rings))) : undefined;
+  // Names that would lie under what is drawn over their regions: they are written on it, on plates.
+  const names: ChartNode[] = [];
   const taken: Covered | undefined = room && (() => (box) => !room.clear(box));
   /** Draws every region in its paint, `outlined` where it stands apart from its neighbours. */
   const drawPainted = (outlined: boolean): void => order.forEach((i, nth) => {
@@ -253,9 +280,10 @@ function drawRegions(
     if (outlined) for (const { rings, k } of drawn) nodes.push(drawing.outline(shapeOf(rings), BORDER, [...key, k, 'outline']));
     const label = { none: undefined, name: region.name ?? region.id, value: paint.value }[map.labels];
     // Inside the region and so clear of every border: in its mark, it shows the region's tooltip too.
-    const written = label === undefined ? undefined : regionLabel(drawing, drawn.map(({ rings }) => rings), label, paint.flat, key, covers?.(nth) ?? taken);
+    const flat = drawCounted ? undefined : paint.flat;
+    const written = label === undefined ? undefined : regionLabel(drawing, drawn.map(({ rings }) => rings), label, flat, key, covers?.(nth) ?? taken);
     if (written) {
-      nodes.push(...written.nodes);
+      (drawCounted ? names : nodes).push(...written.nodes);
       room?.add(written.box);
     }
     markRegion(i, nodes);
@@ -264,7 +292,9 @@ function drawRegions(
   if (landOf === undefined) {
     drawSeams(drawing, map, projected, edges, (i) => opaqueFill(painted[i]!));
     drawPainted(false);
+    drawCounted?.();
     drawBorders(BORDER);
+    for (const node of names) drawing.push(node);
     return;
   }
   drawSeams(drawing, map, projected, edges, () => LAND);

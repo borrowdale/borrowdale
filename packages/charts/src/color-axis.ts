@@ -20,13 +20,15 @@ export interface Encoding {
   paints: 'fill' | 'stroke';
 }
 
-/** A series coloured by value: what it puts on the colour axis, and the paint of its own that would hide the colours. */
-export interface Colored extends Omit<Encoding, 'missing'> {
+/** A series coloured by value: the paint of its own that would hide the colours. */
+export interface Painted extends Pick<Encoding, 'paints'> {
   /** Where it is in the spec, as an error names it. */
   path: string;
   style: SketchStyle;
   color: string | undefined;
 }
+
+type Colored = Painted & Pick<Encoding, 'values' | 'defaults'>;
 
 type Encoder<K extends SeriesType> = ((entry: Extract<CheckedSeries, { type: K }>) => Encoding | undefined) | undefined;
 
@@ -151,7 +153,7 @@ export const checkColorAxis = checkContinuousAxis({ linear: COLOR_AXIS_KEYS }, f
  */
 export function withColorAxis(r: Fields, chart: CheckedChart): CheckedChart {
   const encoded = encodedIn(chart);
-  const color = sharedColors(r, chart.style, encoded, BY_VALUE, (axis) => checkHorizonColors(axis, encoded.map(({ entry }) => entry)));
+  const color = sharedColors(r, chart.style, encoded, (axis) => checkHorizonColors(axis, encoded.map(({ entry }) => entry)));
   return { ...chart, color };
 }
 
@@ -173,26 +175,30 @@ export function colorsOfAll(r: Fields, charts: readonly { path: string; chart: C
     const inFigure = `${path}.${one.path}`;
     return { ...one, path: inFigure, entry: { ...one.entry, path: inFigure } };
   }));
-  return sharedColors(r, {}, encoded.flat(), BY_VALUE, (axis) => encoded.forEach((own) => checkHorizonColors(axis, own.map(({ entry }) => entry))));
+  return sharedColors(r, {}, encoded.flat(), (axis) => encoded.forEach((own) => checkHorizonColors(axis, own.map(({ entry }) => entry))));
 }
 
 /**
- * The colours of `encoded`, the series of a drawing that are coloured by value. They share the `colorAxis` of its
- * spec, or the default one where it gives none. Without such series there are no colours, and a `colorAxis` is
- * refused, naming the `types` that would use one. Paint that would hide the colours is refused, in the drawing's
- * `style` and in theirs. `checkAxis` checks the axis further before it is used.
+ * The colour axis of `encoded`, the series of a drawing that are coloured by value: the `colorAxis` of its spec, or the
+ * default one where it gives none. Without such series there is none, and a `colorAxis` is refused, naming the `types`
+ * that would use one. Paint that would hide the colours is refused, in the drawing's `style` and in theirs.
  */
-export function sharedColors(
-  r: Fields, style: SketchStyle, encoded: readonly Colored[], types: readonly string[], checkAxis?: (axis: CheckedColorAxis) => void,
-): ColorScale | undefined {
+export function sharedAxis(r: Fields, style: SketchStyle, encoded: readonly Painted[], types: readonly string[]): CheckedColorAxis | undefined {
   const first = encoded[0];
   if (!first) {
     if (r.has('colorAxis')) fail('colorAxis', `needs a series coloured by value: ${types.join(', ')}`);
     return undefined;
   }
   refuseHiding(style, first, encoded);
-  const axis = r.optional('colorAxis', checkColorAxis) ?? checkColorAxis('colorAxis', { type: 'linear' });
-  checkAxis?.(axis);
+  return r.optional('colorAxis', checkColorAxis) ?? checkColorAxis('colorAxis', { type: 'linear' });
+}
+
+/** The colours of `encoded`, on the axis they share, which `checkAxis` checks further before it is used. */
+function sharedColors(r: Fields, style: SketchStyle, encoded: readonly Colored[], checkAxis: (axis: CheckedColorAxis) => void): ColorScale | undefined {
+  const [first] = encoded;
+  const axis = sharedAxis(r, style, encoded, BY_VALUE);
+  if (!first || !axis) return undefined;
+  checkAxis(axis);
   const other = encoded.find(({ defaults }) => !sameDefaults(defaults, first.defaults));
   if (other) {
     fail(other.path, `cannot share the colour axis of ${first.path}: their values need different scales`);
@@ -200,7 +206,7 @@ export function sharedColors(
   return colorScaleOf(axis, encoded.flatMap(({ values }) => values), first.defaults);
 }
 
-function refuseHiding(style: SketchStyle, first: Colored, encoded: readonly Colored[]): void {
+function refuseHiding(style: SketchStyle, first: Painted, encoded: readonly Painted[]): void {
   if (style.fill !== undefined) {
     fail('style.fill', `is not allowed: ${first.path} is coloured by value, through the colour axis`);
   }

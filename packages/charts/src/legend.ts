@@ -103,8 +103,11 @@ export function entryItem(drawing: Drawing, entry: LegendEntry, row: number): Le
   return namedItem(drawing, entry, row, (left, middle) => [entrySwatch(drawing, entry, left, middle)]);
 }
 
-/** The colour axis: its title, then a ramp between its end labels, or a swatch per class between boundaries. */
-export function colorItem(drawing: Drawing, color: ColorScale, row: number): LegendItem {
+/**
+ * The colour axis: its title, then a ramp between its end labels, or a swatch per class between boundaries. Without a title
+ * it is called `otherwise`, where that fits whole.
+ */
+export function colorItem(drawing: Drawing, color: ColorScale, row: number, otherwise?: string): LegendItem {
   const { legend } = color;
   const parts: Piece[] = [];
   if (legend.kind === 'ramp') {
@@ -125,9 +128,13 @@ export function colorItem(drawing: Drawing, color: ColorScale, row: number): Leg
   }
   const scale = pieces('the colour axis', parts);
   // A scale wider than the row is the problem whatever its title: the legend's width check names it.
-  if (color.title === undefined || scale.width > row) return scale;
+  if (scale.width > row) return scale;
   // The title takes what the scale leaves of the row, cut short as other titles are.
-  return pieces('the colour axis', [words(drawing, drawing.fit(color.title, row - scale.width - SWATCH_GAP, 'colorAxis.title')), ...parts]);
+  const room = row - scale.width - SWATCH_GAP;
+  const title = color.title === undefined
+    ? otherwise !== undefined && drawing.width(otherwise) <= room ? otherwise : undefined
+    : drawing.fit(color.title, room, 'colorAxis.title');
+  return title === undefined ? scale : pieces('the colour axis', [words(drawing, title), ...parts]);
 }
 
 /** What is drawn with no value: a swatch as `swatch` draws it, or outlined and empty, as a cell with no value is. */

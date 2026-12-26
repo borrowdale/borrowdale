@@ -191,6 +191,17 @@ describe('the items of a legend', () => {
     expect(() => colorItem(newDrawing(), SCALE, width)).toThrow('Invalid chart: colorAxis.title does not fit even cut short: there are 0 units for it');
   });
 
+  it('call a scale without a title what the caller does, where that fits whole', () => {
+    const scale = { ...SCALE, title: undefined };
+    const untitled = colorItem(newDrawing(), scale, 200);
+
+    expect(colorItem(newDrawing(), scale, untitled.width, 'Votes').width).toBe(untitled.width);
+    expect(colorItem(newDrawing(), scale, 200, 'Votes').width).toBe(colorItem(newDrawing(), SCALE, 200).width);
+    expect(colorItem(newDrawing(), scale, colorItem(newDrawing(), SCALE, 200).width, 'Votes').width).toBe(colorItem(newDrawing(), SCALE, 200).width);
+    expect(colorItem(newDrawing(), scale, colorItem(newDrawing(), SCALE, 200).width - 1, 'Votes').width).toBe(untitled.width);
+    expect(colorItem(newDrawing(), SCALE, 200, 'Something else').width).toBe(colorItem(newDrawing(), SCALE, 200).width);
+  });
+
   it('name the place of a name that does not fit the row even cut short', () => {
     expect(() => entryItem(newDrawing(), ENTRY, 15)).toThrow('Invalid chart: groups[0].name does not fit even cut short: there are 1 units for it');
   });

@@ -17,6 +17,10 @@ export const near = (numbers: readonly number[], digits: number): number[] => nu
 /** The tooltips of a layout's marks, in the order they are drawn. */
 export const titles = (layout: ChartLayout): string[] => layout.nodes.flatMap((node) => (node.kind === 'mark' ? [node.title] : []));
 
+/** The shapes of each mark of a layout, in the order they are drawn. */
+export const marksOf = (layout: ChartLayout): SketchNode['sketch'][][] =>
+  layout.nodes.flatMap((node) => (node.kind === 'mark' ? [shapes({ ...layout, nodes: [node] })] : []));
+
 /** The shapes of the marks whose tooltip is `title`. */
 export const shapesOf = (layout: ChartLayout, title: string): SketchNode['sketch'][] =>
   shapes({ ...layout, nodes: layout.nodes.filter((node) => node.kind === 'mark' && node.title === title) });

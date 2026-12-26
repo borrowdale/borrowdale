@@ -152,6 +152,8 @@ describe('maps in the playground', () => {
     ['points', ['earthquakes', 'island-towns']],
     ['bubble', ['people-by-country', 'island-towns', 'museum-visitors']],
     ['spike', ['cities-of-europe']],
+    ['hexbin', ['earthquakes-in-hexagons', 'island-rain-gauges']],
+    ['density', ['earthquake-density']],
   ])('finds maps with a %s series', (type, found) => {
     galleryState.category = 'maps';
     galleryState.search = type;

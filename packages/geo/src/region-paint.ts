@@ -11,7 +11,7 @@ import type { CheckedMap } from './map-spec.js';
 import type { Sizes } from './series-kind.js';
 
 // The paint of what has no value on a map coloured by value: grey, to stand apart from the colours of the schemes.
-// Regions are hatched in it too, to stand apart from the solid fill that a value has by default.
+// Regions and hexagons are hatched in it too, to stand apart from the solid fill that a value has by default.
 export const NO_VALUE_PAINT = ownPaint('#b8b8b8');
 // Under hatching lies a pale ground: without it, a region too narrow for more than a stroke or two would pass for sea.
 const NO_VALUE_GROUND = '#ececec';
@@ -37,8 +37,8 @@ export interface RegionPaint extends Look {
   missing: boolean;
 }
 
-/** A region with no value on a map coloured by value, whatever the style of the map: hatched wide and thin, behind the values. */
-const MISSING: RegionPaint = {
+/** A region or a hexagon with no value on a map coloured by value, whatever the style of the map: hatched wide and thin, behind the values. */
+export const MISSING: RegionPaint = {
   style: { ...hatched(NO_VALUE_PAINT), hachureGap: 5, fillWeight: 0.6, stroke: 'none' },
   ground: NO_VALUE_GROUND,
   flat: undefined,
@@ -179,6 +179,6 @@ const MISSING_SWATCH: Look = {
   style: { ...swatchHatching(NO_VALUE_PAINT), strokeWidth: 1, fillWeight: 0.5, strokeLineDash: undefined }, ground: NO_VALUE_GROUND,
 };
 
-/** What the legend shows of regions and places with no value. */
+/** What the legend shows of regions, places and hexagons with no value. */
 export const missingItem = (drawing: Drawing): LegendItem =>
   noValueItem(drawing, swatchOf(drawing, MISSING_SWATCH, NO_VALUE));

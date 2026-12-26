@@ -29,18 +29,33 @@ const everyValue = (extra: object) => byValue([['a', 0], [2, 5], ['c', 10]], ext
 const seams = (layout: ChartLayout) => shapes(layout).map(({ paths }) => paths[0]!)
   .filter(({ fill, stroke, strokeWidth }) => fill === 'none' && strokeWidth === 1 && stroke !== GREY).map(({ stroke }) => stroke);
 
+const IN_VIEW = [{ longitude: 19.005, latitude: 47.005 }];
+
+// Each on its own, as one takes a second or so.
+describe('the places added along edges', () => {
+  it.each<[what: string, series: object[] | undefined]>([
+    ['without series', undefined],
+    ['of values', [{ type: 'choropleth', name: 'V', data: [['HUN', 1]] }]],
+    ['of sizes', [{ type: 'cartogram', name: 'S', data: [['HUN', 1]] }]],
+    ['of hexagons', [{ type: 'hexbin', name: 'H', data: IN_VIEW }]],
+    ['of density', [{ type: 'density', name: 'D', data: IN_VIEW }]],
+  ])('stay within their limit close up on a map %s', { timeout: 30_000 }, (_, series) => {
+    expect(drawing({ ...CLOSE_UP, series })).not.toThrow();
+  });
+
+  // They take a quarter of the limit there, and the regions most of the rest.
+  it('are not those of the edge of the globe where nothing needs it', { timeout: 30_000 }, () => {
+    expect(drawing({ ...CLOSE_UP, sphere: false, graticule: false, fit: { west: 19, south: 47, east: 19.0015, north: 47.0015 } })).not.toThrow();
+    expect(drawing({ ...CLOSE_UP, sphere: true, graticule: false, fit: { west: 19, south: 47, east: 19.0015, north: 47.0015 } })).toThrow('places along its edges');
+  });
+});
+
 describe('regions coloured by value', () => {
   it('fills each in the colour of its value, and says it in its tooltip', () => {
     const layout = byValue([['a', 0], [2, 5], ['c', 10]]);
 
     expect(fills(layout)).toEqual(['#000000', '#808080', '#ffffff']);
     expect(titles(layout)).toEqual(['Ay: 0', 'Bee: 5', 'c: 10']);
-  });
-
-  it('adds no more places along edges than a map without values does', { timeout: 30_000 }, () => {
-    expect(drawing(CLOSE_UP)).not.toThrow();
-    expect(drawing({ ...CLOSE_UP, series: [{ type: 'choropleth', name: 'V', data: [['HUN', 1]] }] })).not.toThrow();
-    expect(drawing({ ...CLOSE_UP, series: [{ type: 'cartogram', name: 'S', data: [['HUN', 1]] }] })).not.toThrow();
   });
 
   it('writes values as the colour axis does', () => {
