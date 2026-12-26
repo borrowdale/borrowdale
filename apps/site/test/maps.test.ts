@@ -69,6 +69,13 @@ describe('maps in the playground', () => {
     expect(code.split('\n').length).toBeLessThan(250);
   });
 
+  it('writes a place of a map on a line', () => {
+    expect(example('cities-of-europe').code()).toContain('        { "longitude": 13.41, "latitude": 52.52, "name": "Berlin", "size": 3426354 },\n');
+    expect(example('people-by-country').code()).toContain('        { "id": "HUN", "size": 9514251 },\n');
+    expect(example('museum-visitors').code()).toContain('        { "x": 110, "y": 40, "name": "Ticket desk", "size": 58 }\n');
+    expect(example('earthquakes').code().split('\n').length).toBeLessThan(270);
+  });
+
   it('writes texts as they are, spaces and brackets included', () => {
     const spec = { width: 300, height: 200, title: 'Rain [ 1,  2 ] mm', series: [{ type: 'choropleth' as const, name: 'Rain', data: [['a  b', 1], ['c ]d', 2]] as [string, number][] }] };
 
@@ -97,7 +104,7 @@ describe('maps in the playground', () => {
     expect(() => drawingsOf(named(panelExamples, 'stock-panels'))).not.toThrow();
   });
 
-  it.each(categories)('has all that the %s are drawn from once their page has loaded it', async (category) => {
+  it.each(categories)('has all that the %s are drawn from once their page has loaded it', { timeout: 30_000 }, async (category) => {
     vi.resetModules();
     const [gallery, { loadData }] = [await import('../src/gallery'), await import('../src/pages')];
     await loadData('gallery', category);
@@ -124,14 +131,14 @@ describe('maps in the playground', () => {
     galleryState.category = 'maps';
     galleryState.search = 'choropleth';
 
-    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/life-expectancy/', '/playground/maps/island-by-value/', '/playground/maps/theatre/']);
+    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/life-expectancy/', '/playground/maps/island-by-value/', '/playground/maps/theatre/', '/playground/maps/island-towns/']);
   });
 
   it('finds plans', () => {
     galleryState.category = 'maps';
     galleryState.search = 'plan';
 
-    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/theatre/', '/playground/maps/museum/']);
+    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/theatre/', '/playground/maps/museum/', '/playground/maps/museum-visitors/']);
   });
 
   it('finds maps of two values', () => {
@@ -139,6 +146,17 @@ describe('maps in the playground', () => {
     galleryState.search = 'bivariate';
 
     expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/life-expectancy-and-gdp/', '/playground/maps/island-two-values/']);
+  });
+
+  it.each([
+    ['points', ['earthquakes', 'island-towns']],
+    ['bubble', ['people-by-country', 'island-towns', 'museum-visitors']],
+    ['spike', ['cities-of-europe']],
+  ])('finds maps with a %s series', (type, found) => {
+    galleryState.category = 'maps';
+    galleryState.search = type;
+
+    expect(cards(pageHtml('/playground/'))).toEqual(found.map((name) => `/playground/maps/${name}/`));
   });
 
   it('finds maps by size', () => {

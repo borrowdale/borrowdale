@@ -6,14 +6,15 @@ export { MAX_NAME, readNumberFormat } from './check-axis.js';
 export { checkColorAxis, sharedColors } from './color-axis.js';
 export { classOf, colorAxisOf, colorScaleOf, inkOn, interpolate, isHex, type CheckedColorAxis, type ColorScale } from './color-scale.js';
 export { ringsPath } from './curves.js';
-export { CENTRED, Drawing, START, type Extent, type SeedKey, type SketchNode } from './drawing.js';
+export { writesExactly } from './decimals.js';
+export { CENTRED, Drawing, START, Steps, type Extent, type SeedKey, type SketchNode } from './drawing.js';
 export { assertRoom } from './frame.js';
-export { boxAt } from './label-room.js';
-export { colorItem, namedItem, noValueItem, placeLegend, swatchBox, swatchHatching, type LegendItem, type PlacedLegend } from './legend.js';
+export { boxAt, LabelRoom, takeRoom } from './label-room.js';
+export { colorItem, namedItem, noValueItem, placeLegend, SWATCH, swatchBox, swatchHatching, type LegendItem, type PlacedLegend } from './legend.js';
 export { NO_VALUE } from './marks.js';
 export { drawTitle, finished } from './page.js';
-export { GRID, GRID_WIDTH, hatched, INK, paints, type Paint } from './palette.js';
-export { polygonArea, polygonCentroid, polygonContains } from './polygon.js';
+export { GRID, GRID_WIDTH, hatched, INK, ownPaint, paints, type Paint } from './palette.js';
+export { clipHalfPlane, polygonArea, polygonCentroid, polygonContains } from './polygon.js';
 export {
   aSeries, boolean, color, enumerated, fail, fields, list, MAX_VALUE, nullable, number, oneOf, probe, rising, shortText, show, text, unique, uniqueBy, type Check, type Fields,
 } from './read.js';

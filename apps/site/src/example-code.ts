@@ -22,9 +22,10 @@ function written(map: GeoJson | Topology | Plan): string {
     ? JSON.stringify(map)
     : `{\n  type: '${map.type}',\n  ${list}: [\n${regions.map((region) => `    ${JSON.stringify(region)},\n`).join('')}  ],\n}`;
 }
-// Two or three values on one line, such as a region's id and its value: indented like the rest, each would take a line.
-const rows = (json: string): string =>
-  json.replace(/\[\n\s+(?:"[^"]*"|-?[\d.]+)(?:,\s+(?:-?[\d.]+|null)){1,2}\s+\]/g, (row) => row.replace(/\n\s*/g, ' ').replace(/^\[ /, '[').replace(/ \]$/, ']'));
+// A row of data: a place and what is known of it, or a region's id and its values.
+const ROW = /\{\n\s+"(?:longitude|x|id)": [^{}]*\}|\[\n\s+(?:"[^"]*"|-?[\d.]+)(?:,\s+(?:-?[\d.]+|null)){1,2}\s+\]/g;
+// Each row on one line: indented like the rest, each of its values would take a line.
+const rows = (json: string): string => json.replace(ROW, (row) => row.replace(/\[\n\s*/g, '[').replace(/\n\s*\]/g, ']').replace(/\n\s*/g, ' '));
 
 export function specCode(spec: ChartSpec, images?: Record<string, string>) {
   const assets = images ? [`const images = new Map(Object.entries(${json(images)}).map(([name, dataUrl]) => [name, { dataUrl }]));`] : [];

@@ -1,10 +1,12 @@
-// Reading the series of a map: each gives its regions by their ids, and a region stands in one series at most.
+// Reading the series of a map: what every one has, which can share a map, and the rest by the reader of its type. A region
+// stands in one series of regions at most.
 import {
-  aSeries, checkStyle, color, enumerated, fail, fields, formatValue, list, MAX_NAME, MAX_VALUE, nullable, number, oneOf, readNumberFormat, shortText, show, text,
-  unique, type Check, type Fields,
+  aSeries, checkStyle, color, enumerated, fail, fields, list, MAX_NAME, oneOf, shortText, show, text, unique, type Check, type Fields,
 } from '@borrowdale/charts/internal';
 import type { SketchStyle } from '@borrowdale/core';
-import { checkValueScale, PAIR_COLORS, PAIRS, type ValueScale } from './bivariate.js';
+import { PLACE_KINDS, placeReader, type PlaceRows } from './place-series.js';
+import { REGION_KINDS, type RegionRows } from './region-series.js';
+import type { ColoredPart, Find, Kind, When } from './series-kind.js';
 import type { Region } from './shapes.js';
 import { UNMATCHED, type MapSeriesType } from './types.js';
 
@@ -24,16 +26,10 @@ interface CheckedSeriesBase {
   style: SketchStyle;
 }
 
-/** What a series says of regions, by their index in the map. One it has nothing to say of is not there. */
-type ByRegion<T> = ReadonlyMap<number, T>;
-
-/** What a series of each type says. Its `values` are those it puts on the colour axis, `undefined` for one off the axis. */
-type Rows = {
-  choropleth: { values: ByRegion<number> };
-  regions: { values: undefined; members: ReadonlySet<number> };
-  bivariate: { values: undefined; pairs: ByRegion<readonly [x: number, y: number]>; x: ValueScale; y: ValueScale; colors: readonly string[] };
-  cartogram: { values: ByRegion<number> | undefined; sizes: ByRegion<number>; title: string | undefined; format: (size: number) => string };
-};
+type Rows = RegionRows & PlaceRows;
+/** The types that show something of regions, and those that show places. */
+export type RegionSeriesType = keyof RegionRows;
+export type PlaceSeriesType = keyof PlaceRows;
 
 /** A series of type `K`, or of one of them. */
 export type SeriesOf<K extends MapSeriesType> = { [T in K]: CheckedSeriesBase & { type: T } & Rows[T] }[K];
@@ -44,107 +40,39 @@ export function seriesOf<K extends MapSeriesType>(series: readonly CheckedMapSer
   return series.filter((entry): entry is Extract<CheckedMapSeries, SeriesOf<K>> => entry.type === type);
 }
 
-/** Gives the index of the region whose id stands at `path`, or undefined for a row to leave out. */
-type Find = (path: string, id: unknown) => number | undefined;
-
-/** Reads `data`, whose rows are what `row` reads. */
-type ReadRows = <T>(row: Check<T>) => T[];
-
-const value = nullable(number(-MAX_VALUE, MAX_VALUE, 'or null'));
-const size = nullable(number(0, MAX_VALUE, 'or null'));
-
-/** What a map has to know of a type of series. */
-interface Kind<K extends MapSeriesType> {
-  /** The keys it has besides those of every series. */
-  keys: readonly string[];
-  /** The types that can stand beside it on a map. */
-  beside: readonly MapSeriesType[];
-  /** Whether it shows values, so that a region without one is drawn as such. */
-  valued: boolean;
-  /** Reads its own keys and its rows. `axis` says whether the map has a colour axis. */
-  read: (r: Fields, find: Find, rows: ReadRows, axis: boolean) => Rows[K];
-}
-
 /** Every type. A `Record`, so one added without its entry fails to compile. */
-const KINDS: { [K in MapSeriesType]: Kind<K> } = {
-  choropleth: {
-    keys: [],
-    beside: ['choropleth', 'regions'],
-    valued: true,
-    read: (_, find, rows) => ({ values: columnOf(rows(valuesOf({ value }, find)), 0) }),
-  },
-  regions: {
-    keys: [],
-    beside: ['choropleth', 'regions', 'bivariate'],
-    valued: false,
-    read: (_, find, rows) => ({ values: undefined, members: new Set(rows(find).filter((region) => region !== undefined)) }),
-  },
-  bivariate: {
-    keys: ['x', 'y', 'colors'],
-    beside: ['regions'],
-    valued: true,
-    read: (r, find, rows) => {
-      const [x, y] = [r.required('x', checkValueScale), r.required('y', checkValueScale)];
-      const colors = r.optional('colors', list(PAIRS, PAIRS, color)) ?? PAIR_COLORS;
-      const given = rows(valuesOf({ x: value, y: value }, find));
-      const second = columnOf(given, 1);
-      const pairs = new Map([...columnOf(given, 0)].flatMap(([region, across]) => {
-        const up = second.get(region);
-        return up === undefined ? [] : [[region, [across, up] as const] as const];
-      }));
-      const both = [...pairs.values()];
-      return { values: undefined, pairs, x: x(both.map(([across]) => across)), y: y(both.map(([, up]) => up)), colors };
-    },
-  },
-  cartogram: {
-    keys: ['size'],
-    // Another series would have the regions at another size.
-    beside: [],
-    valued: true,
-    read: (r, find, rows, axis) => {
-      const said = r.optional('size', fields);
-      said?.allow(['title', 'format']);
-      const title = said?.optional('title', text(MAX_NAME));
-      const format = readNumberFormat(said ?? fields('', {}));
-      // The first row says whether they have a value to be coloured by.
-      let row: ReturnType<typeof valuesOf> | undefined;
-      const given = rows((path, raw) => {
-        row ??= valuesOf(Array.isArray(raw) && raw.length > 2 ? { size, value } : { size }, find);
-        return row(path, raw);
-      });
-      // Without rows, whose data may be yet to come, a colour axis says that they will have one.
-      const colored = given[0] ? given[0][1].length > 1 : axis;
-      // With a value beside it, a tooltip has to say which of the two is the size.
-      if (given[0] && colored && title === undefined) r.required('size', fields).required('title', text(MAX_NAME));
-      return { values: colored ? columnOf(given, 1) : undefined, sizes: columnOf(given, 0), title, format: (amount) => formatValue(amount, format) };
-    },
-  },
-};
+const KINDS: { [K in MapSeriesType]: Kind<Rows[K]> } = { ...REGION_KINDS, ...PLACE_KINDS };
 const TYPES = Object.keys(KINDS) as MapSeriesType[];
 
-/** A row as read: its region, or undefined for one to leave out, and its values, `null` for none. */
-type Row = readonly [region: number | undefined, values: readonly (number | null)[]];
+const isOfRegions = (type: MapSeriesType): boolean => Object.hasOwn(REGION_KINDS, type);
+/** The series of `series` that show places, in their order. */
+export const placeSeries = (series: readonly CheckedMapSeries[]): SeriesOf<PlaceSeriesType>[] =>
+  series.filter((entry): entry is SeriesOf<PlaceSeriesType> => !isOfRegions(entry.type));
 
-/** The values in one column of `rows`, by their regions. */
-const columnOf = (rows: readonly Row[], column: number): ByRegion<number> => new Map(rows.flatMap(([region, values]) => {
-  const given = values[column] ?? undefined;
-  return region === undefined || given === undefined ? [] : [[region, given]];
-}));
-
-/** Reads a row of an id and a value for each of `columns`, by a check of its own. */
-function valuesOf(columns: Readonly<Record<string, Check<number | null>>>, find: Find): Check<Row> {
-  const [names, checks] = [Object.keys(columns), Object.values(columns)];
-  return (path, raw) => {
-    if (!Array.isArray(raw) || raw.length !== 1 + names.length) fail(path, `must be an [id, ${names.join(', ')}] array, got ${show(raw)}`);
-    return [find(`${path}[0]`, raw[0]), checks.map((check, i) => check(`${path}[${i + 1}]`, raw[i + 1]))];
-  };
-}
+const canShare = (a: MapSeriesType, b: MapSeriesType): boolean => KINDS[a].beside.includes(b) || KINDS[b].beside.includes(a);
 
 /** The first of `series` that shows values, if one does: on its map, a region without a value is drawn as such. */
 export const valuedSeries = (series: readonly CheckedMapSeries[]): CheckedMapSeries | undefined => series.find(({ type }) => KINDS[type].valued);
 
 /** The types that show values, as an error names them. */
 export const VALUED_TYPES = enumerated(TYPES.filter((type) => KINDS[type].valued), 'or');
+
+/** What a series puts on the colour axis, and what of it is coloured there: nothing for one off it. */
+export function encodingOf(series: CheckedMapSeries): { values: number[]; paints: ColoredPart } | undefined {
+  // One cast, as for the reader of a type.
+  const colors = KINDS[series.type].colors as Kind<CheckedMapSeries>['colors'];
+  return colors && series.values && { values: [...series.values.values()], paints: colors.part(series) };
+}
+
+/** The types on an axis, by `when` they are, as an error names them: those that always are, then the others with what that takes. */
+function typesOn(when: (kind: { colors: { when: When } | undefined; sizes: When | undefined }) => When | undefined): string[] {
+  const typesBy = (condition: string): MapSeriesType[] => TYPES.filter((type) => when(KINDS[type]) === condition);
+  const conditions = new Set(TYPES.flatMap((type) => when(KINDS[type]) ?? []));
+  conditions.delete('always');
+  return [...typesBy('always'), ...[...conditions].map((condition) => `or ${enumerated(typesBy(condition), 'or')} ${condition}`)];
+}
+export const COLORED_TYPES = typesOn(({ colors }) => colors?.when);
+export const SIZED_TYPES = typesOn(({ sizes }) => sizes);
 
 /** An id as text: a file that numbers its regions gives `1`, and a table of values may give `'1'`. */
 const id: Check<string> = (path, raw) => {
@@ -163,22 +91,30 @@ export function checkMapSeries(r: Fields, regions: readonly Region[], globe: boo
     rows += count;
     if (rows > MAX_ROWS) fail('series', `hold at least ${rows} rows in all, more than ${MAX_ROWS}`);
   };
+  const needIds = (): void => {
+    if (known.size === 0) fail('map', `has no region with an id for its series to name: ${globe ? 'say in key which property holds it' : 'give its regions an id'}`);
+  };
+  const placesBy = placeReader(regions, globe);
   const above: { path: string; type: MapSeriesType }[] = [];
   const series = r.optional('series', list(1, MAX_SERIES, (path, raw): CheckedMapSeries => {
     const s = fields(path, raw);
     const type = s.required('type', oneOf(TYPES));
     // Told before anything else about it: no other correction would let it stand there.
-    const other = above.find((entry) => !KINDS[type].beside.includes(entry.type));
+    const other = above.find((entry) => !canShare(type, entry.type));
     if (other) fail(path, `is ${aSeries(type)}, which cannot share a map with ${other.path}, ${aSeries(other.type)}`);
     above.push({ path, type });
     s.allow(['type', 'name', 'data', 'unmatched', 'color', 'style', ...KINDS[type].keys]);
     const leaveOut = s.optional('unmatched', oneOf(UNMATCHED)) === 'leave-out';
-    const find: Find = (at, given) => {
+    const match: Find = (at, given) => {
       const name = id(at, given);
-      const region = known.get(name);
-      if (region === undefined) return leaveOut ? undefined : failUnmatched(at, name, regions);
+      needIds();
+      return known.get(name) ?? (leaveOut ? undefined : failUnmatched(at, name, regions));
+    };
+    const find: Find = (at, given) => {
+      const region = match(at, given);
+      if (region === undefined) return undefined;
       const before = taken.get(region);
-      if (before !== undefined) fail(at, `is ${show(name)}, as ${before} is: a region takes one row`);
+      if (before !== undefined) fail(at, `is ${show(regions[region]!.id)}, as ${before} is: a region takes one row`);
       taken.set(region, at);
       return region;
     };
@@ -188,14 +124,34 @@ export function checkMapSeries(r: Fields, regions: readonly Region[], globe: boo
       color: s.optional('color', color),
       style: s.optional('style', checkStyle) ?? {},
     };
-    if (base.style.stroke !== undefined) fail(`${path}.style.stroke`, 'is not allowed: outlines are drawn in the style of the map');
-    if (known.size === 0) fail('map', `has no region with an id for its series to name: ${globe ? 'say in key which property holds it' : 'give its regions an id'}`);
+    if (isOfRegions(type)) {
+      if (base.style.stroke !== undefined) fail(`${path}.style.stroke`, 'is not allowed: outlines are drawn in the style of the map');
+      needIds();
+    }
+    const reader = { find, place: placesBy(match), rows: <T>(row: Check<T>) => s.required('data', list(0, MAX_ROWS, row, reserve)), axis: r.has('colorAxis') };
     // One cast: the reader of `type` gives the rows of that type, which TypeScript cannot follow through a lookup by a union key.
-    return { type, ...base, ...KINDS[type].read(s, find, (row) => s.required('data', list(0, MAX_ROWS, row, reserve)), r.has('colorAxis')) } as CheckedMapSeries;
+    return { type, ...base, ...KINDS[type].read(s, reader) } as CheckedMapSeries;
   })) ?? [];
   unique(series.map(({ name }) => name), (i) => `series[${i}].name`);
-  return series;
+  return withoutSpare(series);
 }
+
+/**
+ * `series` as they are, but for those without a place, whose data may be yet to come. A colour axis says that these will
+ * have values, but not where it serves another type, nor of one with a colour of its own.
+ */
+function withoutSpare(series: readonly CheckedMapSeries[]): CheckedMapSeries[] {
+  const colored = series.filter((entry) => encodingOf(entry) !== undefined);
+  const first = colored.find((entry) => !isEmpty(entry)) ?? colored.find((entry) => !hasColor(entry)) ?? colored[0];
+  const isSpare = (entry: CheckedMapSeries): boolean => first !== undefined && entry !== first && (entry.type !== first.type || hasColor(entry));
+  return series.map((entry) => (isEmpty(entry) && isSpare(entry) ? { ...entry, values: undefined } : entry));
+}
+
+/** Whether a series has a colour of its own for what the colour axis would colour. */
+const hasColor = (entry: CheckedMapSeries): boolean =>
+  entry.color !== undefined || entry.style.fill !== undefined || (encodingOf(entry)?.paints === 'stroke' && entry.style.stroke !== undefined);
+
+const isEmpty = (entry: CheckedMapSeries): entry is SeriesOf<PlaceSeriesType> => placeSeries([entry]).some(({ places }) => places.length === 0);
 
 function failUnmatched(path: string, given: string, regions: readonly Region[]): never {
   const named = regions.find((region) => region.name === given && region.id !== undefined);

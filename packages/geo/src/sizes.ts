@@ -1,10 +1,9 @@
 // Regions as large as a value says: each is shrunk where it lies, until its area stands in proportion to its size. The
 // densest one to be seen, with the most to show for its area, keeps its own, so that none grows over its neighbours.
-import { polygonArea, polygonContains } from '@borrowdale/charts/internal';
+import { polygonArea, polygonContains, Steps } from '@borrowdale/charts/internal';
 import type { Point } from '@borrowdale/core';
-import { centreOf, extentOf, gridOver, insideOf, isWithin, nearestFirst, type Rings } from './rings.js';
+import { centreOf, extentOf, gridOver, insideOf, isWithin, largestOf, nearestFirst, type Rings } from './rings.js';
 import type { Frame } from './shapes.js';
-import { Tried } from './tried.js';
 
 // The least area that sets how large the others are, in square units: one of half a unit across cannot be seen, and
 // would leave next to nothing of the rest.
@@ -43,7 +42,7 @@ interface Piece {
  * in that part, so that it does not stand empty. One out of view stays as it is, and so out of view.
  */
 export function resized<K>(regions: ReadonlyMap<K, Sized>, cut: Cut): Map<K, Rings[]> {
-  const tried = new Tried(MOST_TRIED, 'to tell which outlines lie inside others');
+  const tried = new Steps(MOST_TRIED, 'edges tried to tell which outlines lie inside others');
   const flat = [...regions].map(([key, { areas, size }]) => {
     const pieces = areas.flatMap((area) => piecesOf(area, tried));
     // Outlines that cross can seem to have more hole than area.
@@ -70,7 +69,7 @@ interface Outline {
 }
 
 /** The outlines of an area apart, each with what lies inside it. `tried` counts the edges that takes. */
-function piecesOf(area: Rings, tried: Tried): Piece[] {
+function piecesOf(area: Rings, tried: Steps): Piece[] {
   // From left to right, so that a ring is held against those alone that reach as far. One round it comes before it: it
   // starts as far left or farther, and is larger.
   const outlines = area.filter((ring) => ring.length > 2).map((ring): Outline => ({ ring, box: extentOf([ring]), area: Math.abs(polygonArea(ring)) }))
@@ -81,9 +80,9 @@ function piecesOf(area: Rings, tried: Tried): Piece[] {
     const { ring, box } = outline;
     open = open.filter((other) => other.box.right >= box.left);
     // None on its edge will do, which it can share with an outline round it or beside it.
-    const place = insideOf(ring, box);
+    const place = insideOf([ring], box);
     const near = open.filter((other) => other.box.top <= place[1] && place[1] <= other.box.bottom);
-    tried.add(open.length + near.reduce((sum, other) => sum + other.ring.length, 0));
+    tried.take(open.length + near.reduce((sum, other) => sum + other.ring.length, 0));
     const round = near.filter((other) => polygonContains(other.ring, place));
     const size = round.length % 2 === 0 ? outline.area : -outline.area;
     const outermost = round[0] && pieces.get(round[0]);
@@ -109,8 +108,7 @@ function shrunk(rings: Rings, seen: Rings, scale: number, steps: number): Rings 
  * point of a grid inside it that keeps the most, the nearest to the centre first.
  */
 function pointFor(outline: readonly Point[], seen: Rings, scale: number, steps: number): Point {
-  // Each measured once: the edge of the drawing can cut one outline into thousands.
-  const [largest] = seen.map((ring) => [ring, Math.abs(polygonArea(ring))] as const).reduce((a, b) => (b[1] > a[1] ? b : a));
+  const largest = largestOf(seen, (ring) => ring);
   const centre = centreOf(largest, extentOf([largest]));
   const around = seen.map((ring) => some(ring, MOST_PLACES));
   const probes = some(outline, PROBES);

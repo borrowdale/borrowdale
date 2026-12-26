@@ -30,7 +30,7 @@ const FOUR = mapOf(...['p', 'q', 'r', 's'].map((id, i) => square(id, undefined, 
 describe('the series of a map', () => {
   it.each([
     ['no series', [], {}, 'series must have 1 to 100 entries, got 0'],
-    ['a type no map has', [{ ...ONE, type: 'bar' }], {}, 'series[0].type must be one of choropleth, regions, bivariate, cartogram, got "bar"'],
+    ['a type no map has', [{ ...ONE, type: 'bar' }], {}, 'series[0].type must be one of choropleth, regions, bivariate, cartogram, points, bubble, spike, got "bar"'],
     ['a series without a name', [{ ...ONE, name: undefined }], {}, 'series[0].name is missing'],
     ['a name longer than one can be', [{ ...ONE, name: 'x'.repeat(101) }], {}, 'series[0].name must be a string of at most 100 characters'],
     ['a name with a character SVG cannot hold', [{ ...ONE, name: 'a\u0001b' }], {}, 'series[0].name is not valid'],
@@ -120,7 +120,7 @@ describe('the series of a map', () => {
 
 describe('the colours of a map', () => {
   it.each([
-    ['a colour axis with nothing to colour', [group(['a'])], { colorAxis: { type: 'linear' } }, 'colorAxis needs a series coloured by value: choropleth, cartogram with a value in its rows'],
+    ['a colour axis with nothing to colour', [group(['a'])], { colorAxis: { type: 'linear' } }, 'colorAxis needs a series coloured by value: choropleth, or cartogram, points, bubble or spike with a value in its rows'],
     ['a colour of the land', [ONE], { color: '#ff0000' }, 'color is not allowed: series[0] colours the regions by value, and one with no value is grey'],
     ['a fill of the map', [group(['c']), ONE], { style: { fill: '#ff0000' } }, 'style.fill is not allowed: series[1] is coloured by value, through the colour axis'],
     ['a fill of the series', [{ ...ONE, style: { fill: '#ff0000' } }], {}, 'series[0].style.fill is not allowed: the colour axis colours it by value'],

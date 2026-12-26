@@ -4,12 +4,24 @@ import { LabelRoom, takeRoom } from '../src/label-room.js';
 
 // A label placed from (100, 100) to (140, 112), in a room with lines 12 tall.
 const PLACED: Rect = { left: 100, top: 100, right: 140, bottom: 112 };
+// In the cell to the left of that of PLACED, and in the same cells as PLACED.
+const BESIDE: Rect = { ...PLACED, left: 20, right: 50 };
+const BELOW: Rect = { ...PLACED, top: 120, bottom: 126 };
 
 /** A room holding PLACED. */
 function roomWithPlaced(): LabelRoom {
   const room = new LabelRoom(12);
   room.add(PLACED);
   return room;
+}
+
+/** How many boxes a new one is checked against in a room that holds `placed`, as the room tells its caller. */
+function checksFor(placed: readonly Rect[], box: Rect): number[] {
+  const counts: number[] = [];
+  const room = new LabelRoom(12, (boxes) => { counts.push(boxes); });
+  for (const one of placed) room.add(one);
+  room.clear(box);
+  return counts;
 }
 
 describe('the room labels take', () => {
@@ -31,6 +43,15 @@ describe('the room labels take', () => {
 
     expect(room.clear({ left: 0, top: 0, right: 20, bottom: 30 })).toBe(true);
   });
+});
+
+it.each<[what: string, placed: Rect[], box: Rect, checks: number]>([
+  ['one in the cell of the first', [PLACED, BESIDE], { left: 66, top: 100, right: 99, bottom: 112 }, 1],
+  ['one in the cell of the second', [PLACED, BESIDE], { left: 21, top: 100, right: 40, bottom: 112 }, 1],
+  ['one in a cell of both that crosses neither', [PLACED, BELOW], { left: 66, top: 100, right: 99, bottom: 112 }, 2],
+  ['one that crosses the first of both', [PLACED, BELOW], { left: 110, top: 100, right: 120, bottom: 112 }, 1],
+])('tells a caller that asks how many boxes it checks %s against', (_, placed, box, checks) => {
+  expect(checksFor(placed, box)).toEqual([checks]);
 });
 
 const PLOT = { left: 0, top: 0, right: 100, bottom: 50 };

@@ -49,7 +49,9 @@ export interface Projected {
   path(path: Path): Lines;
   /** The edge of the globe as projected: a ring, clipped to the frame. A plan has none. */
   outline(): Lines;
-  /** Where a place is drawn, or undefined when it is out of view. Nothing draws single places yet: the tests ask. */
+  /** How far the globe or the plan reaches inside the frame. */
+  ground(): Frame;
+  /** Where a place is drawn, or undefined when it is out of view. */
   at(place: LonLat): Point | undefined;
 }
 
@@ -90,6 +92,8 @@ export function projectInto(view: View, fit: Fit, frame: Frame, room: Frame, add
     cut: (given) => rings(cut(given)),
     path: (given) => path(given).map((line) => distinct(line, false)).filter((line) => line.length > 1),
     outline: () => rings(outline()),
+    // What was fitted lies on the globe and in the frame: of a ring round all of the globe some is always left.
+    ground: () => extentOf(rings(outline())),
     at,
   };
 }
@@ -108,7 +112,7 @@ export function placementOf(extent: Frame, room: Frame): Placement {
  * The globe drawn at a placement, and cut to a frame, with every point the clipping gives: some come twice, and
  * some rings and lines have no size.
  */
-function drawn({ type, rotate, parallels }: View, { scale, x, y }: Placement, frame: Frame, added: Added): Projected {
+function drawn({ type, rotate, parallels }: View, { scale, x, y }: Placement, frame: Frame, added: Added): Omit<Projected, 'ground'> {
   const { forward, clip, reach } = PROJECTIONS[type];
   const turn = rotation(rotate[0] * RADIANS, rotate[1] * RADIANS, rotate[2] * RADIANS);
   const tilt = rotate[1] !== 0 || rotate[2] !== 0;
@@ -159,7 +163,7 @@ function drawn({ type, rotate, parallels }: View, { scale, x, y }: Placement, fr
 }
 
 /** What is to fill the room, on the trial map. */
-function fitted(trial: Projected, fit: Fit): Lines {
+function fitted(trial: Pick<Projected, 'area' | 'path' | 'outline'>, fit: Fit): Lines {
   if (fit.kind === 'areas') return fit.areas.flatMap((area) => trial.area(area));
   // A box round all of the globe has the same line for its west edge and its east edge, and no other edge.
   if (fit.kind === 'sphere' || (fit.east - fit.west === 360 && fit.north - fit.south === 180)) return trial.outline();

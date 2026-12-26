@@ -10,7 +10,8 @@ import { fail } from './read.js';
 import { markerNode } from './symbols.js';
 import type { ChartNode, LegendPosition, Marker } from './types.js';
 
-const SWATCH = 10;
+/** How wide and how high a swatch is, and the room that the mark beside a name has. */
+export const SWATCH = 10;
 const SWATCH_GAP = 4;
 const ENTRY_SPACING = 14;
 const ROW_GAP = 4;

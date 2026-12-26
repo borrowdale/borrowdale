@@ -252,7 +252,7 @@ describe('a series of sizes', () => {
     ['an unknown key of the size', [sizes(ALL, { size: { unit: 'km' } })], {}, 'series[0].size has an unknown key, "unit"'],
     ['another series beside it', [sizes(ALL.slice(0, 1)), { type: 'regions', name: 'G', data: [2] }], {}, 'series[1] is a regions series, which cannot share a map with series[0], a cartogram series'],
     ['itself beside another series', [{ type: 'regions', name: 'G', data: [2] }, sizes(ALL.slice(0, 1))], {}, 'series[1] is a cartogram series, which cannot share a map with series[0], a regions series'],
-    ['a colour axis without values', [sizes(ALL)], { colorAxis: BLACK_TO_WHITE }, 'colorAxis needs a series coloured by value: choropleth, cartogram with a value in its rows'],
+    ['a colour axis without values', [sizes(ALL)], { colorAxis: BLACK_TO_WHITE }, 'colorAxis needs a series coloured by value: choropleth, or cartogram, points, bubble or spike with a value in its rows'],
     ['a colour beside values', [sizes([['a', 1, 5]], { size: { title: 'S' }, color: '#ff0000' })], {}, 'series[0].color is not allowed: the colour axis colours it by value'],
     ['a colour of the land', [sizes(ALL)], { color: '#ff0000' }, 'color is not allowed: series[0] leaves the land blank'],
     ['a stroke of its own', [sizes(ALL, { style: { stroke: '#ff0000' } })], {}, 'series[0].style.stroke is not allowed: outlines are drawn in the style of the map'],

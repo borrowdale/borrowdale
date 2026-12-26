@@ -1,15 +1,16 @@
 // Reading a map's spec: every field checked once, with its defaults, into what the layout draws from.
 import {
-  BASE_KEYS, boolean, color, enumerated, fail, fields, number, oneOf, readChartBase, sharedColors, shortText, show,
+  aSeries, BASE_KEYS, boolean, color, enumerated, fail, fields, number, oneOf, readChartBase, sharedColors, shortText, show,
   type Check, type CheckedChartBase, type Fields,
 } from '@borrowdale/charts/internal';
 import type { Font } from '@borrowdale/text';
 import type { Added } from './added.js';
-import { checkMapSeries, seriesOf, VALUED_TYPES, valuedSeries, type CheckedMapSeries } from './map-series.js';
+import { checkMapSeries, COLORED_TYPES, encodingOf, seriesOf, VALUED_TYPES, valuedSeries, type CheckedMapSeries } from './map-series.js';
 import { formatOf, readMap } from './map-source.js';
 import { PROJECTION_TYPES, PROJECTIONS } from './projections.js';
 import type { Fit, View } from './projection.js';
 import type { Region } from './shapes.js';
+import { checkSizeAxis, type CheckedSizeAxis } from './size-axis.js';
 import { wound } from './winding.js';
 import { BORDERS, LABELS, type MapBorders, type MapLabels, type MapSpec } from './types.js';
 
@@ -37,6 +38,8 @@ export interface CheckedMap extends CheckedChartBase {
   borders: MapBorders;
   land: string;
   series: readonly CheckedMapSeries[];
+  /** The scale of the sizes of places, `undefined` for a map without. */
+  sizes: CheckedSizeAxis | undefined;
   labels: MapLabels;
 }
 
@@ -85,7 +88,8 @@ const checkGraticule: Check<readonly [number, number] | undefined> = (path, raw)
 };
 
 const KEYS = [
-  ...BASE_KEYS, 'map', 'object', 'key', 'nameKey', 'projection', 'fit', 'borders', 'sphere', 'graticule', 'color', 'series', 'colorAxis', 'labels',
+  ...BASE_KEYS, 'map', 'object', 'key', 'nameKey', 'projection', 'fit', 'borders', 'sphere', 'graticule', 'color', 'series', 'colorAxis',
+  'sizeAxis', 'labels',
 ];
 
 /** The region with its rings turned the way the projections read them: files wind them either way. */
@@ -160,14 +164,24 @@ export function checkMap(spec: MapSpec, font: Font, added: Added): CheckedMap {
     borders,
     land: land ?? LAND,
     series,
+    sizes: checkSizeAxis(r, series, Math.min(base.width, base.height)),
     labels,
   };
 }
 
 /** The colours of a map's values, or `undefined` for a map with none on a colour axis. */
 function colorsOf(r: Fields, base: CheckedChartBase, land: string | undefined, series: readonly CheckedMapSeries[]): CheckedChartBase['color'] {
-  const encoded = series.flatMap(({ path, style, color: own, values }) => (
-    values ? [{ path, style, color: own, values: [...values.values()], defaults: { scale: 'sequential' as const }, paints: 'fill' as const }] : []));
+  const encoded = series.flatMap((entry) => {
+    const { path, type, style, color: own } = entry;
+    const encoding = encodingOf(entry);
+    return encoding ? [{ path, type, style, color: own, defaults: { scale: 'sequential' as const }, ...encoding }] : [];
+  });
+  // Values of two types are of two kinds, which one scale would show as one: of countries and of the cities in them.
+  const [first] = encoded;
+  const other = first && encoded.find(({ type }) => type !== first.type);
+  if (first && other) {
+    fail(other.path, `is ${aSeries(other.type)}, which cannot be on the colour axis beside ${first.path}, ${aSeries(first.type)}: the axis serves one type of series at a time`);
+  }
   const valued = valuedSeries(series);
   if (land !== undefined && valued) {
     fail('color', `is not allowed: ${valued.path} ${valued.type === 'cartogram' ? 'leaves the land blank' : 'colours the regions by value, and one with no value is grey'}`);
@@ -178,5 +192,5 @@ function colorsOf(r: Fields, base: CheckedChartBase, land: string | undefined, s
     if (style.fill !== undefined) fail(`${path}.style.fill`, 'is not allowed: its two values colour it');
     if (own !== undefined) fail(`${path}.color`, 'is not allowed: its two values colour it');
   }
-  return sharedColors(r, base.style, encoded, ['choropleth', 'cartogram with a value in its rows']);
+  return sharedColors(r, base.style, encoded, COLORED_TYPES);
 }

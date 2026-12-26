@@ -1,5 +1,5 @@
 // Rings on the drawing: the box round them, their middle, and what lies inside them.
-import { polygonCentroid, polygonContains } from '@borrowdale/charts/internal';
+import { polygonArea, polygonCentroid, polygonContains } from '@borrowdale/charts/internal';
 import type { Point } from '@borrowdale/core';
 import type { Frame } from './shapes.js';
 
@@ -27,6 +27,11 @@ export function centreOf(ring: readonly Point[], { left, top, right, bottom }: F
   return x >= left && x <= right && y >= top && y <= bottom ? [x, y] : [(left + right) / 2, (top + bottom) / 2];
 }
 
+/** The one of `items` whose ring is the largest, the first of those as large. Each is measured once: a map can cut one outline into thousands. */
+export function largestOf<T>(items: readonly T[], ringOf: (item: T) => readonly Point[]): T {
+  return items.map((item) => [item, Math.abs(polygonArea(ringOf(item)))] as const).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+
 /** How far across the edges of a ring lie where they cross a height, as `polygonContains` tells it. */
 function crossingsAt(ring: readonly Point[], y: number): number[] {
   const crossings: number[] = [];
@@ -42,12 +47,12 @@ function crossingsAt(ring: readonly Point[], y: number): number[] {
 // nothing wide, as where a line runs out of it and back.
 const ACROSS = [1 / 2, 1 / 4, 3 / 4];
 
-/** A place well inside a ring of so much height, clear of its edge: the middle of the widest stretch on those lines. */
-export function insideOf(ring: readonly Point[], { top, bottom }: Frame): Point {
-  let [place, widest]: [Point, number] = [ring[0]!, 0];
+/** A place well inside `rings` and in none of their holes: the middle of the widest stretch across them, on a few lines between their `top` and `bottom`. */
+export function insideOf(rings: Rings, { top, bottom }: Frame): Point {
+  let [place, widest]: [Point, number] = [rings[0]![0]!, 0];
   for (const share of ACROSS) {
     const y = top + share * (bottom - top);
-    const edges = crossingsAt(ring, y).sort((a, b) => a - b);
+    const edges = rings.flatMap((ring) => crossingsAt(ring, y)).sort((a, b) => a - b);
     for (let i = 1; i < edges.length; i += 2) {
       const width = edges[i]! - edges[i - 1]!;
       if (width > widest) [place, widest] = [[edges[i - 1]! + width / 2, y], width];

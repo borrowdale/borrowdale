@@ -17,6 +17,10 @@ export const near = (numbers: readonly number[], digits: number): number[] => nu
 /** The tooltips of a layout's marks, in the order they are drawn. */
 export const titles = (layout: ChartLayout): string[] => layout.nodes.flatMap((node) => (node.kind === 'mark' ? [node.title] : []));
 
+/** The shapes of the marks whose tooltip is `title`. */
+export const shapesOf = (layout: ChartLayout, title: string): SketchNode['sketch'][] =>
+  shapes({ ...layout, nodes: layout.nodes.filter((node) => node.kind === 'mark' && node.title === title) });
+
 /** Every shape of a layout, those inside marks included. */
 export const shapes = (layout: ChartLayout): SketchNode['sketch'][] =>
   layout.nodes.flatMap((node) => (node.kind === 'mark' ? node.nodes : [node])).flatMap((node) => (node.kind === 'sketch' ? [node.sketch] : []));
@@ -64,6 +68,15 @@ export const written = (layout: ChartLayout) =>
 /** The texts written on the regions of a layout. */
 export const textsOn = (layout: ChartLayout) => written(layout).map(({ text }) => text);
 
+/** What is written outside the marks of a layout, each text with its box. */
+export const besides = (layout: ChartLayout) => layout.nodes.flatMap((node) => (node.kind === 'text' ? [{ text: node.text.text, ...textBounds(node.text) }] : []));
+
+/** What is written outside the marks of a layout. */
+export const wordsBeside = (layout: ChartLayout): string[] => besides(layout).map(({ text }) => text);
+
+/** How many white plates a layout puts under names outside its marks. */
+export const platesOf = (layout: ChartLayout): number => layout.nodes.filter((node) => node.kind === 'sketch' && node.sketch.paths[0]!.fill === '#ffffff').length;
+
 /** What a layout draws before its regions: its legend and what closes the seams, on a map without a title and a graticule. */
 const beforeRegions = (layout: ChartLayout): Node[] => layout.nodes.slice(0, layout.nodes.findIndex((node) => node.kind === 'mark'));
 
@@ -78,5 +91,7 @@ function edgesOf(text: TextLayout) {
 
 /** Each text of a legend, and how far it reaches. */
 export const legendTexts = (layout: ChartLayout) => beforeRegions(layout).flatMap((node) => (node.kind === 'text' ? [edgesOf(node.text)] : []));
+/** What a legend says, in the order it is drawn. */
+export const legendWords = (layout: ChartLayout): string[] => legendTexts(layout).map(({ text }) => text);
 /** How far some texts of a legend reach, each by what it says. */
 export const legendTextsOf = (layout: ChartLayout, ...texts: string[]) => texts.map((text) => legendTexts(layout).find((found) => found.text === text)!);

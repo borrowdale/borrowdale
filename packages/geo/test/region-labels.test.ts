@@ -49,7 +49,7 @@ const bowTie = (...ring: Point[]) => mapOf({ type: 'Feature', id: 's', propertie
 const newDrawing = () => new Drawing({ seed: '1', font: excalifont, fontSize: 12, style: {} });
 /** The middle of a name on an area of the drawing, on which others are drawn later. */
 const middleOn = (area: Rings, ...later: Rings[]) =>
-  regionLabel(newDrawing(), [area], 'Name', WHITE, [], coversOf([[area], ...later.map((one) => [one])])(0)).flatMap((node) => (node.kind === 'text' ? [node.text.pivot] : []));
+  regionLabel(newDrawing(), [area], 'Name', WHITE, [], coversOf([[area], ...later.map((one) => [one])])(0))?.nodes.flatMap((node) => (node.kind === 'text' ? [node.text.pivot] : []));
 // A ring that runs to and fro along one line, from corner to corner of its box: nothing is inside it, and every row of
 // places tried has some left that no edge reaches.
 const SLANTED = Array.from({ length: 1000 }, (_, i): Point => (i % 2 ? [i / 100, 1000 - i / 100] : [1000 - i / 100, i / 100]));
@@ -58,7 +58,7 @@ function readsOfEach(ring: Point[]): number {
   let reads = 0;
   const counting = <T extends object>(list: T): T => new Proxy(list, { get: (whole, key) => { reads += /^\d+$/.test(String(key)) ? 1 : 0; return Reflect.get(whole, key); } });
   const label = regionLabel(newDrawing(), [[counting(ring.map(counting))]], 'Name', undefined, []);
-  return label.length === 0 ? reads / ring.length : NaN;
+  return label === undefined ? reads / ring.length : NaN;
 }
 
 describe('names on regions', () => {
