@@ -6,7 +6,7 @@ export { MAX_NAME, readNumberFormat } from './check-axis.js';
 export { checkColorAxis, sharedColors } from './color-axis.js';
 export { classOf, colorAxisOf, colorScaleOf, inkOn, interpolate, isHex, type CheckedColorAxis, type ColorScale } from './color-scale.js';
 export { ringsPath } from './curves.js';
-export { CENTRED, Drawing, START, type Extent, type SeedKey, type SketchNode } from './drawing.js';
+export { CENTRED, Drawing, START, Steps, type Extent, type SeedKey, type SketchNode } from './drawing.js';
 export { assertRoom } from './frame.js';
 export { boxAt } from './label-room.js';
 export { colorItem, namedItem, noValueItem, placeLegend, swatchBox, swatchHatching, type LegendItem, type PlacedLegend } from './legend.js';

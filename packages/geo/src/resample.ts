@@ -45,7 +45,7 @@ export function resample(project: (place: Place) => Point, places: readonly Plac
     const long = dot(from.vector, to.vector) < COS_MIN_DISTANCE;
     if (!(far || uneven || long)) return;
     between(from, middle, depth - 1);
-    added.add(1);
+    added.take(1);
     points.push(middle.point);
     between(middle, to, depth - 1);
   }

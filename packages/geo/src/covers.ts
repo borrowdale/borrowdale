@@ -1,10 +1,10 @@
 // What lies on the regions of a map: those as large as their size can reach over one another, and a label has to keep
 // clear of all that is drawn after its own region.
+import { Steps } from '@borrowdale/charts/internal';
 import type { Point } from '@borrowdale/core';
 import { reachesInto } from './clip-rectangle.js';
 import { extentOf, isWithin, type Rings } from './rings.js';
 import type { Frame } from './shapes.js';
-import { Tried } from './tried.js';
 
 // The most edges tried to find room for the labels of a map. One that passes a box at a slant takes many times the work of
 // one beyond its sides: together they are a second or two of work at most.
@@ -15,7 +15,7 @@ export type Covered = (extent: Frame) => (box: Frame) => boolean;
 
 /** For each region, by its place in the order they are drawn, what covers it. `drawn` holds the areas of each in that order. */
 export function coversOf(drawn: readonly (readonly Rings[])[]): (nth: number) => Covered {
-  const tried = new Tried(MOST_TRIED, 'to find room for labels');
+  const tried = new Steps(MOST_TRIED, 'edges tried to find room for labels');
   const all = drawn.flatMap((areas, nth) => areas.map((rings) => ({ nth, rings, box: extentOf(rings), edges: rings.reduce((sum, ring) => sum + ring.length, 0) })));
   return (nth) => (extent) => {
     const near = all.filter((area) => area.nth > nth && meet(area.box, extent));
@@ -23,9 +23,9 @@ export function coversOf(drawn: readonly (readonly Rings[])[]): (nth: number) =>
       const middle: Point = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
       return near.some((area) => {
         // Looking at its box is work too, where thousands are near.
-        tried.add(1);
+        tried.take(1);
         if (!meet(area.box, box)) return false;
-        tried.add(area.edges);
+        tried.take(area.edges);
         return area.rings.some((ring) => reaches(ring, box)) || isWithin(area.rings, middle);
       });
     };

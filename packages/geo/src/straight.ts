@@ -38,7 +38,7 @@ function between(a: LonLat, b: LonLat, added: Added, step: number): LonLat[] {
   const stepsOf = (degrees: number): number => Math.max(1, Math.ceil(degrees / step - ROUNDING));
   // From pole to pole every meridian is as short, so the edge needs a place on its own.
   const steps = span === 0 ? (Math.abs(rise) === 180 ? 2 : 1) : Math.max(stepsOf(span), stepsOf(Math.abs(rise)));
-  added.add(steps - 1);
+  added.take(steps - 1);
   const places: LonLat[] = [];
   for (let i = 1; i < steps; i++) {
     const longitude = from[0] + (span * i) / steps;
