@@ -27,6 +27,17 @@ export function centreOf(ring: readonly Point[], { left, top, right, bottom }: F
   return x >= left && x <= right && y >= top && y <= bottom ? [x, y] : [(left + right) / 2, (top + bottom) / 2];
 }
 
+/** How far across the edges of a ring lie where they cross a height, as `polygonContains` tells it. */
+function crossingsAt(ring: readonly Point[], y: number): number[] {
+  const crossings: number[] = [];
+  let [x0, y0] = ring.at(-1)!;
+  for (const [x1, y1] of ring) {
+    if (y1 > y !== y0 > y) crossings.push(((x0 - x1) * (y - y1)) / (y0 - y1) + x1);
+    [x0, y0] = [x1, y1];
+  }
+  return crossings;
+}
+
 // Where the lines run that `insideOf` tries across a ring, as shares of its height. At one alone a ring can be next to
 // nothing wide, as where a line runs out of it and back.
 const ACROSS = [1 / 2, 1 / 4, 3 / 4];
@@ -36,13 +47,7 @@ export function insideOf(ring: readonly Point[], { top, bottom }: Frame): Point 
   let [place, widest]: [Point, number] = [ring[0]!, 0];
   for (const share of ACROSS) {
     const y = top + share * (bottom - top);
-    const edges: number[] = [];
-    let [x0, y0] = ring.at(-1)!;
-    for (const [x1, y1] of ring) {
-      if (y1 > y !== y0 > y) edges.push(((x0 - x1) * (y - y1)) / (y0 - y1) + x1);
-      [x0, y0] = [x1, y1];
-    }
-    edges.sort((a, b) => a - b);
+    const edges = crossingsAt(ring, y).sort((a, b) => a - b);
     for (let i = 1; i < edges.length; i += 2) {
       const width = edges[i]! - edges[i - 1]!;
       if (width > widest) [place, widest] = [[edges[i - 1]! + width / 2, y], width];
@@ -51,11 +56,17 @@ export function insideOf(ring: readonly Point[], { top, bottom }: Frame): Point 
   return place;
 }
 
+/**
+ * The numbers that divide the way from one number to another into so many equal steps, those two left out. Worked out in
+ * another order they can differ in the last digit, and that decides which of two places as near the centre a label takes.
+ */
+export const stepsBetween = (from: number, to: number, steps: number): number[] => Array.from({ length: steps - 1 }, (_, i) => from + ((1 + i) * (to - from)) / steps);
+
 /** The places of a grid of so many steps across a box and down it, row by row, none of them on its edge. */
-export const gridOver = ({ left, top, right, bottom }: Frame, steps: number): Point[] =>
-  Array.from({ length: (steps - 1) * (steps - 1) }, (_, i) => [
-    left + ((1 + (i % (steps - 1))) * (right - left)) / steps, top + ((1 + Math.floor(i / (steps - 1))) * (bottom - top)) / steps,
-  ]);
+export function gridOver({ left, top, right, bottom }: Frame, steps: number): Point[] {
+  const xs = stepsBetween(left, right, steps);
+  return stepsBetween(top, bottom, steps).flatMap((y) => xs.map((x): Point => [x, y]));
+}
 
 /** `places` from the nearest to `centre` to the farthest, those as far away as each other in the order given. */
 export function nearestFirst(places: readonly Point[], centre: Point): Point[] {
@@ -65,3 +76,13 @@ export function nearestFirst(places: readonly Point[], centre: Point): Point[] {
 
 /** Whether `place` is in an area. */
 export const isWithin = (rings: Rings, place: Point): boolean => rings.filter((ring) => polygonContains(ring, place)).length % 2 === 1;
+
+/** Whether places at one height are in an area, by how far across they lie: `isWithin` for many, in one pass over its edges. */
+export function withinAt(rings: Rings, y: number): (x: number) => boolean {
+  const crossings = rings.flatMap((ring) => crossingsAt(ring, y));
+  return (x) => {
+    let inside = false;
+    for (const crossing of crossings) if (x < crossing) inside = !inside;
+    return inside;
+  };
+}

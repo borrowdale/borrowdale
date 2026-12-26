@@ -1,10 +1,9 @@
 // Writing on a region: where its name or its value fits inside it, clear of its borders and of the holes in it.
 import { boxAt, CENTRED, inkOn, isHex, polygonArea, type ChartNode, type Drawing, type Extent, type SeedKey } from '@borrowdale/charts/internal';
 import type { Point } from '@borrowdale/core';
-import { visiblePart } from './clip-rectangle.js';
 import type { Covered } from './covers.js';
-import { centreOf, extentOf, gridOver, isWithin, nearestFirst, type Rings } from './rings.js';
-import type { Frame } from './shapes.js';
+import { clearPlaces } from './places.js';
+import { centreOf, extentOf, nearestFirst, stepsBetween, type Rings } from './rings.js';
 
 // The room kept between a text and the borders round it.
 const CLEAR = 2;
@@ -37,21 +36,8 @@ function spotIn(areas: readonly Rings[], room: Extent, covered?: Covered): Point
   if (right - left < room.left + room.right || bottom - top < room.up + room.down) return undefined;
   const centre = centreOf(ring, extent);
   const isCovered = covered?.(extent);
-  const free = (place: Point): boolean => {
-    const box = boxAt(room, place[0], place[1]);
-    return !area.some((points) => reaches(points, box)) && isWithin(area, place) && !isCovered?.(box);
-  };
-  return free(centre) ? centre : nearestFirst(gridOver(extent, STEPS), centre).find(free);
-}
-
-/** Whether an edge of `ring` reaches into `box`, from outside or wholly within it. */
-export function reaches(ring: readonly Point[], box: Frame): boolean {
-  return ring.some((end, i) => {
-    const start = ring.at(i - 1)!;
-    // Most edges lie beyond one side, which is far cheaper to tell than where they come in.
-    if (Math.max(start[0], end[0]) < box.left || Math.min(start[0], end[0]) > box.right) return false;
-    if (Math.max(start[1], end[1]) < box.top || Math.min(start[1], end[1]) > box.bottom) return false;
-    const [from, to] = visiblePart(start, end, box);
-    return from < to;
-  });
+  /** Of the places where columns cross rows, the nearest to the centre that has room and is not covered. */
+  const nearest = (xs: readonly number[], ys: readonly number[]): Point | undefined =>
+    nearestFirst(clearPlaces(area, room, xs, ys), centre).find(([x, y]) => !isCovered?.(boxAt(room, x, y)));
+  return nearest([centre[0]], [centre[1]]) ?? nearest(stepsBetween(left, right, STEPS), stepsBetween(top, bottom, STEPS));
 }

@@ -35,6 +35,9 @@ const SQUARE = [box(0, 0, 10, 10)];
 const from = (corner: number, ring: readonly Point[]): Point[] => [...ring.slice(corner), ...ring.slice(0, corner)];
 // A bay open to the left, whose centre of mass lies in it.
 const BAY: Point[] = [[0, 0], [30, 0], [30, 30], [0, 30], [0, 26], [26, 26], [26, 4], [0, 4]];
+// An outline open to the top, and one that comes round it from the left and hangs down into it.
+const OPEN_BAY: Point[] = [[0, 0], [5, 0], [5, 80], [25, 80], [25, 0], [30, 0], [30, 90], [0, 90]];
+const HOOK: Point[] = [[-20, -20], [20, -20], [20, 60], [10, 60], [10, -10], [-10, -10], [-10, 90], [-20, 90]];
 // 20 regions of some 5,000 places each: as many as a map may have, of a shape that has 8 without the detail.
 const DETAILED = Array.from({ length: 20 }, (): Given => [3e8, [inDetail(BAY, 620)]]);
 // 500 regions of 200 places each, of the same shape, and as many far to the right of it.
@@ -115,6 +118,7 @@ describe('regions drawn by size', () => {
     ['a hole to the right of where another outline starts', [box(0, 0, 10, 10), box(1, 20, 50, 30), box(2, 2, 8, 8)], 64 + 490, 3],
     ['a hole that turns the same way as its outline or the other', [box(0, 0, 10, 10), box(2, 2, 8, 8).reverse()], 64, 2],
     ['an island in a hole', [box(0, 0, 10, 10), box(2, 2, 8, 8), box(4, 4, 6, 6)], 68, 3],
+    ['an outline that hooks down into the bay of another', [HOOK, OPEN_BAY], 2100 + 1100, 2],
     ['a line that encloses nothing', [box(0, 0, 10, 10), [[2, 2], [3, 3]] as Point[]], 100, 1],
   ])('measure %s', (_, area, expected, outlines) => {
     const both = sized([expected, area], [1, [box(90, 0, 100, 10)]]);

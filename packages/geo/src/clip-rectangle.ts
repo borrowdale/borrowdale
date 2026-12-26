@@ -13,7 +13,7 @@ const [TOP_LEFT, TOP_RIGHT, BOTTOM_RIGHT, BOTTOM_LEFT] = [0, 1, 2, 3];
  * How far along the line from `a` to `b`, from 0 to 1, it comes into a rectangle and goes out of it: nowhere unless
  * `from` < `to`.
  */
-export function visiblePart(a: Vertex, b: Vertex, { left, top, right, bottom }: Frame): [from: number, to: number] {
+function visiblePart(a: Vertex, b: Vertex, { left, top, right, bottom }: Frame): [from: number, to: number] {
   let [from, to] = [0, 1];
   for (const [start, end, low, high] of [[a[0], b[0], left, right], [a[1], b[1], top, bottom]] as const) {
     if (start === end) {
@@ -25,6 +25,15 @@ export function visiblePart(a: Vertex, b: Vertex, { left, top, right, bottom }: 
     to = Math.min(to, Math.max(atLow, atHigh));
   }
   return [from, to];
+}
+
+/**
+ * Whether any of an edge lies in a rectangle or along a side of it. One that only touches it, at a corner or with an end,
+ * does not reach into it.
+ */
+export function reachesInto(a: Vertex, b: Vertex, frame: Frame): boolean {
+  const [from, to] = visiblePart(a, b, frame);
+  return from < to;
 }
 
 /** Clips by a rectangle, whose own edges can be seen. */
