@@ -365,8 +365,7 @@ a map of the globe, and names are written on the regions by default.
 
 [`layoutPanels`](../charts/README.md#several-charts-in-one-figure) of `@borrowdale/charts` draws several charts as one
 figure, and a map can be one of them. The spec names the map, and a function lays it out in the size that the figure has
-for it, so that its frame lines up with the chart beside it. Install `@borrowdale/charts` too, in the same version as this
-package:
+for it. Install `@borrowdale/charts` too, in the same version as this package:
 
 ```sh
 npm install @borrowdale/charts @borrowdale/geo @borrowdale/text
@@ -414,8 +413,10 @@ writeFileSync('baltic.svg', toSvgChart(figure, { fontFiles: excalifontFiles }));
 ```
 
 Save it as an ES module (`baltic.mjs`) and run it like the first example. It writes `baltic.svg`, a map beside three
-bars. The box that the function gets holds `width`, `height`, `fontSize` and `seed`. The map keeps its own colours,
-legend and `style`; [finished drawings in a figure](../charts/README.md#finished-drawings-in-a-figure) has the rules.
+bars. The box that the function gets holds `width`, `height`, `fontSize` and `seed`. In it, the frame of a map without a
+title and a legend lines up with the chart beside it. This one starts lower, under its legend. The map keeps its own
+colours, legend and `style`; [finished drawings in a figure](../charts/README.md#finished-drawings-in-a-figure) has the
+rules.
 
 A map can also stand on a chart, as a globe that shows where its numbers are from: name it in one of the panel's
 [insets](../charts/README.md#insets). And a chart can stand on a map: give the panel that holds the map an inset.
