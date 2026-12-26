@@ -61,8 +61,9 @@ export function asPart({ width, height, seed, fontSize, legend, title, ...part }
   return { size: { width, height, seed, fontSize }, head: { legend, title }, part };
 }
 
+/** The panels and the insets of a figure, in the order drawn. An inset is cut off at the edge of its plate. */
 export function groupsOf(layout: ChartLayout): Group[] {
-  return layout.nodes.flatMap((node) => (node.kind === 'group' ? [node] : []));
+  return layout.nodes.flatMap((node) => (node.kind === 'clip' ? node.nodes : [node])).flatMap((node) => (node.kind === 'group' ? [node] : []));
 }
 
 /**
@@ -115,7 +116,7 @@ export function plotsOf(layout: ChartLayout): { left: number; right: number; top
 export const plotAt = (layout: ChartLayout, index: number) => plotsOf({ ...layout, nodes: [groupsOf(layout)[index]!] })[0]!;
 
 /** What a figure writes outside its panels and insets. */
-export const headTexts = (layout: ChartLayout) => texts({ ...layout, nodes: layout.nodes.filter(({ kind }) => kind !== 'group') });
+export const headTexts = (layout: ChartLayout) => texts({ ...layout, nodes: layout.nodes.filter(({ kind }) => kind !== 'group' && kind !== 'clip') });
 
 /** Whether each panel writes `text`. */
 export function labelled(layout: ChartLayout, text: string): boolean[] {

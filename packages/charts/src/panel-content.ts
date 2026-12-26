@@ -69,14 +69,15 @@ export function stageContent(stage: Stage, shows: PanelChart | NamedDrawing): Co
 /** How many categories and ticks the axes of a fitted plot show. */
 export const labelsOn = ({ guides }: Pick<FittedPlot, 'guides'>): number => guides.reduce((sum, { labels }) => sum + labels.length, 0);
 
-/** Draws what a panel or an inset shows into `box`, under its title. */
-export function drawContent({ drawing }: Stage, { path, title, head, finished, placeIn }: Content, box: Rect, asked: Asked): DrawnContent {
+/** Draws what a panel or an inset shows into `box`, under its title, and nothing of it outside `within`, where that is given. */
+export function drawContent({ drawing }: Stage, { path, title, head, finished, placeIn }: Content, box: Rect, asked: Asked, within?: Rect): DrawnContent {
   const { group, plot } = placeIn(box, asked);
-  const nodes: ChartNode[] = [group];
+  const shown: ChartNode[] = [group];
   if (title !== undefined) {
     const at = { x: group.x + (plot.left + plot.right) / 2, y: box.top - head, anchor: 'middle' as const, baseline: 'top' as const };
-    nodes.unshift(drawing.text(drawing.fit(title, plot.right - plot.left, `${path}.title`), at));
+    shown.unshift(drawing.text(drawing.fit(title, plot.right - plot.left, `${path}.title`), at));
   }
+  const nodes = within ? [drawing.clip(within.left, within.top, hundredths(within.right - within.left), hundredths(within.bottom - within.top), shown)] : shown;
   drawing.push(...nodes);
   return { path, finished, group, plot, visible: once(() => visibleIn(nodes, drawing.noted, drawing.covering)) };
 }

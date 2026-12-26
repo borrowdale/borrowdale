@@ -24,8 +24,8 @@ describe('group nodes in SVG', () => {
     const svg = toSvgChart(nested);
 
     expect(svg).toContain('<linearGradient id="chart-gradient-0"');
-    expect(svg).toContain('<clipPath id="chart-clip-0">');
-    expect(svg).toContain('<g transform="translate(1 2)"><g><title>Bar</title><g transform="translate(3 4)"><g clip-path="url(#chart-clip-0)">');
+    expect(svg).toContain('<clipPath id="chart-clip-0_0_5_5">');
+    expect(svg).toContain('<g transform="translate(1 2)"><g><title>Bar</title><g transform="translate(3 4)"><g clip-path="url(#chart-clip-0_0_5_5)">');
   });
 });
 

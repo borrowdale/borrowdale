@@ -79,7 +79,7 @@ describe('an inset', () => {
   it('stands on its host, on a white plate, in the order of the spec', () => {
     const layout = figure([host({ ...corner, ...pie }, { left: 0.6, top: 0.6, covered: 'hide', ...pie }), { column: 1, ...linePanel('B') }], { legend: 'none' });
 
-    expect(kindsOf(layout)).toEqual(['group', 'sketch', 'group', 'sketch', 'group', 'group']);
+    expect(kindsOf(layout)).toEqual(['group', 'sketch', 'clip', 'sketch', 'clip', 'group']);
     expect(platesOf(layout)).toHaveLength(2);
   });
 
@@ -138,6 +138,14 @@ describe('an inset', () => {
     expect([under!, higher!].map(coloursOf)).toEqual([half!, whole!].map(coloursOf));
     expect(coloursOf(own!)).toEqual(coloursOf(alone!));
     expect(coloursOf(own!)).not.toEqual(coloursOf(inset!));
+  });
+
+  // Strokes this wide would reach far past the plate, and over data that the inset does not stand on.
+  it('draws nothing outside its plate, whatever its strokes and its title', () => {
+    const layout = figure([host({ ...corner, title: 'Closer', style: { strokeWidth: 100, roughness: 10 }, ...pie })]);
+    const [{ left, right, top, bottom }] = platesOf(layout) as [Edges];
+
+    expect(layout.nodes.at(-1)).toMatchObject({ kind: 'clip', box: { x: left, y: top, width: expect.closeTo(right - left, 5), height: expect.closeTo(bottom - top, 5) }, nodes: [{ kind: 'text' }, { kind: 'group' }] });
   });
 
   it('has strokes of its own, also beside another like it', () => {

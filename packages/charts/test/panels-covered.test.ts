@@ -98,6 +98,14 @@ describe('an inset', () => {
     expect(laying(points([1, 1]), [{ ...topRight, drawing: 'pie' }, { left: 0.6, right: 0.1, top: 0.1, bottom: 0.6, ...pie }], pies)).not.toThrow();
   });
 
+  // The strokes of the first reach far past its plate, where they are cut off.
+  it('may stand beside another inset, whatever the strokes of that', () => {
+    const wide: InsetSpec = { left: 0.6, right: 0, top: 0, bottom: 0.6, ...pie, style: { strokeWidth: 100 } };
+
+    expect(laying(points([1, 1]), [wide, { left: 0.2, right: 0.42, top: 0, bottom: 0.6, ...pie }])).not.toThrow();
+    expect(laying(points([1, 1]), [wide, { left: 0.2, right: 0.38, top: 0, bottom: 0.6, ...pie }])).toThrow(`covers 2 marks of panels[0].insets[0], such as "Tea: 3 (75.0%)"${HINT}`);
+  });
+
   it('covers a mark by the width of its stroke alone', () => {
     expect(laying(upright(1))).not.toThrow();
     expect(laying(upright(30))).toThrow(`covers the mark "L" of panels[0]${HINT}`);

@@ -1616,8 +1616,9 @@ const svg = toSvgChart(figure, { fontFiles: excalifontFiles });
 | `drawing` | none | the name of a [finished drawing](#finished-drawings-in-a-figure), in place of a chart |
 | `covered` | `refuse` on a chart, `hide` on a finished drawing | what happens when it covers something of the panel: `refuse` is an error, `hide` allows it |
 
-An inset stands on a white plate, which hides whatever is under it. **So an inset that covers data is an error**, which
-counts the marks and names one:
+An inset stands on a white plate, which hides whatever is under it. It is cut off at the edge of the plate, so its strokes
+hide nothing beside it, however wide they are. **An inset that covers data is an error**, which counts the marks and names
+one:
 
 ```
 Invalid chart: panels[0].insets[0] covers 12 marks of panels[0], such as "A: 6, 15": move it, or allow it with covered: "hide"
@@ -1685,9 +1686,9 @@ The networks of a figure have at most 7,500 nodes together, as many as 25 of the
 work that no budget sees either, up to 0.7 milliseconds a node in Node 24, however the nodes are joined.
 
 The other [limits of a chart](#errors-and-limits) hold for each panel and inset, such as 100 series, 300 words and 300 nodes of a
-network. A figure can use up several limits at once, and so take longer than any one chart: the slowest found, which
-fills in, traces and divides as much as it may beside a word cloud, 25 networks and 71 timelines of 1,000 ticks, took 14
-seconds of processor time in Node 24, where the slowest chart took 5 to 6.
+network. A figure can use up several limits at once, and so take longer than any one chart: the slowest found fills in,
+traces and divides as much as it may in insets over slanted lines, beside a word cloud, 25 networks and 71 timelines of
+1,000 ticks. It took 15 to 20 seconds of processor time in Node 24, where the slowest chart took 5 to 7.
 
 Finding what insets cover has a limit too, which no single chart needs: 30,000,000 outlines and curves tried. Each inset
 tries those of its panel and of the insets before it, and a curve that comes near it again for each part that the curve is

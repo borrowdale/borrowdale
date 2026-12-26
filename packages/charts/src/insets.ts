@@ -7,7 +7,9 @@ import { fail, show } from './read.js';
 
 /**
  * Draws the insets of a panel, which is drawn already, each over those before it: a white plate, so that nothing under it
- * shows through, and on it what the inset shows, with the padding that a chart or a drawing of the plate's size has.
+ * shows through, and on it what the inset shows, with the padding that a chart or a drawing of the plate's size has. All of
+ * it is cut off at the edge of the plate, as strokes can be wide or rough enough to reach far past it, over data that only
+ * the plate is held against.
  */
 export function drawInsets(stage: Stage, panel: DrawnContent, insets: readonly CheckedInset[]): void {
   const { drawing } = stage;
@@ -20,7 +22,7 @@ export function drawInsets(stage: Stage, panel: DrawnContent, insets: readonly C
     const content = stageContent(stage, shows);
     const box: Rect = { left: plate.left + PAD, top: plate.top + PAD + content.head, right: plate.right - PAD, bottom: plate.bottom - PAD };
     drawing.push(drawing.plate(plate, ['inset', shows.path]));
-    below.push(drawContent(stage, content, box, NOTHING_ASKED));
+    below.push(drawContent(stage, content, box, NOTHING_ASKED, plate));
   }
 }
 
