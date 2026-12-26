@@ -9,6 +9,24 @@ The five packages share one version and are released together. Each release also
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 
+## 0.22.0
+
+Published on 26 December 2026:
+
+- **`@borrowdale/geo`:** places on a map. `points` draws dots, `bubble` circles whose areas follow a size, and
+  `spike` spikes whose heights do. A row gives a longitude and a latitude, or the id of a region to stand in
+  the middle of it, or on a plan an `x` and a `y`. One `sizeAxis` serves the whole map, and the legend shows it
+  with round sizes. `pie` draws a small pie on each place, of one size or as large as its total. Where
+  thousands of places hide one another, `hexbin` counts them in hexagons, or adds up or averages a value, and
+  `density` shows how close together they lie, in bands or lines. A map that is placed again for its legend is
+  measured once, so a detailed one with regions without a value takes less time.
+- **`@borrowdale/charts`, `@borrowdale/core`, `@borrowdale/fills` and `@borrowdale/text`:** only the version
+  changes, but for what charts keep for the other packages.
+
+Every chart and map 0.21.0 drew is drawn as before. The website's playground has ten new maps, among them
+people by country as bubbles, a month of earthquakes as dots, in hexagons and as density, and people by age as
+pies.
+
 ## 0.21.0
 
 Published on 26 December 2026:
