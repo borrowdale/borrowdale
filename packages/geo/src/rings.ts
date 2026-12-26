@@ -47,12 +47,12 @@ function crossingsAt(ring: readonly Point[], y: number): number[] {
 // nothing wide, as where a line runs out of it and back.
 const ACROSS = [1 / 2, 1 / 4, 3 / 4];
 
-/** A place well inside a ring of so much height, clear of its edge: the middle of the widest stretch on those lines. */
-export function insideOf(ring: readonly Point[], { top, bottom }: Frame): Point {
-  let [place, widest]: [Point, number] = [ring[0]!, 0];
+/** A place well inside `rings` and in none of their holes: the middle of the widest stretch across them, on a few lines between their `top` and `bottom`. */
+export function insideOf(rings: Rings, { top, bottom }: Frame): Point {
+  let [place, widest]: [Point, number] = [rings[0]![0]!, 0];
   for (const share of ACROSS) {
     const y = top + share * (bottom - top);
-    const edges = crossingsAt(ring, y).sort((a, b) => a - b);
+    const edges = rings.flatMap((ring) => crossingsAt(ring, y)).sort((a, b) => a - b);
     for (let i = 1; i < edges.length; i += 2) {
       const width = edges[i]! - edges[i - 1]!;
       if (width > widest) [place, widest] = [[edges[i - 1]! + width / 2, y], width];

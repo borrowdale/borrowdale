@@ -1,9 +1,7 @@
 // The series that show something of regions, which they name by their ids.
-import {
-  color, fail, fields, formatValue, list, MAX_NAME, MAX_VALUE, nullable, number, readNumberFormat, show, text, type Check,
-} from '@borrowdale/charts/internal';
+import { color, fail, fields, formatValue, list, MAX_NAME, readNumberFormat, show, text, type Check } from '@borrowdale/charts/internal';
 import { checkValueScale, PAIR_COLORS, PAIRS, type ValueScale } from './bivariate.js';
-import type { Find, Kind } from './series-kind.js';
+import { checkSize, checkValue, fills, WITH_VALUE, type Find, type Kind, type Sizes } from './series-kind.js';
 
 /** What a series says of regions, by their index in the map. One it has nothing to say of is not there. */
 type ByRegion<T> = ReadonlyMap<number, T>;
@@ -13,11 +11,8 @@ export type RegionRows = {
   choropleth: { values: ByRegion<number> };
   regions: { values: undefined; members: ReadonlySet<number> };
   bivariate: { values: undefined; pairs: ByRegion<readonly [x: number, y: number]>; x: ValueScale; y: ValueScale; colors: readonly string[] };
-  cartogram: { values: ByRegion<number> | undefined; sizes: ByRegion<number>; title: string | undefined; format: (size: number) => string };
+  cartogram: { values: ByRegion<number> | undefined; sizes: ByRegion<number> } & Sizes;
 };
-
-const value = nullable(number(-MAX_VALUE, MAX_VALUE, 'or null'));
-const size = nullable(number(0, MAX_VALUE, 'or null'));
 
 /** Every type of them. */
 export const REGION_KINDS: { [K in keyof RegionRows]: Kind<RegionRows[K]> } = {
@@ -25,22 +20,29 @@ export const REGION_KINDS: { [K in keyof RegionRows]: Kind<RegionRows[K]> } = {
     keys: [],
     beside: ['choropleth', 'regions'],
     valued: true,
-    read: (_, { find, rows }) => ({ values: columnOf(rows(valuesOf({ value }, find)), 0) }),
+    colors: { when: 'always', part: fills },
+    sizes: undefined,
+    read: (_, { find, rows }) => ({ values: columnOf(rows(valuesOf({ value: checkValue }, find)), 0) }),
   },
   regions: {
     keys: [],
     beside: ['regions'],
     valued: false,
+    colors: undefined,
+    sizes: undefined,
     read: (_, { find, rows }) => ({ values: undefined, members: new Set(rows(find).filter((region) => region !== undefined)) }),
   },
   bivariate: {
     keys: ['x', 'y', 'colors'],
     beside: ['regions'],
     valued: true,
+    // Its two values have a square of colours of their own.
+    colors: undefined,
+    sizes: undefined,
     read: (r, { find, rows }) => {
       const [x, y] = [r.required('x', checkValueScale), r.required('y', checkValueScale)];
       const colors = r.optional('colors', list(PAIRS, PAIRS, color)) ?? PAIR_COLORS;
-      const given = rows(valuesOf({ x: value, y: value }, find));
+      const given = rows(valuesOf({ x: checkValue, y: checkValue }, find));
       const second = columnOf(given, 1);
       const pairs = new Map([...columnOf(given, 0)].flatMap(([region, across]) => {
         const up = second.get(region);
@@ -55,6 +57,9 @@ export const REGION_KINDS: { [K in keyof RegionRows]: Kind<RegionRows[K]> } = {
     // Another series would have the regions at another size.
     beside: [],
     valued: true,
+    colors: { when: WITH_VALUE, part: fills },
+    // Its sizes have a scale of their own.
+    sizes: undefined,
     read: (r, { find, rows, axis }) => {
       const said = r.optional('size', fields);
       said?.allow(['title', 'format']);
@@ -63,14 +68,14 @@ export const REGION_KINDS: { [K in keyof RegionRows]: Kind<RegionRows[K]> } = {
       // The first row says whether they have a value to be coloured by.
       let row: ReturnType<typeof valuesOf> | undefined;
       const given = rows((path, raw) => {
-        row ??= valuesOf(Array.isArray(raw) && raw.length > 2 ? { size, value } : { size }, find);
+        row ??= valuesOf(Array.isArray(raw) && raw.length > 2 ? { size: checkSize, value: checkValue } : { size: checkSize }, find);
         return row(path, raw);
       });
       // Without rows, whose data may be yet to come, a colour axis says that they will have one.
       const colored = given[0] ? given[0][1].length > 1 : axis;
       // With a value beside it, a tooltip has to say which of the two is the size.
       if (given[0] && colored && title === undefined) r.required('size', fields).required('title', text(MAX_NAME));
-      return { values: colored ? columnOf(given, 1) : undefined, sizes: columnOf(given, 0), title, format: (amount) => formatValue(amount, format) };
+      return { values: colored ? columnOf(given, 1) : undefined, sizes: columnOf(given, 0), title, format: (size) => formatValue(size, format) };
     },
   },
 };

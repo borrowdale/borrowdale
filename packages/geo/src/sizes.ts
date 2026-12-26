@@ -80,7 +80,7 @@ function piecesOf(area: Rings, tried: Steps): Piece[] {
     const { ring, box } = outline;
     open = open.filter((other) => other.box.right >= box.left);
     // None on its edge will do, which it can share with an outline round it or beside it.
-    const place = insideOf(ring, box);
+    const place = insideOf([ring], box);
     const near = open.filter((other) => other.box.top <= place[1] && place[1] <= other.box.bottom);
     tried.take(open.length + near.reduce((sum, other) => sum + other.ring.length, 0));
     const round = near.filter((other) => polygonContains(other.ring, place));

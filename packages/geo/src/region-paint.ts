@@ -1,22 +1,22 @@
 // What each region of a map is painted in, and says of itself in its tooltip, by the series it stands in; and what the
 // legend shows of those series.
 import {
-  colorAxisOf, hatched, INK, interpolate, isHex, namedItem, NO_VALUE, noValueItem, paints, swatchBox, swatchHatching,
-  type Drawing, type LegendItem, type Paint, type SeedKey, type SketchNode,
+  colorAxisOf, hatched, INK, interpolate, isHex, namedItem, NO_VALUE, noValueItem, ownPaint, paints, swatchBox, swatchHatching,
+  type ColorScale, type Drawing, type LegendItem, type Paint, type SeedKey, type SketchNode,
 } from '@borrowdale/charts/internal';
 import type { Shape, SketchStyle } from '@borrowdale/core';
 import { pairColor, squareItem } from './bivariate.js';
-import { seriesOf, valuedSeries, type CheckedMapSeries, type SeriesOf } from './map-series.js';
+import { placeSeries, seriesOf, valuedSeries, type CheckedMapSeries, type RegionSeriesType, type SeriesOf } from './map-series.js';
 import type { CheckedMap } from './map-spec.js';
-import type { MapSeriesType } from './types.js';
+import type { Sizes } from './series-kind.js';
 
-// The paint of a region with no value on a map coloured by value: grey and hatched, to stand apart from the colours of
-// the schemes and from the solid fill that a value has by default.
-const NO_VALUE_PAINT: Paint = { color: '#b8b8b8', hachureAngle: -41 };
+// The paint of what has no value on a map coloured by value: grey, to stand apart from the colours of the schemes.
+// Regions are hatched in it too, to stand apart from the solid fill that a value has by default.
+export const NO_VALUE_PAINT = ownPaint('#b8b8b8');
 // Under hatching lies a pale ground: without it, a region too narrow for more than a stroke or two would pass for sea.
 const NO_VALUE_GROUND = '#ececec';
-// How much of its colour the ground of a group has, the rest white.
-const TINT = 0.2;
+/** A colour in hex as the ground under its own hatching: a fifth of it, the rest white. */
+export const tinted = (color: string): string => interpolate(['#ffffff', color], 0.2);
 
 /** How a shape is painted. */
 export interface Look {
@@ -47,7 +47,32 @@ const MISSING: RegionPaint = {
   missing: true,
 };
 
-type ItemOf = (drawing: Drawing, row: number) => LegendItem;
+export type ItemOf = (drawing: Drawing, row: number) => LegendItem;
+
+/** Gives the paint of a series by its path. */
+export type PaintOf = (path: string) => Paint;
+
+/** The paint of all that has one of its own on a map, and is not on the colour axis: groups of regions first. */
+function paintsOf({ series }: CheckedMap): PaintOf {
+  const places = placeSeries(series).filter(({ values }) => !values);
+  const plain = [...seriesOf(series, 'regions'), ...seriesOf(series, 'cartogram'), ...places];
+  const all = new Map(paints(plain).map((paint, i) => [plain[i]!.path, paint]));
+  return (path) => all.get(path)!;
+}
+
+/**
+ * What a tooltip says of a size, a value or both, by the size axis and the colour axis it is on, and what a label does. A
+ * label leaves out a value that is not there.
+ */
+export function saidOf(
+  sizes: Sizes | undefined, size: number | undefined, axis: ColorScale | undefined, value: number | undefined,
+): { says: string | undefined; value: string | undefined } {
+  const sized = sizes && (size === undefined ? NO_VALUE : sizes.format(size));
+  if (!axis) return { says: sized, value: sized };
+  const shown = value === undefined ? NO_VALUE : axis.format(value);
+  if (!sizes) return { says: shown, value: value === undefined ? undefined : shown };
+  return { says: `${sizes.title} ${sized}, ${axis.title === undefined ? '' : `${axis.title} `}${shown}`, value: value === undefined ? sized : `${sized}, ${shown}` };
+}
 
 /** What the series of one type do to a map: the paint of their regions, by index, and what the legend shows of them. */
 interface Painted {
@@ -55,8 +80,8 @@ interface Painted {
   legend: ItemOf[];
 }
 
-/** How the series of each type paint a map. A `Record`, so a type added without its painter fails to compile. */
-const PAINTERS: { [K in MapSeriesType]: (map: CheckedMap, series: readonly SeriesOf<K>[]) => Painted } = {
+/** How the series of regions of each type paint a map. A `Record`, so a type added without its painter fails to compile. */
+const PAINTERS: { [K in RegionSeriesType]: (map: CheckedMap, series: readonly SeriesOf<K>[], paintOf: PaintOf) => Painted } = {
   // The legend shows their colour axis, which types can share.
   choropleth: (map, series) => ({
     regions: series.flatMap(({ path, values, style }) => [...values].map(([region, value]) => {
@@ -66,11 +91,11 @@ const PAINTERS: { [K in MapSeriesType]: (map: CheckedMap, series: readonly Serie
     })),
     legend: [],
   }),
-  regions: (map, groups) => {
-    const painted = paints(groups).map((paint, i) => {
-      const group = groups[i]!;
+  regions: (map, groups, paintOf) => {
+    const painted = groups.map((group) => {
+      const paint = paintOf(group.path);
       const { style, flat } = filled(map, hatched(paint), group.style);
-      const ground = flat === undefined && isHex(style.fill) ? interpolate(['#ffffff', style.fill], TINT) : undefined;
+      const ground = flat === undefined && isHex(style.fill) ? tinted(style.fill) : undefined;
       // Outlined in the colour it is filled in, which a style can give.
       const swatch = { ...swatchHatching(paint), stroke: style.fill, ...map.style, ...group.style };
       return { group, ground, swatch, region: { style, flat, ground, says: group.name, value: undefined, missing: false } };
@@ -89,24 +114,21 @@ const PAINTERS: { [K in MapSeriesType]: (map: CheckedMap, series: readonly Serie
     legend: series.map(({ name, x, y, colors, style }): ItemOf => (drawing, row) =>
       squareItem(drawing, name, { x, y }, row, (shape, pair) => paintedShape(drawing, shape, colored(map, colors[pair]!, style), ['legend', name, pair]))),
   }),
-  cartogram: (map, sized) => {
-    const painted = paints(sized).map((paint, i) => {
-      const { path, sizes, values, title, format, style } = sized[i]!;
+  cartogram: (map, sized, paintOf) => {
+    const painted = sized.map((series) => {
+      const { path, sizes, values, style } = series;
+      const paint = paintOf(path);
+      const axis = values && colorAxisOf(map.color, path);
       const flat = colored(map, paint.color, style);
       const regions = [...new Set([...sizes.keys(), ...(values?.keys() ?? [])])].map((region): readonly [number, RegionPaint] => {
         const [size, value] = [sizes.get(region), values?.get(region)];
-        const written = size === undefined ? NO_VALUE : format(size);
-        if (values === undefined) return [region, { ...flat, says: written, value: written }];
-        const axis = colorAxisOf(map.color, path);
-        const shown = value === undefined ? NO_VALUE : axis.format(value);
-        const says = `${title} ${written}, ${axis.title === undefined ? '' : `${axis.title} `}${shown}`;
-        if (value === undefined) return [region, { ...MISSING, says, value: written }];
-        return [region, { ...colored(map, axis.color(value), style), says, value: `${written}, ${shown}` }];
+        const look = !axis ? flat : value === undefined ? MISSING : colored(map, axis.color(value), style);
+        return [region, { ...look, ...saidOf(series, size, axis, value) }];
       });
       // Outlined as the regions are, and flat unless a style hatches it: then as closely as every swatch.
       const swatch = { ...swatchHatching(paint), fillStyle: 'solid', stroke: INK, ...map.style, ...style } as const;
       // Values have the colour axis to show them.
-      return { regions, legend: values ? [] : [entryOf(sized[i]!, { style: swatch, ground: undefined })] };
+      return { regions, legend: values ? [] : [entryOf(series, { style: swatch, ground: undefined })] };
     });
     return { regions: painted.flatMap(({ regions }) => regions), legend: painted.flatMap(({ legend }) => legend) };
   },
@@ -117,12 +139,13 @@ const entryOf = ({ name, path }: Pick<CheckedMapSeries, 'name' | 'path'>, look: 
   namedItem(drawing, { name, path: `${path}.name` }, row, swatchOf(drawing, look, name));
 
 /** The paint of each region of a map, in order, and what its legend shows besides the colour axis. */
-export function paintedMap(map: CheckedMap): { regions: RegionPaint[]; legend: ItemOf[] } {
-  const paint = <K extends MapSeriesType>(type: K): Painted => PAINTERS[type](map, seriesOf(map.series, type));
-  const painted = (Object.keys(PAINTERS) as MapSeriesType[]).map((type) => paint(type));
+export function paintedMap(map: CheckedMap): { regions: RegionPaint[]; legend: ItemOf[]; paintOf: PaintOf } {
+  const paintOf = paintsOf(map);
+  const paint = <K extends RegionSeriesType>(type: K): Painted => PAINTERS[type](map, seriesOf(map.series, type), paintOf);
+  const painted = (Object.keys(PAINTERS) as RegionSeriesType[]).map((type) => paint(type));
   const own = new Map(painted.flatMap(({ regions }) => regions));
   const rest = valuedSeries(map.series) ? MISSING : { ...colored(map, map.land, {}), says: undefined, value: undefined };
-  return { regions: map.regions.map((_, region) => own.get(region) ?? rest), legend: painted.flatMap(({ legend }) => legend) };
+  return { regions: map.regions.map((_, region) => own.get(region) ?? rest), legend: painted.flatMap(({ legend }) => legend), paintOf };
 }
 
 /** A region filled in one colour, flat unless a style hatches it. */
@@ -140,8 +163,12 @@ function filled(map: CheckedMap, defaults: SketchStyle, own: SketchStyle): Pick<
 export function paintedShape(drawing: Drawing, shape: Shape, { style, ground }: Look, key: SeedKey): SketchNode[] {
   const fill = drawing.shape(shape, {}, key, style);
   if (ground === undefined) return [fill];
-  return [drawing.shape(shape, {}, [...key, 'ground'], { fill: ground, fillStyle: 'solid', stroke: 'none', roughness: 0 }), fill];
+  return [groundOf(drawing, shape, ground, key), fill];
 }
+
+/** The ground of what is drawn with `key`: flat and even, whatever the style. */
+export const groundOf = (drawing: Drawing, shape: Shape, fill: string, key: SeedKey): SketchNode =>
+  drawing.shape(shape, {}, [...key, 'ground'], { fill, fillStyle: 'solid', stroke: 'none', roughness: 0 });
 
 const swatchOf = (drawing: Drawing, look: Look, name: string) => (left: number, middle: number): SketchNode[] =>
   paintedShape(drawing, swatchBox(left, middle), look, ['legend', name]);
@@ -152,6 +179,6 @@ const MISSING_SWATCH: Look = {
   style: { ...swatchHatching(NO_VALUE_PAINT), strokeWidth: 1, fillWeight: 0.5, strokeLineDash: undefined }, ground: NO_VALUE_GROUND,
 };
 
-/** What the legend shows of regions with no value. */
+/** What the legend shows of regions and places with no value. */
 export const missingItem = (drawing: Drawing): LegendItem =>
   noValueItem(drawing, swatchOf(drawing, MISSING_SWATCH, NO_VALUE));

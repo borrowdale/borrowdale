@@ -6,7 +6,8 @@ import type { Area, Frame, LonLat, Region } from './shapes.js';
 
 /** `regions` scaled to fill `room`, in proportion and centred. All of them lie inside it, so nothing is cut away. */
 export function placePlan(regions: readonly Region[], room: Frame): Projected {
-  const { scale, x, y } = placementOf(extentOf(regions.flatMap(({ areas }) => areas.flat())), room);
+  const { left, top, right, bottom } = extentOf(regions.flatMap(({ areas }) => areas.flat()));
+  const { scale, x, y } = placementOf({ left, top, right, bottom }, room);
   const at = ([across, down]: LonLat): Point => [x + scale * across, y + scale * down];
   const whole = (area: Area): Rings => area.map((ring) => ring.map(at));
   return {
@@ -15,6 +16,7 @@ export function placePlan(regions: readonly Region[], room: Frame): Projected {
     cut: (rings) => rings,
     path: (path) => [path.map(at)],
     outline: () => [],
+    ground: () => extentOf([[at([left, top]), at([right, bottom])]]),
     at,
   };
 }

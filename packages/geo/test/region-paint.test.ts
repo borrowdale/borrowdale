@@ -2,7 +2,7 @@ import '../../core/test/support/forbid-unportable-calls.js';
 import { describe, expect, it } from 'vitest';
 import { layoutMap, type ChartLayout, type MapSpec } from '@borrowdale/geo';
 import { countries } from '@borrowdale/geo/countries-110m';
-import { BLACK_TO_WHITE, filledIn, fills, GREY, GROUND, legendShapes, legendTexts, lines, reach, shapes, strokedIn, titles } from './support/layout.js';
+import { BLACK_TO_WHITE, filledIn, fills, GREY, GROUND, legendShapes, legendTexts, legendWords, lines, reach, shapes, strokedIn, titles } from './support/layout.js';
 import { mapOf, ROW, square } from './support/squares.js';
 
 const LAND = '#dfe8dc';
@@ -53,6 +53,18 @@ describe('regions coloured by value', () => {
     expect(fills(layout)).toEqual(['#000000', GROUND, GROUND]);
     expect(strokedIn(layout, GREY)).toHaveLength(2);
     expect(titles(layout)).toEqual(['Ay: 0', 'Bee: no value', 'c: no value']);
+  });
+
+  // The far square is in view until the legend takes a second row. Without that row it would be in view again.
+  it('keeps "no value" in the legend where the row it takes pushes the last region without one out of view', () => {
+    const layout = draw({
+      width: 222, height: 460, legend: 'top', projection: { type: 'equirectangular' }, fit: { west: 0, south: 0, east: 30, north: 30 },
+      map: mapOf(square('near', 'Near', [0, 0, 30, 30]), square('far', 'Far', [0, 44.7, 30, 54.7])),
+      colorAxis: { type: 'linear', title: 'Years' }, series: [{ type: 'choropleth', name: 'V', data: [['near', 1]] }],
+    });
+
+    expect(legendWords(layout)).toContain('no value');
+    expect(titles(layout)).toEqual(['Near: 1']);
   });
 
   it('draws a region without a value in grey whatever the style of the map and of the series', () => {

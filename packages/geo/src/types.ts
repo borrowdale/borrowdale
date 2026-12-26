@@ -110,7 +110,7 @@ export const UNMATCHED = ['refuse', 'leave-out'] as const;
 export type UnmatchedRows = (typeof UNMATCHED)[number];
 
 export const LABELS = ['none', 'name', 'value'] as const;
-/** What a map writes on its regions: nothing, their names, or their values. */
+/** What is written on the regions of a map, or beside the places of a series: nothing, their names, or their values. */
 export type MapLabels = (typeof LABELS)[number];
 
 /** What every series of a map has. */
@@ -118,8 +118,8 @@ export interface MapSeriesBase {
   /**
    * Unique in the map, at most 100 characters. Names a `regions` series in the legend and in tooltips. The name of a
    * `choropleth` is not shown, as the legend shows its colour axis: say what the values are in `colorAxis.title`. Nor is
-   * that of a `bivariate` series, whose two values have a title each, nor of a `cartogram` whose rows have a value. That
-   * of one of sizes alone is in the legend, where one is asked for.
+   * that of a `bivariate` series, whose two values have a title each, nor of a `cartogram` or a series
+   * of places whose rows have a value. That of a `cartogram` of sizes alone is in the legend, where one is asked for.
    */
   name: string;
   /**
@@ -128,8 +128,9 @@ export interface MapSeriesBase {
    */
   unmatched?: UnmatchedRows | undefined;
   /**
-   * Core style options for the series' regions, over the map's `style`. It takes no `stroke`, as outlines are drawn in
-   * the style of the map, nor, where the regions are coloured by value, a `fill`.
+   * Core style options for the series' regions or places, over the map's `style`. That of regions takes no `stroke`, as
+   * outlines are drawn in the style of the map. Where a value colours them it takes no `fill`, and that of a `spike` no
+   * `stroke`.
    */
   style?: SketchStyle | undefined;
 }
@@ -219,13 +220,91 @@ export interface CartogramSeries extends MapSeriesBase {
 }
 
 /**
- * A series of a map. A region stands in one series at most. Releases add types: code that switches over them needs a
- * default branch.
+ * Where a row of places stands: at a `longitude` and a `latitude`, or on a plan at `x` and `y`; or in the middle of the
+ * region whose `id` it gives. A row that gives both stands at its own place and is called after the region. One out of
+ * view is left out.
  */
-export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries | CartogramSeries;
+export interface MapPlace {
+  /** In degrees, from -180 to 180, east positive. */
+  longitude?: number | undefined;
+  /** In degrees, from -90 to 90, north positive. */
+  latitude?: number | undefined;
+  /** On a plan only, in its units: how far to the right. */
+  x?: number | undefined;
+  /** On a plan only, in its units: how far down. */
+  y?: number | undefined;
+  /** The id of a region. The id `1` is the same as `'1'`. */
+  id?: string | number | undefined;
+  /** On one line, for its tooltip and its label. Without one, or with an empty one: the name of the region, else its id. */
+  name?: string | undefined;
+  /**
+   * What colours it, through the colour axis: in every row of the series or in none. One of `null` is drawn in grey. The
+   * colour axis serves series of one type at a time.
+   */
+  value?: number | null | undefined;
+}
+
+/** A place with a size. It needs a `name`, or the `id` of a region. */
+export interface SizedPlace extends MapPlace {
+  /** 0 or more. A place whose size is 0 or `null` is not drawn. */
+  size: number | null;
+}
+
+/** What every series of places has. */
+export interface PlaceSeriesBase extends MapSeriesBase {
+  /** Overrides the colour picked from the palette. Not for a series whose rows have a value. */
+  color?: string | undefined;
+  /**
+   * What is written beside each place, on the first side with room, the largest first: its `name`, or with `value` its
+   * size, its `value` or both. One without room keeps its tooltip. Defaults to `none`.
+   */
+  labels?: MapLabels | undefined;
+}
+
+/** Places as dots of one size. */
+export interface PointsSeries extends PlaceSeriesBase {
+  type: 'points';
+  data: readonly MapPlace[];
+  /** How wide a dot is, from 2 to 60 units. Defaults to 5. */
+  symbolSize?: number | undefined;
+}
+
+/** Places as circles whose areas follow their sizes, the larger under the smaller. */
+export interface BubbleSeries extends PlaceSeriesBase {
+  type: 'bubble';
+  data: readonly SizedPlace[];
+}
+
+/** Places as spikes whose heights follow their sizes. */
+export interface SpikeSeries extends PlaceSeriesBase {
+  type: 'spike';
+  data: readonly SizedPlace[];
+}
+
+/** How sizes become bubbles or spikes: one scale for the whole map, so that equal sizes are drawn equal in every series. */
+export interface SizeAxis {
+  /** What a size is, as in `People`: at most 100 characters. Required where the rows have a value too, as tooltips name both. */
+  title?: string | undefined;
+  /** How it is written in tooltips, in labels and in the legend. */
+  format?: NumberFormat | undefined;
+  /**
+   * How wide the bubble, or how high the spike, of the largest size is, from 4 to 400 units. Defaults to an eighth of the
+   * drawing's shorter side, at most 40, and for a spike to a quarter of it, at most 80.
+   */
+  largest?: number | undefined;
+}
+
+/**
+ * A series of a map. A region stands in one series of regions at most. Releases add types: code that switches over them
+ * needs a default branch.
+ */
+export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries | CartogramSeries | PointsSeries | BubbleSeries | SpikeSeries;
 export type MapSeriesType = MapSeries['type'];
 
-/** A map: its regions on a globe laid flat, or on a plan, as outlines, coloured by value or in groups, or as large as a value. */
+/**
+ * A map: its regions on a globe laid flat, or on a plan, as outlines, coloured by value or in groups, or as large as a
+ * value, and what is shown of places on it.
+ */
 export interface MapSpec {
   /** From 1 to 10,000. */
   width: number;
@@ -238,8 +317,8 @@ export interface MapSpec {
   fontSize?: number | undefined;
   /**
    * Applies to everything the map draws, under each series' own `style`. Its `fill` replaces `color` and the colours
-   * of `regions` series and of a `cartogram` of sizes alone, and is an error where the regions are coloured by value. A
-   * `fillStyle` other than `solid` hatches the regions. It takes no `seed`.
+   * of `regions` series, of places and of a `cartogram` of sizes alone, and is an error where values colour regions or
+   * places. A `fillStyle` other than `solid` hatches the regions. It takes no `seed`.
    */
   style?: SketchStyle | undefined;
   /**
@@ -276,23 +355,26 @@ export interface MapSpec {
    * degrees of each, from 1 to 90. The equator and the meridians at 0°, ±90° and 180° are always among them.
    */
   graticule?: boolean | { step: readonly [longitude: number, latitude: number] } | undefined;
-  /** The colour of land in no series. Defaults to a pale green. It is an error on a map that shows values. */
+  /** The colour of land in no series. Defaults to a pale green. It is an error on a map whose regions show values. */
   color?: string | undefined;
-  /** What the regions show: from 1 to 100 series, of at most 100,000 rows in all. Left out, a map shows its regions alone. */
+  /** What the map shows: from 1 to 100 series, of at most 100,000 rows in all. Left out, a map shows its regions alone. */
   series?: readonly MapSeries[] | undefined;
-  /** How values become colours. Needs a `choropleth`, or a `cartogram` whose rows have a value. */
+  /** How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places whose rows have a value. */
   colorAxis?: ColorAxis | undefined;
+  /** How sizes become bubbles or spikes. Needs a `bubble` or a `spike` series. */
+  sizeAxis?: SizeAxis | undefined;
   /**
    * Where the legend stands: above the map, below it or on the right, or `none`. Defaults to `right` with a
-   * `bivariate` series, to `top` with a colour axis or two `regions` series, and to `none` otherwise. Anything but
-   * `none` needs `series`.
+   * `bivariate`, a `bubble` or a `spike` series, unless a colour axis is too wide for that side, to `top` with a colour
+   * axis, or with two or more groups and series of places to name, and to `none` otherwise. Anything but `none` needs
+   * `series`.
    */
   legend?: LegendPosition | undefined;
   /**
    * What is written on each region, where it fits clear of its borders: its `name` (its id where it has none), or
-   * its `value`, or both of its values, which needs a series that shows values. Defaults to `name` on a
-   * plan and to `none` otherwise. A region too small for it keeps its tooltip. On any map but
-   * that of a `cartogram`, a label looks at its own region alone, so a region drawn over it can cover it.
+   * its `value`, or both of its values, which needs a `choropleth`, a `bivariate` or a `cartogram`. Defaults to `name`
+   * on a plan and to `none` otherwise. A region too small for it keeps its tooltip. A label keeps clear of bubbles and
+   * spikes. On any map but that of a `cartogram` it looks at its own region alone, so a region drawn over it can cover it.
    */
   labels?: MapLabels | undefined;
 }

@@ -20,14 +20,22 @@ export function boxAt({ left, right, up, down }: Extent, x: number, y: number): 
 export class LabelRoom {
   readonly #cells = new Map<string, Rect[]>();
   readonly #size: number;
+  readonly #tried: ((boxes: number) => void) | undefined;
 
-  constructor(line: number) {
+  /** `tried` is told of the boxes that each new one is checked against, for a caller that bounds them. */
+  constructor(line: number, tried?: (boxes: number) => void) {
     this.#size = Math.max(CELL, CELL_LINES * line);
+    this.#tried = tried;
   }
 
   /** Whether `box` overlaps no box placed so far. A box with no area, as an empty label has, takes no room. */
   clear(box: Rect): boolean {
-    return !hasArea(box) || !this.#some(box, (key) => this.#cells.get(key)?.some((other) => overlaps(box, other)) ?? false);
+    return !hasArea(box) || !this.#some(box, (key) => {
+      const cell = this.#cells.get(key) ?? [];
+      const crossed = cell.findIndex((other) => overlaps(box, other));
+      this.#tried?.(crossed < 0 ? cell.length : crossed + 1);
+      return crossed >= 0;
+    });
   }
 
   add(box: Rect): void {
