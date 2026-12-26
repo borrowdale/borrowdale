@@ -32,7 +32,14 @@ const beyond = ([[ax, ay], reach]: Side, [x, y]: Point): number => ax * x + ay *
 export function edgeAlong(outline: readonly (readonly Point[])[], { left, top, right, bottom }: Frame): Edge {
   const box: Point[] = [[left, top], [right, top], [right, bottom], [left, bottom]];
   const sides = (outline.length === 1 ? convexSides(outline[0]!) : undefined) ?? convexSides(box)!;
-  const visible = (point: Point): boolean => sides.every((side) => beyond(side, point) <= 0);
+  // A curved edge has up to 360 sides, and each corner of a line is asked for twice: as the end of one step, and as the
+  // start of the next.
+  let last: Point | undefined;
+  let seen = false;
+  const visible = (point: Point): boolean => {
+    if (point !== last) [last, seen] = [point, sides.every((side) => beyond(side, point) <= 0)];
+    return seen;
+  };
   const crossings = crossingsBy(visible, (a, b) => {
     let [from, to] = [0, 1];
     for (const side of sides) {
