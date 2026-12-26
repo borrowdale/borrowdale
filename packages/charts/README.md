@@ -1693,8 +1693,8 @@ Finding what insets cover has a limit too, which no single chart needs: 30,000,0
 tries those of its panel and of the insets before it, and a curve that comes near it again for each part that the curve is
 halved into. Past the limit a figure throws `Drawing too complex (more than 30000000 outlines and curves tried to find what insets cover)`. With 99
 insets, a line of 99,000 points stays below it, unless most of it runs slantwise past the insets. In Node 24 the search
-took up to 0.4 seconds of processor time over 3,000 dots, 0.5 over a line of 50,000 points, 1 second over one of 99,000,
-and 3.2 seconds until the limit stopped it. `covered: 'hide'` leaves it out.
+took about 0.4 seconds of processor time over 3,000 dots, 0.7 over a line of 50,000 points, 1.4 over one of 99,000, and
+1.7 until the limit stopped it. `covered: 'hide'` leaves it out.
 
 If you draw figures from people you do not trust, limit the number of panels and insets too.
 
