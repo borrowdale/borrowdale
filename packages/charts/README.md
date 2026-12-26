@@ -1616,8 +1616,9 @@ const svg = toSvgChart(figure, { fontFiles: excalifontFiles });
 | `drawing` | none | the name of a [finished drawing](#finished-drawings-in-a-figure), in place of a chart |
 | `covered` | `refuse` on a chart, `hide` on a finished drawing | what happens when it covers something of the panel: `refuse` is an error, `hide` allows it |
 
-An inset stands on a white plate, which hides whatever is under it. **So an inset that covers data is an error**, which
-counts the marks and names one:
+An inset stands on a white plate, which hides whatever is under it. It is cut off at the edge of the plate, so its strokes
+hide nothing beside it, however wide they are. **An inset that covers data is an error**, which counts the marks and names
+one:
 
 ```
 Invalid chart: panels[0].insets[0] covers 12 marks of panels[0], such as "A: 6, 15": move it, or allow it with covered: "hide"
