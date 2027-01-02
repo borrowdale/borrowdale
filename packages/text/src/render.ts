@@ -51,6 +51,7 @@ export function appendText(parent: Element, layout: TextLayout, style?: TextStyl
 /**
  * Draws laid-out text into a 2D canvas context. A canvas never redraws, so text drawn before its
  * font has loaded would keep a fallback font: this throws instead. Load the font with `loadFont`.
+ * The context's state is restored even if drawing throws; what was already drawn stays.
  */
 export function drawText(
   context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
@@ -61,38 +62,41 @@ export function drawText(
   const font = `${layout.fontSize}px ${cssFamily(layout.family)}`;
   assertFontLoaded(context, layout.family, font, layout.text);
   context.save();
-  context.font = font;
-  context.fillStyle = fill;
-  context.direction = 'ltr';
-  context.textAlign = 'left';
-  context.textBaseline = 'alphabetic';
-  // Keep the measured advances fractional when the browser uses full font hinting. WebKit's canvas
-  // has no such property, and setting it there would leave one on the caller's context that
-  // restore() does not remove.
-  if ('textRendering' in context) {
-    context.textRendering = 'geometricPrecision';
+  try {
+    context.font = font;
+    context.fillStyle = fill;
+    context.direction = 'ltr';
+    context.textAlign = 'left';
+    context.textBaseline = 'alphabetic';
+    // Keep the measured advances fractional when the browser uses full font hinting. WebKit's canvas
+    // has no such property, and setting it there would leave one on the caller's context that
+    // restore() does not remove.
+    if ('textRendering' in context) {
+      context.textRendering = 'geometricPrecision';
+    }
+    // A caller's spacing survives a change of `font`, and would widen the text past its measurement.
+    context.letterSpacing = '0px';
+    context.wordSpacing = '0px';
+    if (layout.rotate !== 0) {
+      const [pivotX, pivotY] = layout.pivot;
+      context.translate(pivotX, pivotY);
+      context.rotate((layout.rotate * Math.PI) / 180);
+      context.translate(-pivotX, -pivotY);
+    }
+    // Each unit a cut keeps whole (a character and its marks, an emoji sequence or a flag) where the
+    // one before it ends, by the canvas's own measure of it. Drawn whole, the text would be kerned by
+    // WebKit's canvas, which cannot turn kerning off, and form ligatures in Firefox's, and come out
+    // narrower than its layout; drawn by smaller pieces, a flag or an emoji sequence would come apart.
+    // Measured in Chromium, Firefox and WebKit: the advances of the units add up to the measured width
+    // in all three.
+    let x = layout.x;
+    for (const unit of unitsOf(layout.text)) {
+      context.fillText(unit, x, layout.y);
+      x += context.measureText(unit).width;
+    }
+  } finally {
+    context.restore();
   }
-  // A caller's spacing survives a change of `font`, and would widen the text past its measurement.
-  context.letterSpacing = '0px';
-  context.wordSpacing = '0px';
-  if (layout.rotate !== 0) {
-    const [pivotX, pivotY] = layout.pivot;
-    context.translate(pivotX, pivotY);
-    context.rotate((layout.rotate * Math.PI) / 180);
-    context.translate(-pivotX, -pivotY);
-  }
-  // Each unit a cut keeps whole (a character and its marks, an emoji sequence or a flag) where the
-  // one before it ends, by the canvas's own measure of it. Drawn whole, the text would be kerned by
-  // WebKit's canvas, which cannot turn kerning off, and form ligatures in Firefox's, and come out
-  // narrower than its layout; drawn by smaller pieces, a flag or an emoji sequence would come apart.
-  // Measured in Chromium, Firefox and WebKit: the advances of the units add up to the measured width
-  // in all three.
-  let x = layout.x;
-  for (const unit of unitsOf(layout.text)) {
-    context.fillText(unit, x, layout.y);
-    x += context.measureText(unit).width;
-  }
-  context.restore();
 }
 
 function textAttributes(layout: TextLayout, style: TextStyle | undefined): SvgAttributes {

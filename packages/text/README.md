@@ -111,6 +111,9 @@ attribute are escaped. A name the browser does not know is ignored, so SVG text 
 parent's fill and a canvas keeps the fill it had; a canvas cannot paint `url(#id)` either, and
 ignores it the same way.
 
+`drawText` restores the canvas's state even if drawing throws. The error still reaches you, and
+anything already drawn stays.
+
 The font has to reach whoever views the drawing:
 
 - **An SVG document** carries it in a `<style>` element: `fontFaceCss(excalifontFiles, labels)`
