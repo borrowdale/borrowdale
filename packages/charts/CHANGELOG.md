@@ -1,5 +1,23 @@
 # @borrowdale/charts
 
+## 0.23.0
+
+### Minor Changes
+
+- c58ce38: Add surfaces. A `surface` series draws a field as a landscape in a box on three axes, from the data of a contour or a raster: a grid `{ x, y, values }` of at most 100 columns and 100 rows, with `null` for a gap, or 3 to 2,000 `[x, y, value]` samples. What is in front hides what is behind. Each cell, or each triangle between samples, has the colour of the mean of its values through `colorAxis`; with a `color` of its own the surface is white, with its lines in that colour. `meshLines` sets the most lines drawn across a grid each way, and at 0 a surface has none; samples have every side of their triangles drawn, or none. `floor: 'contours'` draws the field's contours under the surface. The chart's new `view` turns the box by its `azimuth`, looks down on it from an `elevation` of 10 to 80 degrees and sets its `boxHeight`. `axes` takes `x`, `y` and an optional `z`. Left out, `z` is linear, with the title and the number format of the colour axis. The new errors, each an `InvalidChartError` that names its place, include a second surface, or another series beside one; a `view` on any other chart; `meshLines: 0` on a surface with a `color`; and `share` asking for an axis of a surface. The error for a `colorAxis` with nothing to colour lists the new series. `SurfaceSeries`, `SpaceAxes`, `SpaceFloorAxis`, `SpaceView` and `FieldSamples` are exported.
+
+### Patch Changes
+
+- 5138ebd: Restore the canvas's state when drawing on it throws. After an error in `drawChart`, such as a font that has not loaded, a figure of several panels left its panel's offset on the canvas, and anything cut to a box left the cut, so the next drawing came out in the wrong place or with parts missing. `drawText` left its font, colour and rotation when the canvas itself threw. What was already drawn stays.
+- 4178eea: Draw canvas text as wide as it was measured at the font sizes that browsers change. Firefox rounds a canvas font size to 7 significant bits and draws none larger than 2,000. Text at most fractional sizes, as in word clouds, and at many whole sizes above 128 came out too wide or too narrow there, by up to 1 part in 128, and text above 2,000 far too narrow. `drawText` now sets the nearest size that every browser keeps and scales the canvas to make up the difference. In Chromium and WebKit the edges of letters at such sizes can change shade slightly. Chromium cut some of these sizes to hundredths, so letters there can also move slightly, to where they were measured. Whole sizes up to 128 are drawn as before, and SVG output does not change.
+- 5dd5d98: Lay out a chart with many series of labelled contour lines in about as much memory as the same chart without labels. With `dataLabels`, the grid of each such series stayed in memory until the last contour had been drawn, or the next raster or filled contour was reached. A service that draws charts from specs it does not control should upgrade, as such a chart could use up its memory. Where another series that writes text stands between a labelled contour and a later contour, with or without labels, `layout.labels` and `layout.missing` can list the same entries in another order than before.
+- 0a8bbf8: Draw and measure many labels faster. In Chromium, `drawText`, which draws the labels of `drawChart` too, took most of its time asking the browser whether the font had loaded. It now asks only when a face of the font has not. In one measurement, short labels were drawn about 20 times faster. Measuring text no longer checks the default font again for every label; a font of your own is still checked each time, as it may have changed. In a font split into many files it finds each character without reading every range, as long as a file's ranges ascend and do not overlap. `fontFaceCss` no longer compares every range with every character of the document.
+- Updated dependencies [5138ebd]
+- Updated dependencies [4178eea]
+- Updated dependencies [0a8bbf8]
+  - @borrowdale/text@0.23.0
+  - @borrowdale/core@0.23.0
+
 ## 0.22.0
 
 ### Patch Changes
