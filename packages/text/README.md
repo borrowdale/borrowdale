@@ -91,11 +91,14 @@ text is as wide as measured: SVG text switches them off, and `drawText` draws ea
 `fitText` keeps whole (a character with its marks, an emoji sequence, a flag) where the one before
 it ends. The test suite draws every reference label the font covers in Chromium, Firefox and WebKit,
 through all three renderers, and requires the drawn width to match the measured width within 0.05
-user units. SVG text asks for `text-rendering: geometricPrecision`, and `drawText` does where the
-canvas supports it (WebKit's does not), so Chromium keeps fractional glyph advances even under full
-font hinting. Where the request is lost, as under a Content-Security-Policy that blocks
-`toSvgText`'s `style` attribute, a browser that rounds each glyph to whole pixels draws text wider
-or narrower: by about 2 units across the test suite's labels, and more on longer text.
+user units. Browsers change some canvas font sizes: Firefox rounds one to 7 significant bits (in
+Firefox 151, 35.27 to 35.5 and 129 to 128) and draws none larger than 2,000, and Chromium cuts one
+to hundredths. So `drawText` sets the nearest size that every browser keeps, and scales the canvas
+to make up the difference. SVG text asks for `text-rendering: geometricPrecision`, and `drawText`
+does where the canvas supports it (WebKit's does not), so Chromium keeps fractional glyph advances
+even under full font hinting. Where the request is lost, as under a Content-Security-Policy that
+blocks `toSvgText`'s `style` attribute, a browser that rounds each glyph to whole pixels draws text
+wider or narrower: by about 2 units across the test suite's labels, and more on longer text.
 
 ## Rendering
 
@@ -110,6 +113,9 @@ or narrower: by about 2 units across the test suite's labels, and more on longer
 attribute are escaped. A name the browser does not know is ignored, so SVG text then takes its
 parent's fill and a canvas keeps the fill it had; a canvas cannot paint `url(#id)` either, and
 ignores it the same way.
+
+`drawText` restores the canvas's state even if drawing throws. The error still reaches you, and
+anything already drawn stays.
 
 The font has to reach whoever views the drawing:
 

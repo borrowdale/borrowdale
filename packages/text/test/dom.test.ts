@@ -40,8 +40,11 @@ function fakeContext(fonts: unknown) {
     canvas: { ownerDocument: { fonts } },
     save: vi.fn(),
     restore: vi.fn(),
-    translate: vi.fn(),
-    rotate: vi.fn(),
+    // Every change of the coordinates, in order.
+    moves: vi.fn(),
+    translate: vi.fn((x: number, y: number) => context.moves('translate', x, y)),
+    rotate: vi.fn((angle: number) => context.moves('rotate', angle)),
+    scale: vi.fn((x: number, y: number) => context.moves('scale', x, y)),
     fillText: vi.fn(),
     // Ten units per UTF-16 code unit, so a unit's width shows how many code units it has.
     measureText: vi.fn((text: string) => ({ width: text.length * 10 })),
@@ -85,6 +88,28 @@ function contextInheritingTextRendering(): ReturnType<typeof loadedContext> {
   const { textRendering, ...own } = Object.getOwnPropertyDescriptors(loadedContext());
   return Object.create(Object.defineProperties({}, { textRendering }), own);
 }
+
+// Sizes laid out, and the size set on the canvas instead, which every browser draws as it is given.
+const CANVAS_SIZES = [
+  [0.1, 0.25],
+  [0.25, 0.25],
+  [8.11, 8],
+  [11.375, 11.5],
+  [12, 12],
+  [12.3, 12.25],
+  [12.5, 12.5],
+  [15.75, 15.75],
+  [15.9, 16],
+  [16.4, 16.5],
+  [35.27, 35.5],
+  [127, 127],
+  [128, 128],
+  [129, 128],
+  [131, 132],
+  [2000, 2000],
+  [2500, 2000],
+  [10_000, 2000],
+] as const;
 
 // Each returns the call, unmade, for `expect(...).toThrow`.
 function drawing(context: unknown, style?: unknown) {
@@ -297,6 +322,48 @@ describe('drawText', () => {
     drawText(context as unknown as CanvasRenderingContext2D, layoutText('AB', at), { fill: 'red' });
 
     expect(context.fillStyle).toBe('red');
+  });
+
+  it.each(CANVAS_SIZES)('sets a size of %s on the canvas as %s', (fontSize, size) => {
+    const context = loadedContext();
+
+    drawText(context as unknown as CanvasRenderingContext2D, layoutText('A', { ...at, fontSize }));
+
+    expect(context.font).toBe(`${size}px "Hand Test"`);
+  });
+
+  it('scales the canvas from the size it set to the size laid out, about the start of the text', () => {
+    const context = loadedContext();
+
+    drawText(context as unknown as CanvasRenderingContext2D, layoutText('AB', { ...at, fontSize: 160.5 }));
+
+    expect(context.font).toBe('160px "Hand Test"');
+    expect(context.moves.mock.calls).toEqual([['translate', 100, 50], ['scale', 160.5 / 160, 160.5 / 160], ['translate', -100, -50]]);
+    expect(context.fillText.mock.calls).toEqual([['A', 100, 50], ['B', 110, 50]]);
+  });
+
+  // Anchored at its end, so that the text starts 192.6 units from the point it turns about.
+  it('turns the canvas about the pivot first, and then scales it about the start of the text', () => {
+    const context = loadedContext();
+
+    drawText(context as unknown as CanvasRenderingContext2D, layoutText('AB', { ...at, fontSize: 160.5, anchor: 'end', rotate: 90 }));
+
+    expect(context.moves.mock.calls).toEqual([
+      ['translate', 100, 50],
+      ['rotate', Math.PI / 2],
+      ['translate', -100, -50],
+      ['translate', -92.6, 50],
+      ['scale', 160.5 / 160, 160.5 / 160],
+      ['translate', 92.6, -50],
+    ]);
+  });
+
+  it('does not scale the canvas for a size it can set', () => {
+    const context = loadedContext();
+
+    drawText(context as unknown as CanvasRenderingContext2D, layoutText('AB', { ...at, fontSize: 12.5 }));
+
+    expect(context.scale).not.toHaveBeenCalled();
   });
 
   it('rotates around the pivot', () => {
