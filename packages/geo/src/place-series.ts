@@ -15,7 +15,8 @@ const MAX_NAME_LENGTH = 1000;
 const SYMBOL_SIZES = [2, 60] as const;
 const PIE_SIZES = [10, 200] as const;
 const PARTS = [2, 12] as const;
-const PLACE_KEYS = ['longitude', 'latitude', 'x', 'y', 'id', 'name'];
+/** What says where a place is, and what it is called. */
+export const PLACE_KEYS = ['longitude', 'latitude', 'x', 'y', 'id', 'name'];
 
 /** A place as read. */
 export interface Place {
@@ -46,7 +47,7 @@ export type ReadPlace = (path: string, row: Fields) => Pick<Place, 'at' | 'name'
 // seconds to check.
 const LINE_BREAK = /[\n\r\u0085\u2028\u2029]/;
 /** What a place is called, for its tooltip and beside it. A table has an empty string where a name is missing. */
-const name: Check<string> = (path, raw) => {
+export const checkName: Check<string> = (path, raw) => {
   const given = shortText(MAX_NAME_LENGTH)(path, raw);
   const stray = notXml(given);
   if (stray !== undefined) fail(path, `is not valid: Text contains ${stray}, which SVG cannot hold`);
@@ -70,12 +71,12 @@ export function placeReader(regions: readonly Region[], globe: boolean): (find: 
     const stray = (globe ? ['x', 'y'] : ['longitude', 'latitude']).find((key) => row.has(key));
     if (stray !== undefined) fail(`${path}.${stray}`, `is not for this map: a place on ${globe ? 'a globe has a longitude and a latitude' : 'a plan has an x and a y, in its units'}`);
     const own = row.has(across) || row.has(down) ? [row.required(across, readAcross), row.required(down, readDown)] as const : undefined;
-    const named = row.optional('id', (at, raw) => ({ region: find(at, raw), called: () => name(at, String(raw)) }));
+    const named = row.optional('id', (at, raw) => ({ region: find(at, raw), called: () => checkName(at, String(raw)) }));
     if (own === undefined && named === undefined) fail(path, `needs ${globe ? 'a longitude and a latitude' : 'an x and a y'}, or the id of a region`);
     const region = named?.region;
     const at = own ?? (region === undefined ? undefined : centreOf(region));
     if (at === undefined) return undefined;
-    return { at, name: row.optional('name', name) || (region === undefined ? undefined : regions[region]!.name) || named?.called() || undefined };
+    return { at, name: row.optional('name', checkName) || (region === undefined ? undefined : regions[region]!.name) || named?.called() || undefined };
   };
 }
 

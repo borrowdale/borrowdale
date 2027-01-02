@@ -110,6 +110,12 @@ describe('dots', () => {
   });
 });
 
+describe('a place without a name', () => {
+  it.each<[at: [number, number], tooltip: string]>([[[0, 0], '0° N, 0° E'], [[5, -3], '3° S, 5° E'], [[-5, 3], '3° N, 5° W']])('is given by where it is: %j', ([longitude, latitude], tooltip) => {
+    expect(titles(draw([points([place(longitude, latitude)])], { fit: { west: -10, south: -10, east: 30, north: 30 } }))).toEqual(['Square', tooltip]);
+  });
+});
+
 describe('bubbles', () => {
   const TWO = [place(10, 20, { name: 'Small', size: 25 }), place(20, 10, { name: 'Large', size: 100 })];
 

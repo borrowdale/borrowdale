@@ -50,12 +50,41 @@ function onOneFoot({ reach, shape }: Stand, apart: number): (drawing: Drawing, s
   };
 }
 
+// How long a stretch of a flow the legend shows, the widest that is drawn as a line, and the room between one and the next.
+const STRETCH = 24;
+const WIDEST_LINE = 3;
+const ROW_GAP = 3;
+
+/** Stretches of flows as wide as sizes, under one another, each with its number. */
+function inRows(drawing: Drawing, steps: readonly Step[]): SizeMarks {
+  const line = drawing.lineHeight();
+  const heights = steps.map(({ extent }) => Math.max(line, extent + ROW_GAP));
+  return {
+    width: STRETCH + LEAD + Math.max(...steps.map(({ written }) => drawing.width(written))),
+    height: heights.reduce((sum, height) => sum + height, 0),
+    draw: (left, top) => {
+      let above = top;
+      steps.forEach(({ extent, written }, i) => {
+        const y = above + heights[i]! / 2;
+        above += heights[i]!;
+        const key = ['legend', 'sizeAxis', i];
+        drawing.push(
+          extent <= WIDEST_LINE
+            ? drawing.outline({ kind: 'line', x1: left, y1: y, x2: left + STRETCH, y2: y }, { stroke: INK }, key, { strokeWidth: extent })
+            : drawing.outline({ kind: 'rectangle', x: left, y: y - extent / 2, width: STRETCH, height: extent }, MARK, key),
+          drawing.text(written, { ...START, x: left + STRETCH + LEAD, y }),
+        );
+      });
+    },
+  };
+}
+
 // How far apart the spikes of the legend stand.
 const SPIKES_APART = 12;
 
 /** How the legend shows the sizes of each type. A `Record`, so a type added without it fails to compile. */
 const SIZE_MARKS: Readonly<Record<SizedSeriesType, (drawing: Drawing, steps: readonly Step[]) => SizeMarks>> = {
-  bubble: onOneFoot(CIRCLE, 0), pie: onOneFoot(CIRCLE, 0), spike: onOneFoot(TRIANGLE, SPIKES_APART),
+  bubble: onOneFoot(CIRCLE, 0), pie: onOneFoot(CIRCLE, 0), spike: onOneFoot(TRIANGLE, SPIKES_APART), flow: inRows,
 };
 
 /** The size axis in the legend: its title over the marks of its round sizes, each with its number. */

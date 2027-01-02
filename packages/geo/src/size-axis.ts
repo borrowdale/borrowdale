@@ -1,9 +1,9 @@
-// How sizes become bubbles, spikes or pies: one scale for the whole map.
+// How sizes become bubbles, spikes, pies or flows: one scale for the whole map.
 import {
   aSeries, fail, fields, formatValue, MAX_NAME, number, readNumberFormat, text, writesExactly, type Extent, type Fields,
 } from '@borrowdale/charts/internal';
 import type { Point, Shape } from '@borrowdale/core';
-import { placeSeries, SIZED_TYPES, type CheckedMapSeries, type PlaceSeriesType, type SeriesOf } from './map-series.js';
+import { markedSeries, SIZED_TYPES, type CheckedMapSeries, type MarkedSeriesType, type PlaceSeriesType, type SeriesOf } from './map-series.js';
 import type { Sizes } from './series-kind.js';
 
 /** How sizes become marks. */
@@ -13,6 +13,8 @@ interface Scale {
   share: number;
   /** How wide or how high the mark of a share of the largest size is, as a share of that one's. */
   grown: (share: number) => number;
+  /** How wide or how high the mark of any size is at least. */
+  least: number;
   /** The sizes in the legend: each at most this share of the one before it, for marks that are told apart. */
   next: number;
 }
@@ -38,15 +40,19 @@ export const TRIANGLE: Stand = {
 export const STANDS: Readonly<Record<PlaceSeriesType, Stand>> = { points: CIRCLE, bubble: CIRCLE, spike: TRIANGLE, pie: CIRCLE };
 
 /** The types that can be on the size axis: those whose marks do not always have an extent of their own. */
-export type SizedSeriesType = { [K in PlaceSeriesType]: SeriesOf<K>['extent'] extends number ? never : K }[PlaceSeriesType];
+export type SizedSeriesType = { [K in MarkedSeriesType]: SeriesOf<K>['extent'] extends number ? never : K }[MarkedSeriesType];
 
 /** Areas follow sizes. */
-const ROUND: Scale = { largest: 40, share: 1 / 8, grown: Math.sqrt, next: 1 / 4 };
-/** The scale of each type: the areas of circles follow sizes, and so do the heights of spikes. */
+const ROUND: Scale = { largest: 40, share: 1 / 8, grown: Math.sqrt, least: 0, next: 1 / 4 };
+/**
+ * The scale of each type: the areas of circles follow sizes, and so do the heights of spikes and the widths of flows. A
+ * flow thinner than a unit could hardly be seen.
+ */
 const SCALES: Readonly<Record<SizedSeriesType, Scale>> = {
   bubble: ROUND,
   pie: ROUND,
-  spike: { largest: 80, share: 1 / 4, grown: (share) => share, next: 1 / 2 },
+  spike: { largest: 80, share: 1 / 4, grown: (share) => share, least: 0, next: 1 / 2 },
+  flow: { largest: 16, share: 1 / 25, grown: (share) => share, least: 1, next: 1 / 2 },
 };
 
 /** The scale of a map's sizes. */
@@ -64,7 +70,7 @@ const LARGEST = [4, 400] as const;
 
 /** The scale of the sizes of `series`, or nothing for a map without. */
 export function checkSizeAxis(r: Fields, series: readonly CheckedMapSeries[], shorter: number): CheckedSizeAxis | undefined {
-  const sized = placeSeries(series).filter((entry): entry is SeriesOf<SizedSeriesType> => entry.extent === undefined);
+  const sized = markedSeries(series).filter((entry): entry is SeriesOf<SizedSeriesType> => entry.extent === undefined);
   const first = sized[0];
   if (first === undefined) return r.optional('sizeAxis', (path) => fail(path, `needs a series with sizes: ${SIZED_TYPES.join(', ')}`));
   const other = sized.find(({ type }) => type !== first.type);
@@ -90,7 +96,7 @@ export function checkSizeAxis(r: Fields, series: readonly CheckedMapSeries[], sh
 
 /** How wide or how high the mark of a size is. */
 export const markSize = ({ type, most, largest }: CheckedSizeAxis, size: number): number =>
-  (size === 0 ? 0 : largest * SCALES[type].grown(size / most));
+  (size === 0 ? 0 : Math.max(SCALES[type].least, largest * SCALES[type].grown(size / most)));
 
 /** The largest of 1, 2 and 5 times a power of ten that is not above `value`. */
 function roundBelow(value: number): number {

@@ -9,7 +9,7 @@ import type { Smaller } from './edge-room.js';
 import { TAU } from './math.js';
 import { placeSeries, type PlaceSeriesType, type SeriesOf } from './map-series.js';
 import type { CheckedMap } from './map-spec.js';
-import { shownOf, writtenPlace } from './marks.js';
+import { PLAIN_GROUND, shownOf, SMALL_WOBBLE, writtenPlace } from './marks.js';
 import { drawPie, slicesOf } from './pies.js';
 import type { Place } from './place-series.js';
 import type { Projected } from './projection.js';
@@ -17,12 +17,8 @@ import { groundOf, tinted, titled, type ItemOf, type PaintOf } from './region-pa
 import type { Frame, LonLat } from './shapes.js';
 import { STANDS } from './size-axis.js';
 
-// The ground of a colour that cannot be mixed.
-const PLAIN_GROUND = '#ffffff';
 // The largest dot drawn as a filled shape of few corners. A map can show thousands, and a circle is three times the work.
 const LARGEST_DOT = 8;
-// How much a dot wobbles, as a share of what other shapes do: with all of it, so small a shape would be torn.
-const DOT_WOBBLE = 0.4;
 // The room between a mark and its name.
 const NAME_GAP = 3;
 // How much of a name lies to the left of its spot.
@@ -122,7 +118,7 @@ function nodesOf(map: CheckedMap, type: PlaceSeriesType, extent: number, paint: 
   const fill = given.fill ?? paint.color;
   if (type === 'points' && extent <= LARGEST_DOT) {
     const flat: SketchStyle = { fill, fillStyle: 'solid', stroke: 'none' };
-    return (drawing, at) => [drawing.shape(aboutPlace(at, extent, DOT), flat, key, { ...style, roughness: DOT_WOBBLE * (given.roughness ?? 1) })];
+    return (drawing, at) => [drawing.shape(aboutPlace(at, extent, DOT), flat, key, { ...style, roughness: SMALL_WOBBLE * (given.roughness ?? 1) })];
   }
   const { shape } = STANDS[type];
   const pale = isHex(fill) ? tinted(fill) : PLAIN_GROUND;
@@ -148,9 +144,10 @@ const aboutPlace = ([x, y]: Point, diameter: number, ring: readonly Point[]): Sh
 
 /**
  * Writes the names of marks beside them, the largest first, each on the first side where it crosses nothing in `room` and
- * stays inside `frame`. On regions that are painted by a series, each stands on a white plate.
+ * stays inside `frame`. Where the `ends` of lines are given, a side that is clear of them comes before the others. On
+ * regions that are painted by a series, and over lines, each stands on a white plate.
  */
-export function nameMarks(drawing: Drawing, marks: readonly PlaceMark[], frame: Frame, room: LabelRoom, plated: boolean): void {
+export function nameMarks(drawing: Drawing, marks: readonly PlaceMark[], frame: Frame, room: LabelRoom, plated: boolean, ends?: LabelRoom): void {
   const line = drawing.lineHeight();
   for (const { type, at: [x], box, label, key } of [...marks].sort((a, b) => b.extent - a.extent)) {
     // Measured this once, not on each side: names can be long, and many.
@@ -163,15 +160,15 @@ export function nameMarks(drawing: Drawing, marks: readonly PlaceMark[], frame: 
       { x, y: box.top - NAME_GAP, anchor: 'middle', baseline: 'bottom' },
       { x, y: box.bottom + NAME_GAP, anchor: 'middle', baseline: 'top' },
     ] as const;
-    for (const spot of spots) {
+    const boxed = spots.map((spot) => {
       const { x: at, y, anchor, baseline } = spot;
       const before = BEFORE[anchor] * wide;
       // Every line reaches as far up and down, whatever it says.
-      const taken = boxAt({ ...drawing.extent('x', { anchor, baseline }), left: before, right: wide - before }, at, y);
-      if (!takeRoom(taken, frame, room)) continue;
-      if (plated) drawing.push(drawing.plate(taken, [...key, 'plate']));
-      drawing.push(drawing.textMark(label, spot));
-      break;
-    }
+      return { spot, box: boxAt({ ...drawing.extent('x', { anchor, baseline }), left: before, right: wide - before }, at, y) };
+    });
+    const found = (ends && boxed.find(({ box: own }) => ends.clear(own) && takeRoom(own, frame, room))) ?? boxed.find(({ box: own }) => takeRoom(own, frame, room));
+    if (!found) continue;
+    if (plated) drawing.push(drawing.plate(found.box, [...key, 'plate']));
+    drawing.push(drawing.textMark(label, found.spot));
   }
 }

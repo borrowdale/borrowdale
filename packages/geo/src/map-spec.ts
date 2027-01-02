@@ -42,7 +42,7 @@ export interface CheckedMap extends CheckedChartBase {
   series: readonly CheckedMapSeries[];
   /** The series of hexagons, if there is one. Their colours are known once they are counted: its axis makes them, in place of `color`. */
   hexagons: { series: SeriesOf<'hexbin'>; axis: CheckedColorAxis } | undefined;
-  /** The scale of the sizes of places, `undefined` for a map without. */
+  /** The scale of the sizes of places and lines, `undefined` for a map without. */
   sizes: CheckedSizeAxis | undefined;
   labels: MapLabels;
 }

@@ -55,7 +55,7 @@ const ALONG_THE_EQUATOR = Array.from({ length: 35 }, (_, i) => ({ longitude: 10 
 /** A place 30 units from the next for each of `values`. */
 const inARow = (...values: (number | null)[]) => values.map((value, i) => at(20 + 30 * i, 20, value));
 const ONE_CELL = { series: { name: 'Visitors', reduce: 'count', style: {}, binWidth: 16 }, held: [{ key: [0, 0], count: 1, value: 1 }], color: { color: String } } as unknown as Cells;
-const LEAVES_NOTHING = { ring: () => [], line: () => [] };
+const LEAVES_NOTHING = { ring: () => [], line: () => [], ofGlobe: false };
 
 describe('hexagons', () => {
   it('count the places in each, from the top down', () => {

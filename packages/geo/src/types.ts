@@ -110,7 +110,7 @@ export const UNMATCHED = ['refuse', 'leave-out'] as const;
 export type UnmatchedRows = (typeof UNMATCHED)[number];
 
 export const LABELS = ['none', 'name', 'value'] as const;
-/** What is written on the regions of a map, or beside the places of a series: nothing, their names, or their values. */
+/** What is written on the regions of a map, beside the places of a series or in the middle of its lines: nothing, their names, or their values. */
 export type MapLabels = (typeof LABELS)[number];
 
 /** What every series of a map has. */
@@ -118,7 +118,7 @@ export interface MapSeriesBase {
   /**
    * Unique in the map, at most 100 characters. Names a `regions` series in the legend and in tooltips. The name of a
    * `choropleth` is not shown, as the legend shows its colour axis: say what the values are in `colorAxis.title`. Nor is
-   * that of a `bivariate` series, whose two values have a title each, nor of a `cartogram` or a series of places whose
+   * that of a `bivariate` series, whose two values have a title each, nor of a `cartogram` or a series of places or lines whose
    * rows have a value, nor of a `hexbin` or a `density`, nor of a `pie`, whose parts are named. That of a `cartogram` of
    * sizes alone is in the legend, where one is asked for.
    */
@@ -129,9 +129,9 @@ export interface MapSeriesBase {
    */
   unmatched?: UnmatchedRows | undefined;
   /**
-   * Core style options for the series' regions or places, over the map's `style`. That of regions takes no `stroke`, as
-   * outlines are drawn in the style of the map. Where a value colours them it takes no `fill`, and that of a `spike` or
-   * of a `density` in lines no `stroke`.
+   * Core style options for the series' regions, places or lines, over the map's `style`. That of regions takes no `stroke`, as
+   * outlines are drawn in the style of the map. Where a value colours them it takes no `fill`, and that of a
+   * `spike`, of a `route` or of a `density` in lines no `stroke`.
    */
   style?: SketchStyle | undefined;
 }
@@ -257,7 +257,8 @@ export interface PlaceSeriesBase extends MapSeriesBase {
   color?: string | undefined;
   /**
    * What is written beside each place, on the first side with room, the largest first: its `name`, or with `value` its
-   * size, its `value` or both. One without room keeps its tooltip. Defaults to `none`.
+   * size, its `value` or both. A side that is clear of the ends of lines comes before the others. One without room keeps its
+   * tooltip. Defaults to `none`.
    */
   labels?: MapLabels | undefined;
 }
@@ -315,6 +316,71 @@ export interface PieSeries extends Omit<PlaceSeriesBase, 'color'> {
   symbolSize?: number | undefined;
 }
 
+/** A place where a line starts, stops or ends, as a row of `points` gives one. */
+export type LinePlace = Omit<MapPlace, 'value'>;
+
+/** A line from one place to another. */
+export interface MapLine {
+  /** Where it starts. */
+  from: LinePlace;
+  /**
+   * Where it ends. Like each stop, it is neither at the place before it nor just opposite that on the globe, where every way
+   * is as short. With a stop in `via`, a line can end where it starts.
+   */
+  to: LinePlace;
+  /**
+   * The stops on its way, in order: at most 1,000. Each counts as a row. A flow can pass by one that is nearer to another
+   * place on its way than about half its width, or than 3.5 units where it is narrow.
+   */
+  via?: readonly LinePlace[] | undefined;
+  /** On one line, for its tooltip and its label. Without one, or with an empty one: its two ends, as in `Budapest to London`. */
+  name?: string | undefined;
+  /**
+   * What colours it, through the colour axis: in every row of the series or in none. One of `null` is drawn in grey. The
+   * colour axis serves series of one type at a time.
+   */
+  value?: number | null | undefined;
+}
+
+/** A line with a size. */
+export interface SizedLine extends MapLine {
+  /** 0 or more. A line whose size is 0 or `null` is not drawn. */
+  size: number | null;
+}
+
+export const LINKS = ['line', 'arrow'] as const;
+/** What a line ends in: nothing, or an arrowhead. */
+export type LineLinks = (typeof LINKS)[number];
+
+/** What every series of lines has. They take the shortest way over the globe and the straight one on a plan, but for their `bend`. */
+export interface LineSeriesBase extends MapSeriesBase {
+  /** Overrides the colour picked from the palette. Not for a series whose rows have a value. */
+  color?: string | undefined;
+  /** What is written in the middle of each line, where it has room: its `name`, or with `value` its size, its `value` or both. Defaults to `none`. */
+  labels?: MapLabels | undefined;
+  /** Whether each line ends in an arrowhead. Defaults to `line` for a `route`, and to `arrow` for a `flow`. */
+  links?: LineLinks | undefined;
+  /**
+   * How far the middle of each line is pushed to its right, as a share of its length from -0.5 to 0.5: below 0 to its left.
+   * A line with stops is bent from each place to the next, by that share of each length. A wide and short line would fold
+   * over itself, so the share is at most its length divided by eight times its width. Defaults to 0 for a `route`, and to
+   * 0.15 for a `flow`, so that the way there and the way back part.
+   */
+  bend?: number | undefined;
+}
+
+/** Lines of one width, 1.8 units or as the `strokeWidth` of a `style` says. */
+export interface RouteSeries extends LineSeriesBase {
+  type: 'route';
+  data: readonly MapLine[];
+}
+
+/** Lines as bands whose widths follow their sizes, the wider under the narrower. */
+export interface FlowSeries extends LineSeriesBase {
+  type: 'flow';
+  data: readonly SizedLine[];
+}
+
 /** What every series that counts places has. It is only for maps that keep areas in proportion, as a `cartogram` is. */
 export interface CountedSeriesBase extends MapSeriesBase {
   /** The places. Their names are not shown, and only a `hexbin` whose `reduce` is `sum` or `mean` uses their `value`. */
@@ -358,15 +424,16 @@ export interface DensitySeries extends CountedSeriesBase {
   shares?: readonly number[] | undefined;
 }
 
-/** How sizes become bubbles, spikes or pies: one scale for the whole map, so that equal sizes are drawn equal in every series. */
+/** How sizes become bubbles, spikes, pies or flows: one scale for the whole map, so that equal sizes are drawn equal in every series. */
 export interface SizeAxis {
   /** What a size is, as in `People`: at most 100 characters. Required where the rows have a value too, as tooltips name both. */
   title?: string | undefined;
   /** How it is written in tooltips, in labels and in the legend. */
   format?: NumberFormat | undefined;
   /**
-   * How wide the bubble or the pie, or how high the spike, of the largest size is, from 4 to 400 units. Defaults to an
-   * eighth of the drawing's shorter side, at most 40, and for a spike to a quarter of it, at most 80.
+   * How wide the bubble, the pie or the flow, or how high the spike, of the largest size is, from 4 to 400 units. Defaults
+   * to an eighth of the drawing's shorter side, at most 40, for a spike to a quarter of it, at most 80, and for a flow to
+   * a 25th of it, at most 16.
    */
   largest?: number | undefined;
 }
@@ -376,12 +443,12 @@ export interface SizeAxis {
  * needs a default branch.
  */
 export type MapSeries = ChoroplethSeries | RegionsSeries | BivariateSeries | CartogramSeries | PointsSeries | BubbleSeries | SpikeSeries | PieSeries
-  | HexbinSeries | DensitySeries;
+  | RouteSeries | FlowSeries | HexbinSeries | DensitySeries;
 export type MapSeriesType = MapSeries['type'];
 
 /**
  * A map: its regions on a globe laid flat, or on a plan, as outlines, coloured by value or in groups, or as large as a
- * value, and what is shown of places on it.
+ * value, and what is shown of places on it and of the ways between them.
  */
 export interface MapSpec {
   /** From 1 to 10,000. */
@@ -395,8 +462,8 @@ export interface MapSpec {
   fontSize?: number | undefined;
   /**
    * Applies to everything the map draws, under each series' own `style`. Its `fill` replaces `color` and the colours
-   * of `regions` series, of places, of the parts of pies and of a `cartogram` of sizes alone, and is an error where values colour regions or
-   * places, or places are counted. A `fillStyle` other than `solid` hatches the regions. It takes no `seed`.
+   * of `regions` series, of places, of flows, of the parts of pies and of a `cartogram` of sizes alone, and is an error where values colour
+   * regions, places or lines, or places are counted. A `fillStyle` other than `solid` hatches the regions. It takes no `seed`.
    */
   style?: SketchStyle | undefined;
   /**
@@ -438,17 +505,17 @@ export interface MapSpec {
   /** What the map shows: from 1 to 100 series, of at most 100,000 rows in all. Left out, a map shows its regions alone. */
   series?: readonly MapSeries[] | undefined;
   /**
-   * How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places whose rows have a value, or
+   * How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places or lines whose rows have a value, or
    * a `hexbin` or a `density`. For a `density` it takes, beside its `type`, a `title` and a `scheme` or `stops`, and no
    * more: its classes are the shares.
    */
   colorAxis?: ColorAxis | undefined;
-  /** How sizes become bubbles, spikes or pies. Needs a `bubble` or a `spike` series, or a `pie` whose `area` is `total`. */
+  /** How sizes become bubbles, spikes, pies or flows. Needs a `bubble`, a `spike` or a `flow` series, or a `pie` whose `area` is `total`. */
   sizeAxis?: SizeAxis | undefined;
   /**
    * Where the legend stands: above the map, below it or on the right, or `none`. Defaults to `right` with a
-   * `bivariate`, a `bubble` or a `spike` series or pies by their `total`, unless a colour axis is too wide for that side,
-   * to `top` with a colour axis, or with two or more groups, series of places and parts of pies to name, and to `none`
+   * `bivariate`, a `bubble`, a `spike` or a `flow` series or pies by their `total`, unless a colour axis is too wide for that
+   * side, to `top` with a colour axis, or with two or more groups, series of places or lines and parts of pies to name, and to `none`
    * otherwise. Anything but `none` needs `series`.
    */
   legend?: LegendPosition | undefined;
@@ -456,7 +523,8 @@ export interface MapSpec {
    * What is written on each region, where it fits clear of its borders: its `name` (its id where it has none), or
    * its `value`, or both of its values, which needs a `choropleth`, a `bivariate` or a `cartogram`. Defaults to `name`
    * on a plan and to `none` otherwise. A region too small for it keeps its tooltip. A label keeps clear of bubbles,
-   * spikes and pies. On any map but that of a `cartogram` it looks at its own region alone, so a region drawn over it can cover it.
+   * spikes and pies and of the ends of lines, and lies over routes and flows. On any map but that of a `cartogram` it
+   * looks at its own region alone, so a region drawn over it can cover it.
    */
   labels?: MapLabels | undefined;
 }

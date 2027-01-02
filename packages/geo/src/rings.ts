@@ -103,3 +103,10 @@ export function thinned(points: readonly Point[], least: number): Point[] {
 }
 
 export const squaredDistance = ([x0, y0]: Point, [x1, y1]: Point): number => (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0);
+export const distanceBetween = (a: Point, b: Point): number => Math.sqrt(squaredDistance(a, b));
+
+/** From one point towards another, a unit long: nowhere where they are one. */
+export function towards(a: Point, b: Point): Point {
+  const length = distanceBetween(a, b);
+  return length === 0 ? [0, 0] : [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+}

@@ -219,6 +219,6 @@ describe('pies on a map', () => {
   });
 
   it('need sizes for a size axis', () => {
-    expect(() => draw([pie([here([1, 3])])], { sizeAxis: {} })).toThrow('Invalid chart: sizeAxis needs a series with sizes: bubble, spike, or pie with an area of total');
+    expect(() => draw([pie([here([1, 3])])], { sizeAxis: {} })).toThrow('Invalid chart: sizeAxis needs a series with sizes: bubble, spike, flow, or pie with an area of total');
   });
 });

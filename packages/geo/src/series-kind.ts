@@ -2,8 +2,9 @@
 import { fail, MAX_VALUE, nullable, number, type Check, type Fields } from '@borrowdale/charts/internal';
 import type { ReadPlace } from './place-series.js';
 import type { MapLabels, MapSeriesType } from './types.js';
+import type { NoWay } from './ways.js';
 
-/** What colours a region or a place, and how large it is: `null` for none. */
+/** What colours a region, a place or a line, and how large it is: `null` for none. */
 export const checkValue = nullable(number(-MAX_VALUE, MAX_VALUE, 'or null'));
 export const checkSize = nullable(number(0, MAX_VALUE, 'or null'));
 
@@ -33,7 +34,7 @@ export function rowValues(): RowValues {
   };
 }
 
-/** What a series says whose rows each give a mark. */
+/** What a series says whose rows each give a mark: a place or a line. */
 export interface Marked<M> {
   /** The values on the colour axis, `undefined` for a series off it. */
   values: readonly number[] | undefined;
@@ -59,9 +60,13 @@ export type ReadRows = <T>(row: Check<T>) => T[];
 export interface Reader {
   /** For a series of regions: a region takes one row, over all of them. */
   find: Find;
-  /** For a series of places. */
+  /** For a series of places, and for the ends of lines. */
   place: ReadPlace;
   rows: ReadRows;
+  /** Counts what a row holds besides itself as rows too, before it is read. */
+  reserve: (count: number) => void;
+  /** For a series of lines. */
+  noWay: NoWay;
   /** Whether the map has a colour axis. */
   axis: boolean;
 }
