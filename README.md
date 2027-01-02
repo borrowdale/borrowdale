@@ -30,7 +30,7 @@ industry was found.
 
 Planned: `@borrowdale/svg`, `@borrowdale/react`, `@borrowdale/elements`.
 
-The five packages share one version and are released together. Used in Node.js, they need version
+The published packages share one version and are released together. Used in Node.js, they need version
 22 or later.
 
 ## Documentation

@@ -5,7 +5,7 @@ Each package's release notes are generated from its changesets into its own chan
 [`@borrowdale/text`](packages/text/CHANGELOG.md),
 [`@borrowdale/charts`](packages/charts/CHANGELOG.md) and
 [`@borrowdale/geo`](packages/geo/CHANGELOG.md).
-The five packages share one version and are released together. Each release also has its notes on
+The packages share one version and are released together. Each release also has its notes on
 [GitHub](https://github.com/borrowdale/borrowdale/releases), and the
 [commit history](https://github.com/borrowdale/borrowdale/commits/main/) records every source change.
 

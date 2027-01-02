@@ -29,7 +29,7 @@ and `npm run typecheck` cover the website too. To work on it, run `npm run site`
 | `packages/*/test/golden/` | The golden corpora: `corpus.json` lists the inputs, `goldens.json` the expected output. Charts also read `apps/examples/statistical-cases.json` and, for figures of several charts, `packages/charts/test/golden/panels.json`; maps read `packages/geo/test/golden/maps.json` and, for figures that hold maps, `packages/geo/test/golden/panels.json` |
 | `apps/examples` | Runnable examples that load the built packages, and in `data-stories/` the code of each data story, pinned to a release on npm |
 | `apps/site` | The website: the guides in `content/`, and pages built from the package READMEs, the golden corpora and `apps/examples/statistical-cases.json` |
-| `scripts/` | Recording the goldens, generating the bundled font modules and country map, and preparing the manifests the release publishes |
+| `scripts/` | Recording the goldens, generating the bundled font modules and country map, preparing the manifests the release publishes, and checking what a release is about to publish |
 | `.changeset/` | Release notes waiting for the next release |
 
 ## Report a bug
@@ -131,7 +131,7 @@ npm. Nothing compares the PNG with the drawing, so export it again whenever the 
 ### Add a changeset for anything a package user can notice
 
 Run `npx changeset` for a new or changed API, a change to drawn output, a new or changed error, or a
-change to supported runtimes, and describe the change for someone reading the changelog. The five
+change to supported runtimes, and describe the change for someone reading the changelog. The
 packages share one version and are released together. While the version is 0.x, a breaking change
 or a substantial new feature is a minor release and anything else a patch. Changes to tests, CI or development tooling need no
 changeset.
@@ -143,7 +143,9 @@ and publishes the packages to npm. Merge it only after the Release run for the n
 `main` has updated it: updating its branch from `main` does not apply new changesets, and a
 changeset still waiting on the merged commit stops that release from being published. A changeset
 names only packages that are published to npm, never the website or the examples; one that does is
-never applied, and no release is published until it is deleted.
+never applied, and no release is published until it is deleted. The Release checks workflow fails on
+such a changeset in a pull request, and on one that names no package. A new package starts at version 0.0.0
+and needs a changeset: its first release raises it to the version the other packages get.
 
 ## Commits
 
@@ -162,9 +164,10 @@ the change is needed when that is not obvious from the diff. Keep each commit to
 - Open pull requests against `main`, and keep each one to a single change.
 - Fill in the template: what changed and why, the risks, and how it was tested.
 - Continuous integration runs on every pull request: the Library workflow builds, typechecks and
-  tests on Node.js 22, 24 and 26, and the Website workflow builds and tests the website. Run
-  `npm run build`, `npm run typecheck` and `npm test` yourself first, with the browsers installed,
-  and `npm run site:build` too when the website changes. Runs for a pull request from someone
+  tests on Node.js 22, 24 and 26, the Website workflow builds and tests the website, and the Release
+  checks workflow looks at the changesets, the lockfile, the published manifests and the workflow
+  files. Run `npm run build`, `npm run typecheck` and `npm test` yourself first, with the browsers
+  installed, and `npm run site:build` too when the website changes. Runs for a pull request from someone
   outside the project wait until a maintainer approves them. After the merge, the Library workflow
   runs again unless the merge changes only documentation (Markdown, the licence files and the issue
   forms), and the Website workflow runs when what the website is built from changes, the package
