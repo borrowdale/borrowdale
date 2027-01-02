@@ -44,8 +44,8 @@ export interface LineMark {
   key: SeedKey;
   /** What is written in its middle, or `undefined` for nothing. */
   label: string | undefined;
-  /** Draws it along its stretches, with what its tooltip says, cut at the edge of the map. */
-  draw: (drawing: Drawing, stretches: readonly Stretch[], edge: () => Edge) => void;
+  /** Draws it along its stretches, with what its tooltip says, cut at the edge of the map. Says whether it drew anything. */
+  draw: (drawing: Drawing, stretches: readonly Stretch[], edge: () => Edge) => boolean;
 }
 
 /** A line on a map as placed. */
@@ -92,7 +92,9 @@ function lineOf(map: CheckedMap, series: LineSeries, journey: Journey, paintOf: 
     label: { none: undefined, name: title, value }[labels],
     draw: (drawing, stretches, edge) => {
       const drawn = stretches.flatMap((stretch, i) => nodes(drawing, stretch, [...key, i], edge));
-      if (drawn.length > 0) drawing.mark(titled(title, says), drawn);
+      if (drawn.length === 0) return false;
+      drawing.mark(titled(title, says), drawn);
+      return true;
     },
   }];
 }

@@ -1,7 +1,8 @@
 import '../../core/test/support/forbid-unportable-calls.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { layoutMap, type ChartLayout, type MapSpec } from '@borrowdale/geo';
 import { besides, BLACK_TO_WHITE, GREY, GROUND, legendShapes, legendWords, lines, near, platesOf, reach, shapesOf, strokedIn, titles, wordsBeside } from './support/layout.js';
+import { Drawing } from '@borrowdale/charts/internal';
 import { cos, sin } from '@borrowdale/core/math';
 import { excalifont } from '@borrowdale/text';
 import { Added } from '../src/added.js';
@@ -658,8 +659,37 @@ describe('the legend of lines', () => {
 });
 
 const NAMES = { labels: 'name' };
+/** Every text that is laid out to see how far it reaches, while a map with these series is drawn. */
+const measuredIn = (series: object[]) => { const extent = vi.spyOn(Drawing.prototype, 'extent'); draw(series); const texts = extent.mock.calls.map(([text]) => text); extent.mockRestore(); return texts; };
+// 1 unit wide and 0.004 units long: too small to be drawn, where it has no head.
+const SPECK = { from: at(15, 15), to: at(15, 15.0004), name: 'Speck', size: 1 };
+/** The names of those of a map's flows that it shows, by its tooltips. */
+const flowsIn = (tooltips: readonly string[]) => tooltips.filter((text) => text.startsWith('Flow')).map((text) => text.slice(0, -': 1'.length));
+// From 130 units down to 0.002, each in a row of its own.
+const SHORTER_AND_SHORTER = Array.from({ length: 40 }, (_, i) => ({ from: at(10, 0.5 + 0.7 * i), to: at(10 + 13 * 0.75 ** i, 0.5 + 0.7 * i), name: `Flow ${i}`, size: 1 }));
 
 describe('the names of lines', () => {
+  // Nothing counts that work where no line is drawn: thousands of long names would take seconds.
+  it.each<[what: string, labels: string, written: string, unwritten: string]>([
+    ['names', 'name', 'Across', 'Speck'],
+    ['values', 'value', '100', '1'],
+  ])('are laid out only for lines that are drawn: %s', (_, labels, written, unwritten) => {
+    const texts = measuredIn([bar([{ ...ACROSS, size: 100 }, SPECK], { labels })]);
+
+    expect(texts).toContain(written);
+    expect(texts).not.toContain(unwritten);
+  });
+
+  // Beside one of size 100 they are 1 unit wide, and seen from a hundredth of a square unit on: from 0.01 units of length, or from
+  // 0.0032 with a head.
+  it.each<[what: string, extra: object, drawn: number]>([['bands', { links: 'line' }, 33], ['bands with a head', { links: 'arrow' }, 37]])('are laid out only for lines that are drawn, however short: %s', (_, extra, drawn) => {
+    const series = [flow([{ ...ACROSS, size: 100 }, ...SHORTER_AND_SHORTER], { bend: 0, labels: 'name', ...extra })];
+    const there = titles(draw(series));
+
+    expect(flowsIn(there)).toHaveLength(drawn);
+    expect(measuredIn(series)).toEqual(['Across', ...flowsIn(there)]);
+  });
+
   it('are left out unless they are asked for', () => {
     expect(wordsBeside(draw([route([ACROSS])]))).toEqual([]);
   });
