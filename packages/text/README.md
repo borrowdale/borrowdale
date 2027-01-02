@@ -135,9 +135,9 @@ The font has to reach whoever views the drawing:
   draw it: on such a page, leave the rules out or allow `data:` fonts. `loadFont` fails only if a
   face it made for the family, in that call or an earlier one, cannot load.
 
-Fonts and font files must come from you, never from chart data: a family name is global to the
-page, so a font file named like one of the page's own fonts would redraw the page's text, and
-measuring reads every range of a font's files for each label.
+Fonts and font files must come from you, never from chart data: a family name is global to the page,
+so a font file named like one of the page's own fonts would redraw the page's text, and measuring
+reads every range of a font's files for each label, except the default font's, which are read once.
 
 SVG text drawn before its font has loaded is redrawn by the browser when the font arrives.
 

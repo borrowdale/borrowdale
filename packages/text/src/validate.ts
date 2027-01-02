@@ -232,7 +232,16 @@ function measureInput(text: unknown, options: MeasureTextOptions): CheckedMeasur
   if (typeof fontSize !== 'number' || !(fontSize > 0 && fontSize <= MAX_FONT_SIZE)) {
     throw new Error(`fontSize must be a number greater than 0 and at most ${MAX_FONT_SIZE}, got ${show(fontSize)}`);
   }
-  return { text: checkText(text), fontSize, font: checkFont(font) };
+  return { text: checkText(text), fontSize, font: font === excalifont ? checkedDefault() : checkFont(font) };
+}
+
+// The default font, checked once: it is frozen, so it cannot change between two labels. Checked when a
+// label first needs it, as a bundle that only draws would otherwise carry the font's whole table.
+let checkedExcalifont: CheckedFont | undefined;
+
+function checkedDefault(): CheckedFont {
+  checkedExcalifont ??= checkFont(excalifont);
+  return checkedExcalifont;
 }
 
 function checkFont(given: Font): CheckedFont {

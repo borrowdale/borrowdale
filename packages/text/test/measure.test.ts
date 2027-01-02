@@ -49,6 +49,9 @@ const OTHER_MARKS = [
   ['a spacing mark', '\u0903'],
 ] as const;
 
+/** The default font with an A two em wide. */
+const wideA: Font = { ...excalifont, advances: { ...excalifont.advances, 0x41: 2000 } };
+
 // A font in one file whose ranges serve A, B and U+0301 the first time they are read, and only A after.
 function fontWithShiftingFiles(): Font {
   let reads = 0;
@@ -206,6 +209,21 @@ describe('measureText', () => {
     const unordered: Font = { ...splitFont, files: [{ ranges: [[0x0300, 0x0310], [0x41, 0x5a], [0x41, 0x41], [0x20, 0x20]] }] };
 
     expect(measureText('B\u0301', { fontSize: 10, font: unordered }).missing).toEqual([]);
+  });
+
+  it('measures a changed copy of the default font with its changes', () => {
+    expect(measureText('A', { fontSize: 10, font: wideA }).width).toBe(20);
+  });
+
+  // Only the default font is frozen, so only that one need not be checked again.
+  it("measures a caller's font as it is at each label, when it changes between two", () => {
+    const font = { ...handFont, unitsPerEm: 10 };
+
+    expect(measureText('A', { fontSize: 10, font }).width).toBe(5);
+
+    font.unitsPerEm = 20;
+
+    expect(measureText('A', { fontSize: 10, font }).width).toBe(2.5);
   });
 
   it('reads each end of a range once, so the ranges it checked are the ranges it measures with', () => {
