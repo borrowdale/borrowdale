@@ -57,6 +57,13 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+// The names and the groups are the site's own, so no example gives them.
+it('names a family, and puts it in its group', () => {
+  document.body.innerHTML = `<dialog>${familyPanel([family('bar'), family('surface')], 'all', true)}</dialog>`;
+
+  expect([shownGroups(dialog()).at(-1), tileOf(dialog(), 'surface').textContent]).toEqual(['Fields and surfaces', expect.stringContaining('Surface')]);
+});
+
 describe('opening the panel of families', () => {
   it('fills the panel when the button is clicked, and opens it', () => {
     const button = page();

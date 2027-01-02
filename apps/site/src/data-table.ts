@@ -116,6 +116,7 @@ function seriesRows(
       return series.data.map(([x, y, value]) => [series.name, `${place(x, format)}, ${place(y, format)}`, written(value, format)]);
     case 'contour':
     case 'raster':
+    case 'surface':
       return fieldRows(series, format, inFull);
     case 'vector':
       return series.data.map(([x, y, a, b]) => [series.name, `${written(x, inFull)}, ${written(y, inFull)}`, vectorValue(series, a, b, format)]);
@@ -160,10 +161,10 @@ function seriesRows(
       return unknownSeries(series);
   }
 }
-// One row per value of a contour's or a raster's field, at its place on x and y: those of a grid row by row
+// One row per value of a contour's, a raster's or a surface's field, at its place on x and y: those of a grid row by row
 // as it lists them, or each sample. Places are written in full, as two that are close would else read alike.
 function fieldRows(
-  { name, data }: Extract<ChartSpec['series'][number], { type: 'contour' | 'raster' }>, format: (value: number) => string, inFull: (value: number) => string,
+  { name, data }: Extract<ChartSpec['series'][number], { type: 'contour' | 'raster' | 'surface' }>, format: (value: number) => string, inFull: (value: number) => string,
 ): string[][] {
   const row = (x: ChartValue, y: ChartValue, value: number | null) => [name, `${written(x, inFull)}, ${written(y, inFull)}`, written(value, format)];
   return 'x' in data

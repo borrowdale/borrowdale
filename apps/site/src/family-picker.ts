@@ -58,6 +58,7 @@ const chartFamilies: Record<SeriesType, { label: string; group: Group }> = {
   graph: { label: 'Graph', group: 'network' },
   contour: { label: 'Contour', group: 'field' },
   raster: { label: 'Raster', group: 'field' },
+  surface: { label: 'Surface', group: 'field' },
   vector: { label: 'Vector', group: 'field' },
   voronoi: { label: 'Voronoi diagram', group: 'field' },
   wordCloud: { label: 'Word cloud', group: 'words' },

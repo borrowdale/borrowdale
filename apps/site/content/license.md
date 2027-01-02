@@ -4,7 +4,7 @@ BorrowdaleJS code is licensed under the [MIT License](../../../LICENSE). The bun
 
 ## Incorporated code
 
-The drawing engine includes work derived from rough.js, hachure-fill, points-on-curve, points-on-path, path-data-parser and fdlibm. The chart tick logic incorporates work from d3-array, the hierarchy layouts are ported from d3-hierarchy, the Voronoi charts from delaunator, robust-predicates, d3-delaunay, d3-polygon and d3-voronoi-map, the sankey and chord layouts from d3-sankey and d3-chord, the sankey's port laying out parallel sets too, the network layout from d3-force and d3-quadtree, and the edge bundling's curve, the stream graphs' offsets and the bump curve from d3-shape. Where contours cross a grid's cells follows d3-contour, and a field is filled in between its samples across delaunator's triangles.
+The drawing engine includes work derived from rough.js, hachure-fill, points-on-curve, points-on-path, path-data-parser and fdlibm. The chart tick logic incorporates work from d3-array, the hierarchy layouts are ported from d3-hierarchy, the Voronoi charts from delaunator, robust-predicates, d3-delaunay, d3-polygon and d3-voronoi-map, the sankey and chord layouts from d3-sankey and d3-chord, the sankey's port laying out parallel sets too, the network layout from d3-force and d3-quadtree, and the edge bundling's curve, the stream graphs' offsets and the bump curve from d3-shape. Where contours cross a grid's cells follows d3-contour, and a field is filled in between its samples, or drawn as a surface, across delaunator's triangles.
 
 - [Drawing engine notices](../../../packages/core/THIRD_PARTY_NOTICES.md)
 - [Chart notices](../../../packages/charts/THIRD_PARTY_NOTICES.md)
@@ -24,9 +24,9 @@ The three dashboards use saved snapshots retrieved on 29 October 2026. They reta
 - **NASA GISS:** GISTEMP v4 global land–ocean temperature anomalies. The source states no data licence; it asks for credit to NASA's Goddard Institute for Space Studies (or NASA GISS/GISTEMP) and for citations of the GISTEMP page, with its access date, and of [Lenssen et al. (2024)](https://doi.org/10.1029/2023JD040179). The gallery's close-up of global temperature draws the annual values of the same snapshot. [Dataset source](https://data.giss.nasa.gov/gistemp/).
 - **USGS:** M4.5+ 30-day earthquake feed, USGS-produced public-domain data. [Feed documentation](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php).
 
-The gallery's contour map and spikes draw the fells around Borrowdale.
+The gallery's contour map, surface and spikes draw the fells around Borrowdale.
 
-- **NOAA ETOPO 2022:** the heights of the land and sea floor by NOAA's National Centers for Environmental Information, on a 15 arc-second grid, CC0 1.0. The contour map uses every second row and every fourth column of it between 54.35° and 54.70° north and 3.45° and 2.86° west, rounded to whole metres, and the spikes every fourth of those rows and columns. [Dataset source](https://doi.org/10.25921/fd45-gt74).
+- **NOAA ETOPO 2022:** the heights of the land and sea floor by NOAA's National Centers for Environmental Information, on a 15 arc-second grid, CC0 1.0. The contour map and the surface use every second row and every fourth column of it between 54.35° and 54.70° north and 3.45° and 2.86° west, rounded to whole metres, and the spikes every fourth of those rows and columns. [Dataset source](https://doi.org/10.25921/fd45-gt74).
 
 The gallery's wind barbs draw a low passing Boston in December 2026.
 
