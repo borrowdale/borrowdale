@@ -153,7 +153,8 @@ function titleElement(document: Document, text: string): SVGTitleElement {
 
 /**
  * Draws the chart into a 2D canvas context. A canvas has no tooltips. Throws, as `drawText` does,
- * when the font has not loaded: load it with `loadFont` first.
+ * when the font has not loaded: load it with `loadFont` first. The context's state is restored even
+ * if drawing throws; what was already drawn stays.
  */
 export function drawChart(context: CanvasRenderingContext2D, layout: ChartLayout, options: ChartRenderOptions = {}): void {
   const checked = ownOptions(options, RENDER_OPTIONS);
@@ -184,17 +185,23 @@ function drawNodes(context: CanvasRenderingContext2D, nodes: readonly ChartNode[
         break;
       case 'clip':
         context.save();
-        context.beginPath();
-        context.rect(node.box.x, node.box.y, node.box.width, node.box.height);
-        context.clip();
-        drawNodes(context, node.nodes, images);
-        context.restore();
+        try {
+          context.beginPath();
+          context.rect(node.box.x, node.box.y, node.box.width, node.box.height);
+          context.clip();
+          drawNodes(context, node.nodes, images);
+        } finally {
+          context.restore();
+        }
         break;
       case 'group':
         context.save();
-        context.translate(node.x, node.y);
-        drawNodes(context, node.nodes, images);
-        context.restore();
+        try {
+          context.translate(node.x, node.y);
+          drawNodes(context, node.nodes, images);
+        } finally {
+          context.restore();
+        }
         break;
       default:
         unknownNode(node);

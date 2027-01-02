@@ -1715,6 +1715,9 @@ do not check it again, so draw only layouts that `layoutChart` or `layoutPanels`
 `SVGSVGElement`, `CanvasRenderingContext2D`), so TypeScript projects need `"dom"` in
 `compilerOptions.lib`, even when they only render on the server.
 
+`drawChart` restores the canvas's state even if drawing throws, as it does when the font has not
+loaded. The error still reaches you, and anything already drawn stays.
+
 The options of `layoutChart`, of `layoutPanels` and of the three renderers reject a name they do not take
 (`Unknown option: "fontfiles"`), as `@borrowdale/core` and `@borrowdale/text` do; an option set to
 `undefined` counts as not set.
