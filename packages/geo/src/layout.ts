@@ -118,13 +118,14 @@ export function layoutMap(spec: MapSpec, options: LayoutMapOptions = {}): ChartL
   else if (density) drawDensity(drawing, map, density, projected, frame, edge());
   // Regions as large as their size lie over the borders.
   if (!shown.landOf) drawBorders(drawing, map, projected, edges, BORDER);
-  for (const { draw, drawn } of lines) draw(drawing, drawn(), edge);
+  // What a line says is counted toward the limit on text when it is drawn: naming one that is not would be work that nothing counts.
+  const drawnLines = lines.filter(({ draw, drawn }) => draw(drawing, drawn(), edge));
   for (const node of names) drawing.push(node);
   for (const { type, box } of marks) if (type === 'points') taken.add(box);
   for (const { draw, at } of marks) draw(drawing, at);
   nameMarks(drawing, marks, around, taken, paintsRegions(map.series) || isCovered, lines.length > 0 ? ends : undefined);
   // Last, as they have but one place each: clear of all marks and names.
-  nameLines(drawing, lines, around, clearOfAll);
+  nameLines(drawing, drawnLines, around, clearOfAll);
   if (map.globe?.sphere) {
     projected.outline().forEach((ring, i) => {
       const points = thinned(ring, SMOOTH);
