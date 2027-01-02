@@ -74,6 +74,9 @@ export function saidOf(
   return { says: `${sizes.title} ${sized}, ${axis.title === undefined ? '' : `${axis.title} `}${shown}`, value: value === undefined ? sized : `${sized}, ${shown}` };
 }
 
+/** A tooltip: what something is called, and what it says of itself besides. */
+export const titled = (title: string, says: string | undefined): string => (says === undefined ? title : `${title}: ${says}`);
+
 /** What the series of one type do to a map: the paint of their regions, by index, and what the legend shows of them. */
 interface Painted {
   regions: (readonly [region: number, paint: RegionPaint])[];

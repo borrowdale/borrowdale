@@ -47,12 +47,13 @@ const KINDS: { [K in MapSeriesType]: Kind<Rows[K]> } = { ...REGION_KINDS, ...PLA
 const TYPES = Object.keys(KINDS) as MapSeriesType[];
 
 const isOfRegions = (type: MapSeriesType): boolean => Object.hasOwn(REGION_KINDS, type);
-/** The series of `series` that show places, in their order. */
-export const placeSeries = (series: readonly CheckedMapSeries[]): SeriesOf<PlaceSeriesType>[] =>
-  series.filter((entry): entry is SeriesOf<PlaceSeriesType> => Object.hasOwn(PLACE_KINDS, entry.type));
-/** The one series of `series` that counts places, if there is one: two cannot share a map. */
-export const countSeries = (series: readonly CheckedMapSeries[]): SeriesOf<CountSeriesType> | undefined =>
-  series.find((entry): entry is SeriesOf<CountSeriesType> => Object.hasOwn(COUNT_KINDS, entry.type));
+/** Gives the series of a map that are of `kinds`, in their order. */
+const among = <K extends MapSeriesType>(kinds: { [T in K]: unknown }) => (series: readonly CheckedMapSeries[]): SeriesOf<K>[] =>
+  series.filter((entry): entry is Extract<CheckedMapSeries, SeriesOf<K>> => Object.hasOwn(kinds, entry.type));
+/** Those that show places. */
+export const placeSeries = among<PlaceSeriesType>(PLACE_KINDS);
+/** The one that counts places, if there is one: two cannot share a map. */
+export const countSeries = (series: readonly CheckedMapSeries[]): SeriesOf<CountSeriesType> | undefined => among<CountSeriesType>(COUNT_KINDS)(series)[0];
 /** Whether one of `series` paints regions. */
 export const paintsRegions = (series: readonly CheckedMapSeries[]): boolean => series.some(({ type }) => isOfRegions(type));
 
@@ -158,7 +159,7 @@ function withoutSpare(series: readonly CheckedMapSeries[]): CheckedMapSeries[] {
 const hasColor = (entry: CheckedMapSeries): boolean =>
   entry.color !== undefined || entry.style.fill !== undefined || (encodingOf(entry)?.paints === 'stroke' && entry.style.stroke !== undefined);
 
-const isEmpty = (entry: CheckedMapSeries): entry is SeriesOf<PlaceSeriesType> => placeSeries([entry]).some(({ places }) => places.length === 0);
+const isEmpty = (entry: CheckedMapSeries): entry is SeriesOf<PlaceSeriesType> => placeSeries([entry]).some(({ marks }) => marks.length === 0);
 
 function failUnmatched(path: string, given: string, regions: readonly Region[]): never {
   const named = regions.find((region) => region.name === given && region.id !== undefined);

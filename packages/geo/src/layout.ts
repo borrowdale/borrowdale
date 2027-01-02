@@ -25,10 +25,10 @@ import { nameMarks, onSmaller, paintedPlaces, placeMarks, type PlaceMark } from 
 import { placePlan } from './plan.js';
 import { measured, projectInto, type Projected } from './projection.js';
 import { regionLabel } from './region-labels.js';
-import { missingItem, paintedMap, paintedShape, type Look, type RegionPaint } from './region-paint.js';
-import type { Rings } from './rings.js';
+import { missingItem, paintedMap, paintedShape, titled, type Look, type RegionPaint } from './region-paint.js';
+import { squaredDistance, thinned, type Rings } from './rings.js';
 import { resized, type Sized } from './sizes.js';
-import { sizeItem } from './size-axis.js';
+import { sizeItem } from './size-legend.js';
 import type { Frame, Path, Region } from './shapes.js';
 import type { LayoutMapOptions, MapSpec } from './types.js';
 
@@ -105,11 +105,17 @@ export function layoutMap(spec: MapSpec, options: LayoutMapOptions = {}): ChartL
   const [density] = seriesOf(map.series, 'density');
   // Worked out only for what is counted: it adds places along the edge of the globe.
   const edge = (): Edge => edgeAlong(projected.outline(), frame);
-  const drawCounted = cells ? () => drawCells(drawing, cells, edge()) : density && (() => drawDensity(drawing, map, density, projected, frame, edge()));
-  drawRegions(drawing, map, painted.regions, shown, marks.length > 0 ? taken : undefined, drawCounted);
-  for (const { draw, at } of marks) draw(drawing, at);
+  const edges = mapEdges(map.regions, map.globe !== undefined);
+  const isCovered = cells !== undefined || density !== undefined;
+  const names = drawRegions(drawing, map, painted.regions, shown, edges, marks.length > 0 ? taken : undefined, isCovered);
+  if (cells) drawCells(drawing, cells, edge());
+  else if (density) drawDensity(drawing, map, density, projected, frame, edge());
+  // Regions as large as their size lie over the borders.
+  if (!shown.landOf) drawBorders(drawing, map, projected, edges, BORDER);
+  for (const node of names) drawing.push(node);
   for (const { type, box } of marks) if (type === 'points') taken.add(box);
-  nameMarks(drawing, marks, around, taken, paintsRegions(map.series) || drawCounted !== undefined);
+  for (const { draw, at } of marks) draw(drawing, at);
+  nameMarks(drawing, marks, around, taken, paintsRegions(map.series) || isCovered);
   if (map.globe?.sphere) {
     projected.outline().forEach((ring, i) => {
       const points = thinned(ring, SMOOTH);
@@ -263,67 +269,61 @@ function sizedAreas(regions: readonly Region[], projected: Projected, sizes: Rea
 }
 
 /**
- * Draws the regions with their borders and names. Where `room` is given, names keep clear of what it holds, and take their
- * own. `drawCounted` draws what is counted: over the regions, and under their borders and names.
+ * Draws the regions with their names, and under those that are as large as their size the land and its borders. Where `room`
+ * is given, names keep clear of what it holds, and take their own. Where the map `isCovered`, as something is to be drawn
+ * over its regions, their names are not drawn but given, on plates, to be drawn over that.
  */
 function drawRegions(
-  drawing: Drawing, map: CheckedMap, painted: MapPaint['regions'], { projected, order, areasOf, landOf }: PlacedMap, room: LabelRoom | undefined,
-  drawCounted: (() => void) | undefined,
-): void {
-  const edges = mapEdges(map.regions, map.globe !== undefined);
-  const drawBorders = (style: SketchStyle, own: SketchStyle = {}): void => {
-    if (map.borders === 'all') for (const line of pathsOf(edges, 'shared')) drawPath(drawing, projected, line, FINE, style, 'border', own);
-    if (map.borders !== 'none') for (const line of pathsOf(edges, 'coast')) drawPath(drawing, projected, line, FINE, style, 'coast', own);
-  };
+  drawing: Drawing, map: CheckedMap, painted: MapPaint['regions'], { projected, order, areasOf, landOf }: PlacedMap, edges: MapEdges,
+  room: LabelRoom | undefined, isCovered: boolean,
+): ChartNode[] {
   const keyOf = (i: number, part: string): SeedKey => [part, map.regions[i]!.id ?? i];
   /** Draws what is to be seen of region `i`, with its name and what it shows as its tooltip. */
   const markRegion = (i: number, nodes: readonly ChartNode[]): void => {
     const { id, name } = map.regions[i]!;
     const [title, { says }] = [name ?? id, painted[i]!];
-    if (title !== undefined) drawing.mark(says === undefined ? title : `${title}: ${says}`, [...nodes]);
+    if (title !== undefined) drawing.mark(titled(title, says), [...nodes]);
     // One at a time: a region can have more areas than a call takes arguments.
     else for (const node of nodes) drawing.push(node);
   };
+  drawSeams(drawing, map, projected, edges, landOf ? () => LAND : (i) => opaqueFill(painted[i]!));
+  if (landOf) {
+    // The land takes the pointer, so that a region too small to be drawn still has its tooltip.
+    map.regions.forEach((_, i) => {
+      const land = landOf(i);
+      if (land.length > 0) markRegion(i, regionNodes(drawing, land, keyOf(i, 'land'), BLANK));
+    });
+    drawBorders(drawing, map, projected, edges, {}, PALE);
+  }
   // Regions that lie as they do on the map share their borders at most.
   const covers = landOf && map.labels !== 'none' ? coversOf(order.map((i) => areasOf(i).map(({ rings }) => rings))) : undefined;
-  // Names that would lie under what is drawn over their regions: they are written on it, on plates.
   const names: ChartNode[] = [];
   const taken: Covered | undefined = room && (() => (box) => !room.clear(box));
-  /** Draws every region in its paint, `outlined` where it stands apart from its neighbours. */
-  const drawPainted = (outlined: boolean): void => order.forEach((i, nth) => {
+  order.forEach((i, nth) => {
     const [region, paint] = [map.regions[i]!, painted[i]!];
     const drawn = areasOf(i);
     if (drawn.length === 0) return;
     const key = keyOf(i, 'region');
     const nodes: ChartNode[] = regionNodes(drawing, drawn, key, paint);
-    if (outlined) for (const { rings, k } of drawn) nodes.push(drawing.outline(shapeOf(rings), BORDER, [...key, k, 'outline']));
+    // It stands apart from its neighbours.
+    if (landOf) for (const { rings, k } of drawn) nodes.push(drawing.outline(shapeOf(rings), BORDER, [...key, k, 'outline']));
     const label = { none: undefined, name: region.name ?? region.id, value: paint.value }[map.labels];
     // Inside the region and so clear of every border: in its mark, it shows the region's tooltip too.
-    const flat = drawCounted ? undefined : paint.flat;
+    const flat = isCovered ? undefined : paint.flat;
     const written = label === undefined ? undefined : regionLabel(drawing, drawn.map(({ rings }) => rings), label, flat, key, covers?.(nth) ?? taken);
     if (written) {
-      (drawCounted ? names : nodes).push(...written.nodes);
+      (isCovered ? names : nodes).push(...written.nodes);
       room?.add(written.box);
     }
     markRegion(i, nodes);
   });
+  return names;
+}
 
-  if (landOf === undefined) {
-    drawSeams(drawing, map, projected, edges, (i) => opaqueFill(painted[i]!));
-    drawPainted(false);
-    drawCounted?.();
-    drawBorders(BORDER);
-    for (const node of names) drawing.push(node);
-    return;
-  }
-  drawSeams(drawing, map, projected, edges, () => LAND);
-  // The land takes the pointer, so that a region too small to be drawn still has its tooltip.
-  map.regions.forEach((_, i) => {
-    const land = landOf(i);
-    if (land.length > 0) markRegion(i, regionNodes(drawing, land, keyOf(i, 'land'), BLANK));
-  });
-  drawBorders({}, PALE);
-  drawPainted(true);
+/** Draws the borders that the map has: those between two regions, and the coasts. */
+function drawBorders(drawing: Drawing, map: CheckedMap, projected: Projected, edges: MapEdges, style: SketchStyle, own?: SketchStyle): void {
+  if (map.borders === 'all') for (const line of pathsOf(edges, 'shared')) drawPath(drawing, projected, line, FINE, style, 'border', own);
+  if (map.borders !== 'none') for (const line of pathsOf(edges, 'coast')) drawPath(drawing, projected, line, FINE, style, 'coast', own);
 }
 
 /**
@@ -382,15 +382,3 @@ function drawPath(
     }
   });
 }
-
-/** The points less those nearer than `least` to the one kept before, always with the first and the last. */
-function thinned(points: readonly Point[], least: number): Point[] {
-  const kept: Point[] = [];
-  points.forEach((point, i) => {
-    const before = kept.at(-1);
-    if (before === undefined || i === points.length - 1 || squaredDistance(before, point) >= least * least) kept.push(point);
-  });
-  return kept;
-}
-
-const squaredDistance = ([x0, y0]: Point, [x1, y1]: Point): number => (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0);

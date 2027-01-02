@@ -91,3 +91,15 @@ export function withinAt(rings: Rings, y: number): (x: number) => boolean {
     return inside;
   };
 }
+
+/** The points less those nearer than `least` to the one kept before, always with the first and the last. */
+export function thinned(points: readonly Point[], least: number): Point[] {
+  const kept: Point[] = [];
+  points.forEach((point, i) => {
+    const before = kept.at(-1);
+    if (before === undefined || i === points.length - 1 || squaredDistance(before, point) >= least * least) kept.push(point);
+  });
+  return kept;
+}
+
+export const squaredDistance = ([x0, y0]: Point, [x1, y1]: Point): number => (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0);

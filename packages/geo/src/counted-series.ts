@@ -41,7 +41,7 @@ export const COUNT_KINDS: { [K in keyof CountRows]: Kind<CountRows[K]> } = {
     sizes: undefined,
     read: (r, reader) => {
       const reduce = r.optional('reduce', oneOf(REDUCERS)) ?? 'count';
-      const { places, values } = readPlaces(r, reader, PLAIN);
+      const { marks: places, values } = readPlaces(r, reader, PLAIN);
       // Without rows, whose data may be yet to come, no value is lacking.
       if (reduce !== 'count' && places.length > 0 && !values) r.optional('reduce', (path) => fail(path, `is ${reduce}, which needs a value in the rows`));
       return { places, values: [], reduce, binWidth: r.optional('binWidth', number(...BIN_WIDTHS)) ?? 16, binWidthGiven: r.has('binWidth') };
@@ -54,7 +54,7 @@ export const COUNT_KINDS: { [K in keyof CountRows]: Kind<CountRows[K]> } = {
     colors: { when: 'always', part: ({ display }) => (display === 'lines' ? 'stroke' : 'fill') },
     sizes: undefined,
     read: (r, reader) => {
-      const { places } = readPlaces(r, reader, PLAIN);
+      const { marks: places } = readPlaces(r, reader, PLAIN);
       const shares = r.optional('shares', checkShares) ?? DEFAULT_SHARES;
       return {
         places, shares, values: shares.map((share) => Number(formatShare(share))),
