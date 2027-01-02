@@ -1,0 +1,63 @@
+name: Release checks
+
+# Finds on a pull request what would otherwise show only when the merged change is released: a
+# changeset that no release can apply, packages that no longer share a version, a manifest the release
+# refuses, a stale lockfile, or a mistake in a workflow file. Nothing here publishes or commits.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  setup:
+    name: Check the release setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check the waiting changesets and the packages' versions
+        run: node scripts/check-release-setup.mjs
+      # npm ci above accepts a lockfile that still lists the packages' previous versions.
+      - name: Check that the lockfile lists each workspace's version
+        run: node scripts/check-lockfile-versions.mjs
+      # Rewrites the manifests in this job's copy only, and fails on one that a release would refuse.
+      - name: Check the published manifests
+        run: node scripts/published-manifests.mjs
+
+  workflows:
+    name: Check the workflow files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      # The checksum is the one that actionlint publishes, in actionlint_1.7.12_checksums.txt.
+      - name: Download actionlint
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          file="actionlint_${VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$file" "https://github.com/rhysd/actionlint/releases/download/v$VERSION/$file"
+          echo "$SHA256  $RUNNER_TEMP/$file" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" actionlint
+      # Without shellcheck and pyflakes, which the runner may have and a contributor may not, so that both
+      # see the same. GitHub accepts `queue` in a concurrency group, but this version of actionlint does
+      # not know it: remove -ignore once actionlint does.
+      - name: Lint the workflow files
+        run: |
+          "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes= \
+            -ignore 'unexpected key "queue" for "concurrency" section'

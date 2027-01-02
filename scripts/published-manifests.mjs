@@ -1,19 +1,21 @@
 // Leaves the `@borrowdale/source` export condition out of every published package's manifest.
-// Usage: node scripts/published-manifests.mjs   (the release workflow runs it just before building)
+// Usage: node scripts/published-manifests.mjs   (run on pull requests, and by the release before building)
 //
 // The condition points the tests and the website at each package's TypeScript source. It means
 // nothing to anyone who installs a package, so the published manifests do without it. The script
 // rewrites the manifests in the working tree; the rewritten manifests are never committed. It fails
 // when an export it leaves would still point into a package's source, or has a shape it does not
-// know, so a new condition or entry cannot slip past it.
-import { globSync, readFileSync, writeFileSync } from 'node:fs';
+// know, so a new condition or entry cannot slip past it. It also fails when a package's publishConfig
+// holds anything but public access, because npm lets those settings override the release workflow's own.
+import { writeFileSync } from 'node:fs';
+import { publishedWorkspaces } from './release-support.mjs';
 
 const SOURCE = '@borrowdale/source';
-const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
-for (const manifest of globSync(read('package.json').workspaces.map((w) => `${w}/package.json`))) {
-  const pkg = read(manifest);
-  if (pkg.private) continue;
+for (const { file: manifest, pkg } of publishedWorkspaces()) {
+  const { access = 'public', ...others } = pkg.publishConfig ?? {};
+  if (access !== 'public' || Object.keys(others).length)
+    throw new Error(`${manifest}: publishConfig may hold only "access": "public", not ${JSON.stringify(pkg.publishConfig)}`);
   if (typeof pkg.exports !== 'object' || pkg.exports === null) {
     throw new Error(`${manifest}: exports must map each subpath to its conditions`);
   }

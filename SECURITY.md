@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Security fixes go into the latest release of the `@borrowdale/*` packages. The five packages share
-one version, so a fix is released for all five together.
+Security fixes go into the latest release of the `@borrowdale/*` packages. The packages share one
+version, so a fix is released for all of them together.
 
 ## Reporting a vulnerability
 

@@ -101,8 +101,7 @@ jobs:
   # moves past it. That happens when a release run fails and a changeset is merged after it, when the
   # version pull request is merged behind main, or when a changeset names only private packages. This
   # job fails the run until it is resolved, without holding up the version pull request. It also fails
-  # while an earlier release run is still publishing; run it again once that run has finished. 0.0.0
-  # is the unreleased version.
+  # while an earlier release run is still publishing; run it again once that run has finished.
   unpublished:
     name: Check that no release is waiting
     needs: select-mode
@@ -123,18 +122,7 @@ jobs:
       - name: Fail if a version on main is not on npm
         run: |
           npx --no changeset publish-plan --output "$RUNNER_TEMP/publish-plan.json"
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            const file = JSON.parse(readFileSync(process.argv[1], "utf8"));
-            if (file.version !== 1 || !Array.isArray(file.plan)) {
-              throw new Error(`Unrecognised publish plan format, version ${file.version}`);
-            }
-            const missing = file.plan.flat().filter((r) => r.kind === "publish" && r.version !== "0.0.0");
-            const hint = "If a release run is still publishing it, re-run this job when that run ends.";
-            for (const { name, version } of missing) {
-              console.log(`::error::${name}@${version} is not on npm while a changeset waits. ${hint}`);
-              process.exitCode = 1;
-            }' "$RUNNER_TEMP/publish-plan.json"
+          node scripts/check-unpublished-versions.mjs "$RUNNER_TEMP/publish-plan.json"
 
   test:
     name: Test the release
@@ -163,27 +151,13 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts
-      # npm ci accepts a lockfile that still lists the previous package versions, so nothing else
-      # notices a stale one. The version-packages script refreshes it with the lockfile script. The
-      # first check reads the committed files without npm, so it still fails if that script stops
-      # updating the versions; the second regenerates the lockfile with the same script and fails on
-      # any other difference.
+      # npm ci accepts a lockfile that still lists the previous package versions, so only these two
+      # checks notice a stale one; the first also runs on pull requests. The version-packages script
+      # refreshes the lockfile with the lockfile script. The first check reads the committed files
+      # without npm, so it still fails if that script stops updating the versions; the second
+      # regenerates the lockfile with the same script and fails on any other difference.
       - name: Check that the lockfile lists each workspace's version
-        run: |
-          node --input-type=module -e '
-            import { globSync, readFileSync } from "node:fs";
-            const read = (file) => JSON.parse(readFileSync(file, "utf8"));
-            const locked = read("package-lock.json").packages;
-            const manifests = read("package.json").workspaces.map((w) => `${w}/package.json`);
-            for (const manifest of globSync(manifests)) {
-              const dir = manifest.slice(0, -"/package.json".length);
-              const { version } = read(manifest);
-              const lockedVersion = dir in locked ? locked[dir].version : "no entry";
-              if (lockedVersion !== version) {
-                console.error(`${dir}: package.json has ${version}, the lockfile has ${lockedVersion}`);
-                process.exitCode = 1;
-              }
-            }'
+        run: node scripts/check-lockfile-versions.mjs
       - name: Check that the lockfile matches a fresh one
         run: |
           npm run lockfile
@@ -191,8 +165,9 @@ jobs:
       # The @borrowdale/source export condition points the tests at the TypeScript source; installs
       # have no use for it, so the packed manifests leave it out. Only this job's copy changes. It runs
       # before the build: each package's prepack builds again whenever a manifest is newer than its
-      # build, and the packs run side by side.
-      - name: Leave the source condition out of the published manifests
+      # build, and the packs run side by side. The script also refuses a publishConfig with anything
+      # but public access in it.
+      - name: Prepare the published manifests
         run: node scripts/published-manifests.mjs
       - run: npm run build
       - name: Pack the packages
@@ -212,10 +187,12 @@ jobs:
       contents: write
       id-token: write
     # One publish runs at a time. Waiting publishes queue, in the order they reach this job, instead of
-    # replacing each other, so no release is dropped, and one that finds its versions already on npm
-    # skips them. An older release that publishes after a newer one moves the latest tag on npm back
-    # to the older version, so never re-run an older release once a newer one has shipped. The group
-    # is set for this job only, so updating the version pull request never waits behind a publish.
+    # replacing each other, so no release is dropped while it waits, and one whose versions are already
+    # npm's latest skips them. An older release that reaches this job after a newer one is stopped before
+    # it publishes, because it would move the latest tag on npm back to the older version. It gets
+    # through only while npm does not show the newer version yet, which can take minutes, or when it is
+    # a re-run from before this check. The group is set for this job only, so updating the version pull
+    # request never waits behind a publish.
     concurrency:
       group: release-publish
       cancel-in-progress: false
@@ -236,14 +213,19 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      # Run here and not earlier, because only now is it this release's turn to publish. A re-run uses
+      # the workflow file and the scripts of its own commit, so this check can't stop a release from
+      # before it was added: never re-run one of those once a newer one has shipped.
+      - name: Check that no version is behind npm's latest
+        run: node scripts/check-version-order.mjs
       # Publishes the packed tarballs, builds nothing, then tags each package and creates a GitHub
       # release from its changelog.
       - name: Publish, tag and create the GitHub releases
         uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         # Left at its default, npm adds provenance only when it can confirm that the repository and the
         # package are public, and publishes without it otherwise. Set here, a publish without provenance
-        # fails. A package's publishConfig takes precedence over settings made in the environment, so
-        # keep provenance and registry out of it.
+        # fails. A package's publishConfig would take precedence over settings made in the environment,
+        # so the pack job allows nothing but public access in it.
         env:
           NPM_CONFIG_PROVENANCE: 'true'
         with:
