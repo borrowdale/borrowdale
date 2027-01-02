@@ -9,8 +9,8 @@ export type Engine = (typeof ENGINES)[number];
 
 const BROWSERS: Record<Engine, BrowserType> = { chromium, firefox, webkit };
 // Chromium runs as the full browser in headless mode, the build its users install. The separate
-// headless shell forces full font hinting on Linux, which rounds every glyph advance to a whole pixel,
-// so text there is drawn up to 2 units wider or narrower than the browser itself draws it.
+// headless shell forces full font hinting on Linux, which rounds glyph advances to whole pixels. The text
+// renderers ask for fractional advances, so their text keeps its width there; other text does not.
 const LAUNCH: Record<Engine, LaunchOptions> = { chromium: { channel: 'chromium' }, firefox: {}, webkit: {} };
 // What Playwright downloads for each engine.
 const DOWNLOADS: Record<Engine, string> = { chromium: 'chromium', firefox: 'firefox', webkit: 'webkit' };
