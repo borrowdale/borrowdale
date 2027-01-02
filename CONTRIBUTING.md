@@ -122,6 +122,11 @@ pins. The page reads its charts, tables and headline from that folder. After cha
 specs, draw the figure again in its folder and copy the SVG, with a PNG exported from it, into
 `apps/site/public/examples/stories/<slug>/`. The site build makes each story's source archive from the
 commit it builds, so it needs a Git checkout, and it stops while those folders hold uncommitted changes.
+The Website workflow draws each story again from that archive, and fails when the SVG differs from the
+published one or the archive does not hold exactly the files it should. To check that before you push,
+commit the story, run `npm run site:build`, then `node apps/site/scripts/check-stories.mjs`. The script
+checks the archives of the last build, needs `unzip` and `diff`, and installs each story's packages from
+npm. Nothing compares the PNG with the drawing, so export it again whenever the figure changes.
 
 ### Add a changeset for anything a package user can notice
 

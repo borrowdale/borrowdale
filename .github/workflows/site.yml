@@ -70,6 +70,12 @@ jobs:
         env:
           SITE_BASE: /${{ github.event.repository.name }}/
           SITE_ORIGIN: https://${{ github.repository_owner }}.github.io
+      # Every story page says that its source archive draws the published figure again, byte for byte.
+      # This checks that with the archives of the build above, and checks that each holds the files it
+      # should. It installs each story's pinned packages from npm, and also runs when no story changed,
+      # so it notices a version that npm no longer serves.
+      - name: Check the data stories' source archives
+        run: node apps/site/scripts/check-stories.mjs
 
   # Publishing takes two jobs. The first builds the site and uploads it; the second deploys that upload.
   # In one job, the deploy could look for the upload before the artifact service listed it, and fail
