@@ -202,6 +202,12 @@ describe('measureText', () => {
     expect(measureText('B\u0301', { fontSize: 10, font: handFont })).toMatchObject({ width: 7, missing: [] });
   });
 
+  it('finds the file that serves a letter and its mark when its ranges are out of order and overlap', () => {
+    const unordered: Font = { ...splitFont, files: [{ ranges: [[0x0300, 0x0310], [0x41, 0x5a], [0x41, 0x41], [0x20, 0x20]] }] };
+
+    expect(measureText('B\u0301', { fontSize: 10, font: unordered }).missing).toEqual([]);
+  });
+
   it('reads each end of a range once, so the ranges it checked are the ranges it measures with', () => {
     expect(measureText('A', { fontSize: 10, font: fontWithShiftingPair() }).missing).toEqual([]);
   });

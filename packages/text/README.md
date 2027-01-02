@@ -198,6 +198,9 @@ A `Font` holds what measuring needs: `family`, `unitsPerEm`, `ascender`, `descen
 is, also lists its `files`, each with the `ranges` of code points it serves: its `FontFiles` files
 without their bytes. Measuring uses them to find a letter and its combining marks that no one
 file serves together, or a character no file serves, which the browser draws in a fallback font.
+If a file has many ranges, list them in ascending order and without overlap, as `excalifont` does:
+measuring then finds a character by halving the list. It reads any other list through for every
+character.
 Leave `files` out for a font in one file. `files` is read only as the font's own property: a font
 that inherits it, through `Object.create` for example, counts as one file. `excalifont` is the
 default. Measurement and rendering both take the family from the `Font`, so a label is always drawn

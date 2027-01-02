@@ -160,9 +160,7 @@ function extent({ text, font, fontSize }: CheckedMeasure): TextExtent {
 // Whether one of the font's files serves every one of the code points. Measured in Chromium: the
 // browser draws a cluster from any one file that serves all of it, whatever the order of the files.
 function oneFileServes(font: CheckedFont, codePoints: readonly number[]): boolean {
-  return font.files.some(({ ranges }) =>
-    codePoints.every((codePoint) => ranges.some(([first, last]) => codePoint >= first && codePoint <= last)),
-  );
+  return font.files.some(({ holds }) => codePoints.every(holds));
 }
 
 function rounded({ width, ascent, descent, ...rest }: TextExtent): TextExtent {

@@ -17,8 +17,9 @@ export interface Font {
   /**
    * For a font split into files by Unicode range, the code points each file serves: its `FontFiles`
    * files without their bytes. A browser draws a character and the combining marks after it from
-   * one file, so measuring needs to know when no one file serves them all. Leave it out for a font
-   * in one file. Read only as the font's own property: a font that inherits it counts as one file.
+   * one file, so measuring needs to know when no one file serves them all. Measuring is fastest when a
+   * file's ranges ascend and do not overlap. Leave `files` out for a font in one file. Read only as
+   * the font's own property: a font that inherits it counts as one file.
    */
   readonly files?: readonly Pick<FontFile, 'ranges'>[] | undefined;
 }
