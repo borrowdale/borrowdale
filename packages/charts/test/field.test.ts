@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import '../../core/test/support/forbid-unportable-calls.js';
 import { layoutChart, type ChartLayout, type ChartSpec, type ContourSeries, type Interpolation, type RasterSeries, type ValueGrid } from '@borrowdale/charts';
+import type { XYContext } from '../src/cartesian.js';
 import type { Lattice } from '../src/contour-geometry.js';
-import { Steps } from '../src/drawing.js';
+import { Drawing, Steps } from '../src/drawing.js';
+import { drawContour } from '../src/field-marks.js';
 import { placeField } from '../src/field.js';
+import { LabelRoom } from '../src/label-room.js';
 import { legendEntries } from '../src/layout.js';
-import { checkChart } from '../src/validate.js';
+import { INK } from '../src/palette.js';
+import type { ChartNode } from '../src/types.js';
+import { checkChart, type SeriesOf } from '../src/validate.js';
 import { boundsOf, firstPath, laying, mark, pathCounts, placesOf, pointsOnCurves, shapesOf, texts, titles, unmarkedSketches } from './support/layout.js';
 
 // Every chart here is 400 by 300, drawn without roughness, on axes of 0 to 2 across and up.
@@ -96,6 +101,14 @@ const MANY_LEVELS = Array.from({ length: 12 }, (_, i) => ({
   ...INKED, name: `S${i}`, interpolate: 'nearest', columns: 300, levels: HUNDRED, data: PEAK,
 }));
 const MANY_BANDS = MANY_LEVELS.map(({ name, interpolate, columns, data }) => ({ type: 'contour', name, interpolate, columns, data }));
+/** So many contour series, each with a strip of the plot of its own, in which all of its hundred levels have room to be written. */
+const labelledStrips = (count: number) => Array.from({ length: count }, (_, i) => ({
+  ...INKED, name: `S${i}`, dataLabels: true, levels: Array.from({ length: 100 }, (_level, k) => k + 0.5), data: { x: [0, 100], y: [i, i + 1], values: [[0, 100], [0, 100]] },
+}));
+/** So many labelled points, anywhere. */
+const labelledPoints = (count: number) => ({ type: 'scatter', name: 'P', dataLabels: true, data: Array(count).fill([1, 1]) });
+/** A chart as large as charts come, with small text. */
+const VAST = { width: 10_000, height: 10_000, fontSize: 8, axes: { x: { type: 'linear', min: 0, max: 100 }, y: { type: 'linear', min: 0, max: 100 } } };
 /**
  * One grid of 300 by 300 values above every level but one, with a gap at every other crossing both ways, so that
  * each of its cells is on the edge of the values.
@@ -106,6 +119,16 @@ const axisOf = (length: number) => ({ scale: { at: (value: number) => 40.25 + va
 /** The lattice samples are filled in to, on axes of 170 and 121 to a unit: at the middles of cells, or with places along the edges. */
 const filledIn = (points: readonly (readonly [number, number, number])[], interpolate: Interpolation, columns: number, drawn: 'at-places' | 'in-cells') =>
   placeField({ kind: 'samples', drawn, points: [...points], interpolate, columns }, 'series[0]', { x: axisOf(170), y: axisOf(121), drawing: { filling: new Steps(Infinity, 'places') } }).lattice;
+/** What a contour series holds back to lie over the lines of later ones, on axes of 100 to a unit. */
+const heldBack = (series: object) => {
+  const checked = checkChart(chart(series));
+  const levelLabels: ChartNode[] = [];
+  const plot = { left: 0, top: 0, right: 400, bottom: 300 };
+  const context = { drawing: new Drawing(checked), plot, x: axisOf(100), y: axisOf(100), color: checked.color, levelRoom: new LabelRoom(20), levelLabels };
+  const entry = checked.series[0] as Extract<SeriesOf<'cartesian'>, { type: 'contour' }>;
+  drawContour(context as unknown as XYContext, { entry, spans: [] }, { color: '#222222', hachureAngle: 0 });
+  return levelLabels;
+};
 /** The places of a lattice with no value. */
 const gapsIn = ({ values }: Lattice) => [...values.keys()].filter((i) => Number.isNaN(values[i]!));
 /** The values of a lattice under `least`. */
@@ -313,6 +336,10 @@ describe('contour series', () => {
     expect(written('2', { ...FILLED, dataLabels: true }, step(2))).toEqual([near(at(1, 1))]);
   });
 
+  it('adds no marks to a filled contour for its levels', () => {
+    expect(titles(layoutChart(chart({ ...FILLED, dataLabels: true }, step(2))))).toEqual(titles(layoutChart(chart(FILLED, step(2)))));
+  });
+
   // Its line stands 0.02 from the left edge of the plot, where half a label would lie outside it.
   it('leaves a level unwritten where its label would leave the plot', () => {
     expect(texts(layoutChart(chart({ ...INKED, levels: [0.04], dataLabels: true })))).not.toContain('0.04');
@@ -322,6 +349,18 @@ describe('contour series', () => {
     const across = { ...SLOPE, values: [[0, 0, 0], [2, 2, 2], [4, 4, 4]] };
     const series = [{ ...INKED, levels: [2], dataLabels: true }, { ...INKED, name: 'T', data: across, levels: [2] }, { type: 'scatter', name: 'U', data: [[1, 1]] }];
     expect(everyTitle(layoutChart(chart(series))).slice(0, 4)).toEqual(['S: 2', 'T: 2', '2', 'U: 1, 1']);
+  });
+
+  it('writes the levels of a filled contour over the lines of a later one', () => {
+    const series = [{ ...FILLED, dataLabels: true }, { ...INKED_AT_1, name: 'T' }];
+    expect(everyTitle(layoutChart(chart(series, step(2)))).slice(0, 4)).toEqual(['S: 0 to 2', 'S: 2 to 4', 'T: 1', '2']);
+  });
+
+  // Both lines stand at 0.625, and in the middle of the second its level would lie on that of the first.
+  it('keeps a level clear of one written before a fill', () => {
+    const labelled = { ...INKED, levels: [1.25], dataLabels: true };
+    const layout = layoutChart(chart([labelled, { ...RASTER, name: 'T' }, { ...labelled, name: 'U' }], ROOM));
+    expect(placesOf(layout, '1.25')).toEqual([near(at(0.625, 1, ROOM.axes)), near(at(0.625, 1.5, ROOM.axes))]);
   });
 
   it.each([
@@ -339,6 +378,18 @@ describe('contour series', () => {
   it('writes a level once, though a raster and another contour come after it', () => {
     const series = [{ ...INKED, levels: [1.25], dataLabels: true }, { ...RASTER, name: 'T' }, { ...INKED_AT_1, name: 'U' }];
     expect(placesOf(layoutChart(chart(series, ROOM)), '1.25')).toHaveLength(1);
+  });
+
+  // What is held back stays in memory while later contours are traced, and samples can fill in 90,000 places for each
+  // series. No value reaches 9, so that level has no line.
+  it('holds back only the plate and the text of each level that has a line', () => {
+    expect(heldBack({ ...INKED, levels: [1, 9], dataLabels: true })).toEqual([
+      { kind: 'sketch', sketch: expect.any(Object) }, { kind: 'text', text: expect.objectContaining({ text: '1' }), fill: INK },
+    ]);
+  });
+
+  it('holds back nothing of a series without labels', () => {
+    expect(heldBack(INKED_AT_1)).toEqual([]);
   });
 
   it('leaves a level unwritten where its line is under three times as long as its label', () => {
@@ -656,6 +707,12 @@ describe('field validation', () => {
     ['lines beside gaps', RIDDLED, {}],
   ])('stops a chart whose %s would be traced through too many cells', { timeout: 30_000 }, (_, series, options) => {
     expect(laying(chart(series, { ...FREE, width: 1000, height: 1000, ...options }))).toThrow('Drawing too complex (more than 100000000 cells traced for contours)');
+  });
+
+  // 99 series write 9,900 levels.
+  it('counts each level it writes once toward the most labels a chart can have', { timeout: 30_000 }, () => {
+    expect(laying(chart([...labelledStrips(99), labelledPoints(100)], VAST))).not.toThrow();
+    expect(laying(chart([...labelledStrips(99), labelledPoints(101)], VAST))).toThrow('Drawing too complex (more than 10000 data labels, text marks and images)');
   });
 
   it('draws samples along a path by the nearest', () => {

@@ -36,7 +36,7 @@ import type { Span } from './stack.js';
 import { histogramAxes } from './statistics/histogram.js';
 import { unhandled } from './statistics/types.js';
 import type { BandScale, PlacedScale } from './scale.js';
-import type { ChartValue, Curve, Marker } from './types.js';
+import type { ChartNode, ChartValue, Curve, Marker } from './types.js';
 import { valueAxisOf, type AxesOf, type CheckedCartesianChart, type SeriesOf } from './validate.js';
 
 type CartesianSeries = SeriesOf<'cartesian'>;
@@ -281,7 +281,8 @@ export function drawPlot({ drawing, chart, axisOf, spans }: PlacedChart, fitted:
     drawOnBands(y, x, true);
   } else if (x.type === 'linear' && y.type === 'linear') {
     const context: XYContext = { ...base, x, y, largestBubble: largestBubble(series), levelRoom: new LabelRoom(line), levelLabels: [] };
-    const writeLevels = (): void => context.levelLabels.splice(0).forEach((write) => write());
+    // One at a time: a chart can hold back more of them than a call takes as arguments where little of the stack is left.
+    const writeLevels = (): void => context.levelLabels.splice(0).forEach((node) => drawing.push(node));
     const lastContour = series.map((entry) => entry.type).lastIndexOf('contour');
     series.forEach((entry, i) => {
       // What fills the plot hides the lines before it, and their levels with them.
@@ -357,8 +358,12 @@ export interface XYContext extends MarkContext {
   largestBubble: number;
   /** Where contours' levels are written, in every series, so that none is written over another. */
   levelRoom: LabelRoom;
-  /** Writes the levels of each contour series held back so far, over the lines of later ones up to the next fill. */
-  levelLabels: (() => void)[];
+  /**
+   * The levels of the contour series so far, as written, held back to lie over the lines of later ones up to the next
+   * fill. They are nodes, not functions that write them: a function made where the lines are traced would keep the whole
+   * grid of its series in memory until then.
+   */
+  levelLabels: ChartNode[];
 }
 
 /**
