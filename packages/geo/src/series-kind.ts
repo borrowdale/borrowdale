@@ -1,11 +1,48 @@
 // How a map reads a series: what every type of series tells of itself, and what its rows are read with.
-import { MAX_VALUE, nullable, number, type Check, type Fields } from '@borrowdale/charts/internal';
+import { fail, MAX_VALUE, nullable, number, type Check, type Fields } from '@borrowdale/charts/internal';
 import type { ReadPlace } from './place-series.js';
-import type { MapSeriesType } from './types.js';
+import type { MapLabels, MapSeriesType } from './types.js';
+import type { NoWay } from './ways.js';
 
-/** What colours a region or a place, and how large it is: `null` for none. */
+/** What colours a region, a place or a line, and how large it is: `null` for none. */
 export const checkValue = nullable(number(-MAX_VALUE, MAX_VALUE, 'or null'));
 export const checkSize = nullable(number(0, MAX_VALUE, 'or null'));
+
+/** Reads the `value` that the rows of a series have all or none of. */
+export interface RowValues {
+  /** Refuses one in a row whose series has none. Every row is to be told of, in their order. */
+  expect: (path: string, row: Fields) => void;
+  /** That of a row: `undefined` where the rows have none, and for one of `null`. */
+  read: (row: Fields) => number | undefined;
+  /**
+   * Those of the marks that the rows gave, `undefined` where the rows have none. Without rows, whose data may be yet to
+   * come, a colour axis says that they will have one.
+   */
+  of: (marks: readonly { value: number | undefined }[], axis: boolean) => number[] | undefined;
+}
+
+/** What the rows of one series are read with: the first says whether they have a value to be coloured by. */
+export function rowValues(): RowValues {
+  let valued: boolean | undefined;
+  return {
+    expect: (path, row) => {
+      valued ??= row.has('value');
+      if (!valued && row.has('value')) fail(`${path}.value`, 'is not allowed: the first row has none, and either every row has one or none does');
+    },
+    read: (row) => (valued ? row.required('value', checkValue) ?? undefined : undefined),
+    of: (marks, axis) => (valued ?? axis ? marks.flatMap(({ value }) => value ?? []) : undefined),
+  };
+}
+
+/** What a series says whose rows each give a mark: a place or a line. */
+export interface Marked<M> {
+  /** The values on the colour axis, `undefined` for a series off it. */
+  values: readonly number[] | undefined;
+  marks: readonly M[];
+  labels: MapLabels;
+  /** How wide each of its marks is, `undefined` for a series on the size axis. */
+  extent: number | undefined;
+}
 
 /** What sizes are, and how they are written. */
 export interface Sizes {
@@ -23,9 +60,13 @@ export type ReadRows = <T>(row: Check<T>) => T[];
 export interface Reader {
   /** For a series of regions: a region takes one row, over all of them. */
   find: Find;
-  /** For a series of places. */
+  /** For a series of places, and for the ends of lines. */
   place: ReadPlace;
   rows: ReadRows;
+  /** Counts what a row holds besides itself as rows too, before it is read. */
+  reserve: (count: number) => void;
+  /** For a series of lines. */
+  noWay: NoWay;
   /** Whether the map has a colour axis. */
   axis: boolean;
 }
@@ -40,10 +81,10 @@ export const fills = (): ColoredPart => 'fill';
 export const lines = (): ColoredPart => 'stroke';
 
 /**
- * When a series with rows `R` is on the size axis: always where its marks have no width of their own, `undefined` where
+ * When a series with rows `R` is on the size axis: always where its marks have no extent of their own, `undefined` where
  * they always have one. Tied to the rows, so that the two cannot say different things.
  */
-type OnSizes<R> = [R] extends [{ symbolSize: infer W }] ? ([W] extends [number] ? undefined : [W] extends [undefined] ? 'always' : `with ${string}`) : undefined;
+type OnSizes<R> = [R] extends [{ extent: infer W }] ? ([W] extends [number] ? undefined : [W] extends [undefined] ? 'always' : `with ${string}`) : undefined;
 
 /** What a map has to know of a type of series, whose rows say `R`. */
 export interface Kind<R> {

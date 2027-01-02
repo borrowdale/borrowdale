@@ -2,9 +2,9 @@
 
 Hand-drawn maps for SVG and canvas: the regions of GeoJSON and TopoJSON files, laid flat in seven projections, a globe
 among them, and plans drawn from SVG paths, such as the seats of a theatre. Colour their regions by one value or two, or
-in groups, or draw each as large as a value. Put places on the map as dots, bubbles, spikes or small pies, and show how
-many lie where as hexagons or as density. The same map draws the same strokes: every reference map is byte for byte alike
-in Node, Chromium, Firefox and WebKit.
+in groups, or draw each as large as a value. Put places on the map as dots, bubbles, spikes or small pies, join them with
+routes or with flows as wide as a value, and show how many places lie where as hexagons or as density. The same map draws
+the same strokes: every reference map is byte for byte alike in Node, Chromium, Firefox and WebKit.
 
 ```sh
 npm install @borrowdale/geo @borrowdale/text
@@ -49,9 +49,9 @@ font every text of the map is measured and drawn in, Excalifont by default.
 | `sphere` | boolean | `true` | Whether the edge of the globe is drawn, and the drawing's own edge where it cuts the globe |
 | `graticule` | boolean or `{ step: [longitude, latitude] }` | `true` | Lines of longitude and latitude, every 10 degrees or every `step`, each 1 to 90 |
 | `color` | colour | a pale green | The colour of land in no series. An error on a map whose regions show values |
-| `series` | 1 to 100 series | none | What the map shows; see [regions by value and in groups](#regions-by-value-and-in-groups), [places](#places), [pies](#pies) and [hexagons and density](#hexagons-and-density) |
-| `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places whose rows have a value, or a `hexbin` or a `density` |
-| `sizeAxis` | `{ title?, format?, largest? }` | from the sizes | How sizes become bubbles, spikes or pies; see [places](#places). Needs a `bubble` or a `spike` series, or a `pie` whose `area` is `'total'` |
+| `series` | 1 to 100 series | none | What the map shows; see [regions by value and in groups](#regions-by-value-and-in-groups), [places](#places), [pies](#pies), [routes and flows](#routes-and-flows) and [hexagons and density](#hexagons-and-density) |
+| `colorAxis` | as for a chart | from the values | How values become colours. Needs a `choropleth`, or a `cartogram` or a series of places or lines whose rows have a value, or a `hexbin` or a `density` |
+| `sizeAxis` | `{ title?, format?, largest? }` | from the sizes | How sizes become bubbles, spikes, pies or flows; see [places](#places). Needs a `bubble`, a `spike` or a `flow` series, or a `pie` whose `area` is `'total'` |
 | `legend` | `'top'`, `'bottom'`, `'right'`, `'none'` | see below | Where the legend stands. All but `'none'` need `series` |
 | `labels` | `'none'`, `'name'`, `'value'` | `'none'`; on a plan `'name'` | What is written on the regions, where it fits. `'value'` needs a `choropleth`, a `bivariate` or a `cartogram` |
 | `title`, `seed`, `fontSize`, `style` | as for a chart | as for a chart | See the [charts reference](../charts/README.md) |
@@ -64,10 +64,10 @@ degrees: `west` and `east` from -180 to 180 and not equal, `south` and `north` f
 A border two regions share is drawn once. `borders: 'coast'` draws only the outlines where a region meets no
 other, which turns a map of countries into a map of coastlines.
 
-`style` applies to everything the map draws. Its `fill` replaces `color`, the colours of groups, of places and of the
-parts of pies, and that of a `cartogram` of sizes alone. The outlines of bubbles, of dots wider than 8 and of the slices
-of pies keep their colours: a `stroke` changes them. A `fillStyle` other than `solid` hatches the regions. With coastlines
-only, hatching shows where the borders left out run.
+`style` applies to everything the map draws. Its `fill` replaces `color`, the colours of groups, of places, of flows and
+of the parts of pies, and that of a `cartogram` of sizes alone. Routes, and the outlines of bubbles, of flows at least 4
+units wide, of dots wider than 8 and of the slices of pies, keep their colours: a `stroke` changes them. A `fillStyle`
+other than `solid` hatches the regions. With coastlines only, hatching shows where the borders left out run.
 
 A region's tooltip is its name, or its id when it has no name, then what it shows: its value, as in
 `Hungary: 76.7 years`, its two values by their titles, "no value", or the name of its group. A region with neither a
@@ -78,10 +78,11 @@ A graticule also has the equator and the meridians at 0°, 90° E, 90° W and 18
 run to the poles, and the others stop at 80° north and south. With `sphere: false`, a map of the world shows the
 meridian at 180° on one side only.
 
-A region's fill is seeded from the chart's `seed` and the region's id, and a line from where it starts and how many
-positions it has. So a fill keeps its strokes when other regions change, and a line does while it stays the same line:
-a coast is one line round all of its land, and changes with any of it. A region without an id is seeded from its place
-in the list instead.
+A region's fill is seeded from the chart's `seed` and the region's id, and a border or a line of the graticule from where
+it starts and how many positions it has. So a fill keeps its strokes when other regions change, and a border does while
+it stays the same line: a coast is one line round all of its land, and changes with any of it. A region without an id is
+seeded from its place in the list instead. A route or a flow is seeded from the name of its series and the places on its
+way.
 
 ## Regions by value and in groups
 
@@ -118,18 +119,20 @@ Releases add series types, so code that switches over them needs a default branc
 | `points` | rows of a place | A dot on each place; see [places](#places) |
 | `bubble`, `spike` | rows of a place and its `size` | A circle on each place whose area follows its size, or a spike whose height does; see [places](#places) |
 | `pie` | rows of a place and its `values` | A small pie on each place; see [pies](#pies) |
+| `route`, `flow` | rows of a line, from one place to another | A line between two places, or a band as wide as its size; see [routes and flows](#routes-and-flows) |
 | `hexbin`, `density` | rows of a place | How many places lie where; see [hexagons and density](#hexagons-and-density) |
 
 Every series has a `name` of at most 100 characters, unique in the map, and may have a `style`, over the map's. On a
 series of regions it takes no `stroke`: outlines are drawn in the style of the map. The name of a `choropleth` is not
 shown: say what the values are in `colorAxis.title`. Nor is that of a `bivariate` series, whose values have a title
-each, or of a `cartogram` or a series of places whose rows have a value, or of a `hexbin` or a `density`, or of a `pie`,
-whose parts are named instead. That of a `cartogram` of sizes alone is in the legend, where you ask for one. The series
-of a map have at most 100,000 rows in all.
+each, or of a `cartogram` or a series of places or lines whose rows have a value, or of a `hexbin` or a `density`, or of
+a `pie`, whose parts are named instead. That of a `cartogram` of sizes alone is in the legend, where you ask for one.
+The series of a map have at most 100,000 rows in all.
 
 A `regions` series may have a `color`. Without one it takes the next of the palette's 28 pairs of colour and hatching,
-and a 29th such group is an error. Series of [places](#places) and the parts of [pies](#pies) take from the same 28,
-after the groups. A `fillStyle` of `solid` fills a group flat. The tint is left out where the colour is not a hex code.
+and a 29th such group is an error. Series of [places](#places), the parts of [pies](#pies), and [routes and
+flows](#routes-and-flows) take from the same 28, after the groups. A `fillStyle` of `solid` fills a group flat. The tint
+is left out where the colour is not a hex code.
 
 - **A row finds its region by the region's id,** as text: `1` and `'1'` are the same. An id that no region has is an
   error that names the row: that is `unmatched: 'refuse'`, the default. For a table that covers more than the map does,
@@ -138,18 +141,18 @@ after the groups. A `fillStyle` of `solid` fills a group flat. The tint is left 
 - **No value is drawn as such.** On a map with a `choropleth` or a `bivariate` series, a region with `null`, or in no
   series of regions, is hatched in grey, and the legend shows it where such a region is in view. A `cartogram` leaves a
   region without a size blank. On these three the land's `color` is an error. Zero is a value. On any other map, such as
-  one of groups, of places or of hexagons, a region in no group keeps the land's `color`.
+  one of groups, of places, of lines or of hexagons, a region in no group keeps the land's `color`.
 - **The colour axis** is that of charts, with its scales, classes, schemes and formats: see
   [colour by value](../charts/README.md#colour-by-value). Every `choropleth` of a map shares it.
-- **Where values colour regions, places, hexagons or a density,** a `fill` in the map's `style` or in that of the series
-  would hide the colours, and is an error. So is a `color` on the series. A `spike` coloured by value and a `density` in
-  lines show the colour in their lines: there a `stroke` in either `style` is an error too.
-- **The legend** stands on the `right` by default with a `bivariate`, a `bubble` or a `spike` series or pies by their
-  total, unless a colour axis beside these, with its title, is wider than half the drawing, which is all it has there.
-  Otherwise it stands at the `top` where there is a colour axis, or two or more names to show: of groups, of series of
-  places or of the parts of pies. Without these it is left out. The map takes the room it leaves. To put the SVG strings
-  of several maps into one document, give each its own `idPrefix` in `toSvgChart`, or their colour ramps all show the
-  colours of the first.
+- **Where values colour regions, places, lines, hexagons or a density,** a `fill` in the map's `style` or in that of the
+  series would hide the colours, and is an error. So is a `color` on the series. A `spike` or a `route` coloured by
+  value and a `density` in lines show the colour in their lines: there a `stroke` in either `style` is an error too.
+- **The legend** stands on the `right` by default with a `bivariate`, a `bubble`, a `spike` or a `flow` series or pies
+  by their total, unless a colour axis beside these, with its title, is wider than half the drawing, which is all it has
+  there. Otherwise it stands at the `top` where there is a colour axis, or two or more names to show: of groups, of
+  series of places or lines, or of the parts of pies. Without these it is left out. The map takes the room it leaves. To
+  put the SVG strings of several maps into one document, give each its own `idPrefix` in `toSvgChart`, or their colour
+  ramps all show the colours of the first.
 - **`labels`** writes on each region its name, or its id where it has no name; or its value, or both of its values
   without their titles, in the format of the tooltips. A label stands in the middle of the region's largest area, or at
   the nearest of some 500 places tried across it, clear of the region's borders and of the holes in it. It is left out
@@ -327,14 +330,15 @@ Three types of series show places: `points` as dots of one size, `bubble` as cir
   though a part of the country is seen, as Russia on a map of Europe. Give such a row a place of its own:
   `{ id: 'RUS', longitude: 37.6, latitude: 55.8, size: … }`.
 - **`sizeAxis`** is the scale of the sizes, one for the whole map, so that equal sizes are drawn equal in every series.
-  `title` says what they are, and `format` how they are written, as the `format` of an axis does. The largest size in the
-  data, whether it is in view or not, is drawn `largest` units wide or high, from 4 to 400. The default is an eighth of
-  the drawing's shorter side and at most 40 for a bubble or a pie, and a quarter of it and at most 80 for a spike.
-  Leave out rows that are out of view where they make the others small. Bubbles and spikes do not share a map.
-- **The legend** shows three round sizes, without those that the `decimals` of the `format` would write as another number.
-  It names a series with sizes only beside others: groups of regions, other series of places, or a `bivariate`. For a
-  series alone, or beside a `choropleth`, say in `sizeAxis.title` what the marks are. On the right it is one column: where
-  a low drawing has no room for many names there, `legend: 'top'` puts them in rows.
+  `title` says what they are, and `format` how they are written, as the `format` of an axis does. The largest size in
+  the data, whether it is in view or not, is drawn `largest` units wide or high, from 4 to 400. The default is an eighth
+  of the drawing's shorter side and at most 40 for a bubble or a pie, a quarter of it and at most 80 for a spike, and a
+  25th of it and at most 16 for a [flow](#routes-and-flows). Leave out rows that are out of view where they make the
+  others small. Bubbles and spikes do not share a map.
+- **The legend** shows three round sizes, without those that the `decimals` of the `format` would write as another
+  number. It names a series with sizes only beside others: groups of regions, other series of places or lines, or a
+  `bivariate`. For a series alone, or beside a `choropleth`, say in `sizeAxis.title` what the marks are. On the right it
+  is one column: where a low drawing has no room for many names there, `legend: 'top'` puts them in rows.
 - **A mark that reaches over the edge of the map** gets room beside it, clear of the title and the legend: the map is
   drawn smaller, with all that it shows, or moved where it has room on the other side. It gets no smaller than a third: a
   mark that would reach over even then is cut off.
@@ -344,8 +348,9 @@ Three types of series show places: `points` as dots of one size, `bubble` as cir
   of all other marks.
 - **`labels`** writes beside each mark its `name`, or with `'value'` its size, its `value`, or both where a row has both.
   On dots without a `value` that is an error. Each stands on the first side with room, clear of the other marks, and the
-  largest mark comes first. One without room is left out. The default is `none`. Names of regions keep clear of bubbles,
-  spikes and pies, but not of dots.
+  largest mark comes first. Beside [routes and flows](#routes-and-flows) a side that is clear of their ends comes before
+  the others. One without room is left out. The default is `none`. Names of regions keep clear of bubbles, spikes and
+  pies, but not of dots.
 - **Colours:** each series takes the next of the palette's colours, or its `color`. With a `value` in its rows the
   [colour axis](../charts/README.md#colour-by-value) colours it. That axis serves series of one type at a time: values of
   places beside a `choropleth` are an error. A series of places without rows is not: beside values of another type it
@@ -409,6 +414,102 @@ their order, 0 or more, or `null`. A pie is not drawn where all its values are 0
 - **Use few parts.** More than three are hard to compare in a small pie. About 500 pies of three parts fit on a world map
   760 units wide, before the limit on drawing work.
 
+## Routes and flows
+
+```js
+const budapest = { longitude: 19.04, latitude: 47.5, name: 'Budapest' };
+const singapore = { longitude: 103.85, latitude: 1.29, name: 'Singapore' };
+const sydney = { longitude: 151.21, latitude: -33.87, name: 'Sydney' };
+const newYork = { longitude: -74.01, latitude: 40.71, name: 'New York' };
+const layout = layoutMap({
+  width: 800,
+  height: 440,
+  title: 'Two routes from Budapest',
+  map: countries,
+  borders: 'coast',
+  legend: 'none',
+  series: [
+    {
+      type: 'route',
+      name: 'Ways',
+      links: 'arrow',
+      data: [
+        { from: budapest, to: newYork },
+        { from: budapest, via: [singapore], to: sydney },
+      ],
+    },
+    { type: 'points', name: 'Cities', labels: 'name', data: [budapest, singapore, sydney, newYork] },
+  ],
+});
+```
+
+It takes the place of `layout` in the example at the top. The coordinates are those of
+[GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+Two types of series join places with lines: `route` as thin lines, and `flow` as bands whose widths follow a `size`. They
+do not mark the places or write their names: a series of [places](#places) beside them does, as the `points` above. Each
+row is an object:
+
+| Field | Values | Meaning |
+|---|---|---|
+| `from`, `to` | a place, as a row of [`points`](#places) gives one, without a `value` | Where the line starts and where it ends: at its own place, or in the middle of a region |
+| `via` | at most 1,000 such places | The stops on its way, in order. Each counts as one of the 100,000 rows that a map may have |
+| `name` | string on one line, as of a place | For the tooltip and the label. Without one, or with an empty one, both ends: `Budapest to Sydney` |
+| `size` | 0 or more, or `null` | Required for a `flow`, and only for it. One of 0 or `null` is not drawn |
+| `value` | number, or `null` | Colours the line through the colour axis: in every row of the series or in none. `null` is drawn in grey |
+
+| Option | Values | Default | Meaning |
+|---|---|---|---|
+| `links` | `'line'`, `'arrow'` | `'line'` for a `route`, `'arrow'` for a `flow` | Whether a line ends in an arrowhead |
+| `bend` | -0.5 to 0.5 | 0 for a `route`, 0.15 for a `flow` | How far the middle of a line is pushed to its right, as a share of its length; below 0 to its left |
+| `labels` | `'none'`, `'name'`, `'value'` | `'none'` | What is written in the middle of each line: its `name`, or its size, its `value` or both. On a `route` without a `value`, `'value'` is an error |
+| `color` | colour | the palette's next | Not for a series whose rows have a value |
+
+- **The shortest way over the globe** is what a line takes, as an aircraft does: on most projections it is curved. At the
+  edge of a world map it leaves on one side and comes back in on the other: that is at 180°, unless `rotate` turns the
+  globe. On a globe it goes behind the horizon. On a flat map that is not tilted a pole is as wide as the map: a line to
+  one runs along the edge. On a [plan](#plans) the way between two places is straight, and a `bend` pushes it aside there
+  too.
+- **There and back** would lie on one another. With a `bend` each is pushed to its own right, and they part. A line with
+  stops is bent from each place to the next, so that it still goes from stop to stop. A wide and short line would fold
+  over itself, so its `bend` counts for no more than its length divided by eight times its width: a flow 16 units wide
+  keeps the default of 0.15 where it is longer than some 20 units, a little more or less where the projection stretches
+  the map. A route counts as 1.8 units wide here, whatever its `strokeWidth`.
+- **A flow can pass by a stop that is very near** to another stop, or to where the flow starts or ends: nearer than about
+  half its width, or than 3.5 units where it is narrow. Its band has no room to turn there, and goes on to the next place.
+  Its row and its tooltip stay as they are. A route is a thin line, and goes through each of its stops.
+- **A line needs two places.** Each place on its way has to be some 6 metres or more from the one before it on the globe,
+  or a millionth of the longer side of a plan: a row from a place to itself is an error. So is one between two places
+  opposite each other on the globe, to within a hundredth of a degree, as every way is as short: give a stop in `via`.
+  With a stop, a line can also end where it starts.
+- **A region without a middle,** or with `unmatched: 'leave-out'` an `id` that the map does not have, leaves its row
+  out, unless the row gives a place of its own there.
+- **What is out of view** is cut away, without an error. An arrowhead is drawn only where the end of its line is in view,
+  and that of a flow also where its band still reaches into view. A line less than a thousandth of a unit long on the
+  drawing is left out too: on a world map 760 wide, one of less than some 40 metres. On a `conicEqualArea` map of all the
+  globe, flows reach over the edge of the globe by up to half their width, and their arrowheads by up to 5 units more.
+- **Widths:** a `route` is 1.8 units wide, or as wide as the `strokeWidth` of a `style` says. The width of a `flow` is in
+  proportion to its size, on the [size axis](#places), which says how wide the largest is. None is drawn narrower than 1
+  unit, so very small ones look larger than they are. Flows at least 4 units wide are hatched, and narrower ones filled.
+  Flows do not share a map with bubbles, spikes or pies by their total, as one size axis would serve both.
+- **Wider flows lie under narrower ones,** routes over flows, and the marks of places over both: a mark wider than some 18
+  units hides the arrowhead of a route that ends at its middle. A flow that turns by more than 120° at a stop is folded
+  there, one band over the other. Where the way of one flow makes a loop, its crossing stays unfilled.
+- **On a plan with a mark that reaches over its walls,** lines can have the plan drawn smaller than without them, as they
+  can run anywhere in the drawing.
+- **Names:** those of places stand on the first side that is clear of the ends of lines, or else on the first with room.
+  Those of regions, and the `labels` of lines, keep clear of these ends, and are left out where they find no room. The
+  label of a line stands in the middle of its longest stretch in view. One made of both ends is left out where it comes
+  to more than 1,000 characters: the tooltip has it whole. On a map with lines, all names stand on white plates.
+- **Colours and tooltips** are as for [places](#places): `Budapest to Sydney: 1,200`. The ends need no name, those of a
+  `flow` neither: one without a `name` or an `id` is given by its place, as in `47.5° N, 19.04° E to Sydney: 1,200`.
+- **What they stand on:** anything but a `cartogram`. With a `value` in their rows they cannot share a map with another type
+  on the colour axis.
+- **How many fit:** on a world map of 760 × 420 units, between places taken at random, 9,000 routes, or 480 flows from 8
+  to 16 units wide, before the limit of 400,000 units of drawing work. 10,000 routes, or 550 such flows, go past it. The
+  SVG of 5,000 routes is 13 MB. On a map of a small area the limit of 1,000,000 places added along edges comes first: on
+  one of 1° across, at some 7,000 lines between places anywhere on the globe.
+
 ## Hexagons and density
 
 ```js
@@ -459,9 +560,9 @@ with `reduce: 'sum'` or `'mean'` uses a `value`, and a `density` never does.
   that says more: 1 in 300 is `0.00333`. With `decimals` in the `format` of the colour axis it is written with these.
 - **Both need areas in proportion,** as a cell that covers more ground holds more places: `equalEarth`,
   `azimuthalEqualArea`, `conicEqualArea`, or a [plan](#plans).
-- **They lie over the regions and under their borders,** and names of regions stand on plates over them. Groups of regions
-  can stand on the map too, and series of places without a `value`. A `choropleth`, a `bivariate`, a `cartogram`, places
-  coloured by value, and a second `hexbin` or `density` are an error.
+- **They lie over the regions and under their borders,** and names of regions stand on plates over them. Groups of
+  regions can stand on the map too, and series of places or lines without a `value`. A `choropleth`, a `bivariate`, a
+  `cartogram`, places or lines coloured by value, and a second `hexbin` or `density` are an error.
 - **Colours** run from pale for few to dark for many by default. A `scheme` or `stops` replaces them.
 - **At the edge:** hexagons and density end at the edge of the globe or of the drawing, not at the coast or at the walls
   of a plan. On a `conicEqualArea` map that shows a pole, all of the globe, or both sides of the cut on its far side, they
@@ -657,17 +758,17 @@ along edges, on outlines inside one another or on room for labels throws a plain
 - **Room for labels** on a `cartogram`: at most 20,000,000 edges of the regions that lie on others tried, a second or
   two of work. 5,000 squares stacked on one another take some 70% of it. Past it goes a region of 1,000 places that lies
   on 900 others and leaves their names no room: draw such a map with `labels: 'none'`.
-- **Room for labels among marks** of [places](#places): at most 200,000,000 boxes of marks looked at, a second or so of
-  work. Finding those near a label counts as five more for each 64 units or so of it. 40,000 spikes on a world map, each
-  with a name, take a fifth of the limit at 960 × 500, and nearly half at 640 × 340.
+- **Room for labels among marks** of [places](#places) and of [lines](#routes-and-flows): at most 200,000,000 boxes of
+  marks looked at, a second or so of work. Finding those near a label counts as five more for each 64 units or so of it.
+  40,000 spikes on a world map, each with a name, take a fifth of the limit at 960 × 500, and nearly half at 640 × 340.
 - **Texts:** at most 10,000 labels drawn, and 8,000,000 characters in labels and tooltips together. 10,001 dots whose
   names all find room are past the first.
-- **Places along edges:** at most 1,000,000 added in all, to keep edges straight and to let them curve with the
-  projection: about half a second of work. That world map takes about 2,000 of them. A small box on a detailed map
-  adds the most: 0.01° of the country map on a 1000 × 1000 drawing adds several hundred thousand in most projections,
-  and in `azimuthalEqualArea` can go past the limit.
+- **Places along edges:** at most 1,000,000 added in all, to keep edges straight, to let them curve with the projection,
+  and along routes and flows: about half a second of work. That world map takes about 2,000 of them. A small box on a
+  detailed map adds the most: 0.01° of the country map on a 1000 × 1000 drawing adds several hundred thousand in most
+  projections, and in `azimuthalEqualArea` can go past the limit.
 - **Detail:** points less than half a unit apart on the drawing are left out, and less than 6 units apart along the
-  edge of the globe and the graticule, which are smooth.
+  edge of the globe, the graticule, routes and flows, which are smooth.
 
 A canvas has no tooltips. Give the names that matter in the text beside the map.
 

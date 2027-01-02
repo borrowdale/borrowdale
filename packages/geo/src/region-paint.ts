@@ -6,7 +6,7 @@ import {
 } from '@borrowdale/charts/internal';
 import type { Shape, SketchStyle } from '@borrowdale/core';
 import { pairColor, squareItem } from './bivariate.js';
-import { placeSeries, seriesOf, valuedSeries, type CheckedMapSeries, type RegionSeriesType, type SeriesOf } from './map-series.js';
+import { markedSeries, seriesOf, valuedSeries, type CheckedMapSeries, type RegionSeriesType, type SeriesOf } from './map-series.js';
 import type { CheckedMap } from './map-spec.js';
 import type { Sizes } from './series-kind.js';
 
@@ -52,10 +52,10 @@ export type ItemOf = (drawing: Drawing, row: number) => LegendItem;
 /** Gives the paint of a series, or of a part of its pies, by its path. */
 export type PaintOf = (path: string) => Paint;
 
-/** The paint of all that has one of its own on a map, and is not on the colour axis: groups of regions first. */
+/** The paint of all that has one of its own on a map, and is not on the colour axis: groups of regions first, then places and lines. */
 function paintsOf({ series }: CheckedMap): PaintOf {
-  const places = placeSeries(series).flatMap((entry) => (entry.type === 'pie' ? entry.parts : entry.values ? [] : [entry]));
-  const plain = [...seriesOf(series, 'regions'), ...seriesOf(series, 'cartogram'), ...places];
+  const marked = markedSeries(series).flatMap((entry) => (entry.type === 'pie' ? entry.parts : entry.values ? [] : [entry]));
+  const plain = [...seriesOf(series, 'regions'), ...seriesOf(series, 'cartogram'), ...marked];
   const all = new Map(paints(plain).map((paint, i) => [plain[i]!.path, paint]));
   return (path) => all.get(path)!;
 }
@@ -73,6 +73,9 @@ export function saidOf(
   if (!sizes) return { says: shown, value: value === undefined ? undefined : shown };
   return { says: `${sizes.title} ${sized}, ${axis.title === undefined ? '' : `${axis.title} `}${shown}`, value: value === undefined ? sized : `${sized}, ${shown}` };
 }
+
+/** A tooltip: what something is called, and what it says of itself besides. */
+export const titled = (title: string, says: string | undefined): string => (says === undefined ? title : `${title}: ${says}`);
 
 /** What the series of one type do to a map: the paint of their regions, by index, and what the legend shows of them. */
 interface Painted {
@@ -179,6 +182,6 @@ const MISSING_SWATCH: Look = {
   style: { ...swatchHatching(NO_VALUE_PAINT), strokeWidth: 1, fillWeight: 0.5, strokeLineDash: undefined }, ground: NO_VALUE_GROUND,
 };
 
-/** What the legend shows of regions, places and hexagons with no value. */
+/** What the legend shows of regions, places, lines and hexagons with no value. */
 export const missingItem = (drawing: Drawing): LegendItem =>
   noValueItem(drawing, swatchOf(drawing, MISSING_SWATCH, NO_VALUE));

@@ -5,6 +5,11 @@ import { layoutMap, toSvgChart } from '@borrowdale/geo';
 import { countries } from '@borrowdale/geo/countries-110m';
 import { excalifontFiles } from '@borrowdale/text/excalifont-files';
 
+// The coordinates of the cities: GeoNames (CC BY 4.0).
+const budapest = { longitude: 19.04, latitude: 47.5, name: 'Budapest' };
+const singapore = { longitude: 103.85, latitude: 1.29, name: 'Singapore' };
+const sydney = { longitude: 151.21, latitude: -33.87, name: 'Sydney' };
+const newYork = { longitude: -74.01, latitude: 40.71, name: 'New York' };
 // Invented sightings, closer together towards the middle. Rounded, as engines can differ in the last digits of a sine.
 const sightings = Array.from({ length: 600 }, (_, i) => ({
   longitude: Number((-19 + (i / 80) * Math.cos(2.4 * i)).toFixed(2)),
@@ -49,6 +54,13 @@ const maps = {
         ['GUY', 835986, 70.3], ['PER', 34576665, 77.9], ['PRY', 7013078, 74], ['SUR', 639850, 73.8], ['URY', 3384688, 78.3], ['VEN', 28516896, 72.7],
       ],
     }],
+  },
+  ways: {
+    width: 800, height: 440, title: 'Two routes from Budapest', borders: 'coast', legend: 'none',
+    series: [
+      { type: 'route', name: 'Ways', links: 'arrow', data: [{ from: budapest, to: newYork }, { from: budapest, via: [singapore], to: sydney }] },
+      { type: 'points', name: 'Cities', labels: 'name', data: [budapest, singapore, sydney, newYork] },
+    ],
   },
   // People in each capital: GeoNames (CC BY 4.0).
   capitals: {

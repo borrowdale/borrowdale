@@ -24,7 +24,8 @@ function written(map: GeoJson | Topology | Plan): string {
 }
 // A row of data: a place and what is known of it, or a region's id and its values.
 const ROW = /\{\n\s+"(?:longitude|x|id)": [^{}]*\}|\[\n\s+(?:"[^"]*"|-?[\d.]+)(?:,\s+(?:-?[\d.]+|null)){1,2}\s+\]/g;
-// Each row on one line: indented like the rest, each of its values would take a line.
+// Each row on one line: indented like the rest, each of its values would take a line. A row of a route or a flow takes a
+// line for each of its places, as two named ones would not fit side by side.
 const rows = (json: string): string => json.replace(ROW, (row) => row.replace(/\[\n\s*/g, '[').replace(/\n\s*\]/g, ']').replace(/\n\s*/g, ' '));
 
 export function specCode(spec: ChartSpec, images?: Record<string, string>) {

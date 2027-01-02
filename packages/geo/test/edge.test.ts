@@ -69,3 +69,14 @@ describe('cutting a line at an edge', () => {
     expect(readsOfEach()).toBeLessThan(400);
   });
 });
+
+describe('an edge', () => {
+  it.each<[what: string, outline: Point[][], ofGlobe: boolean]>([
+    ['of the globe where that bends outwards', [DIAMOND], true],
+    ['of the globe where that runs the other way', [TURNED], true],
+    ['of the drawing where there is no globe', [], false],
+    ['of the drawing where that of the globe bends inwards', [BENT], false],
+  ])('is that %s', (_, outline, ofGlobe) => {
+    expect(edgeAlong(outline, FRAME).ofGlobe).toBe(ofGlobe);
+  });
+});

@@ -5,11 +5,13 @@ import {
 } from '@borrowdale/charts/internal';
 import type { SketchStyle } from '@borrowdale/core';
 import { COUNT_KINDS, type CountRows } from './counted-series.js';
+import { LINE_KINDS, type LineRows } from './line-series.js';
 import { PLACE_KINDS, placeReader, type PlaceRows } from './place-series.js';
 import { REGION_KINDS, type RegionRows } from './region-series.js';
 import type { ColoredPart, Find, Kind, When } from './series-kind.js';
 import type { Region } from './shapes.js';
 import { UNMATCHED, type MapSeriesType } from './types.js';
+import { noWayOn } from './ways.js';
 
 const MAX_SERIES = 100;
 // The most rows the series of a map may have in all, those left out included.
@@ -27,10 +29,13 @@ interface CheckedSeriesBase {
   style: SketchStyle;
 }
 
-type Rows = RegionRows & PlaceRows & CountRows;
-/** The types that show something of regions, those that show places, and those that count them. */
+type Rows = RegionRows & PlaceRows & LineRows & CountRows;
+/** The types that show something of regions, those that show places, those that join them with lines, and those that count them. */
 export type RegionSeriesType = keyof RegionRows;
 export type PlaceSeriesType = keyof PlaceRows;
+export type LineSeriesType = keyof LineRows;
+/** Those that draw a mark for each row. */
+export type MarkedSeriesType = PlaceSeriesType | LineSeriesType;
 export type CountSeriesType = keyof CountRows;
 
 /** A series of type `K`, or of one of them. */
@@ -43,16 +48,19 @@ export function seriesOf<K extends MapSeriesType>(series: readonly CheckedMapSer
 }
 
 /** Every type. A `Record`, so one added without its entry fails to compile. */
-const KINDS: { [K in MapSeriesType]: Kind<Rows[K]> } = { ...REGION_KINDS, ...PLACE_KINDS, ...COUNT_KINDS };
+const KINDS: { [K in MapSeriesType]: Kind<Rows[K]> } = { ...REGION_KINDS, ...PLACE_KINDS, ...LINE_KINDS, ...COUNT_KINDS };
 const TYPES = Object.keys(KINDS) as MapSeriesType[];
 
 const isOfRegions = (type: MapSeriesType): boolean => Object.hasOwn(REGION_KINDS, type);
-/** The series of `series` that show places, in their order. */
-export const placeSeries = (series: readonly CheckedMapSeries[]): SeriesOf<PlaceSeriesType>[] =>
-  series.filter((entry): entry is SeriesOf<PlaceSeriesType> => Object.hasOwn(PLACE_KINDS, entry.type));
-/** The one series of `series` that counts places, if there is one: two cannot share a map. */
-export const countSeries = (series: readonly CheckedMapSeries[]): SeriesOf<CountSeriesType> | undefined =>
-  series.find((entry): entry is SeriesOf<CountSeriesType> => Object.hasOwn(COUNT_KINDS, entry.type));
+/** Gives the series of a map that are of `kinds`, in their order. */
+const among = <K extends MapSeriesType>(kinds: { [T in K]: unknown }) => (series: readonly CheckedMapSeries[]): SeriesOf<K>[] =>
+  series.filter((entry): entry is Extract<CheckedMapSeries, SeriesOf<K>> => Object.hasOwn(kinds, entry.type));
+/** Those that show places, those that show lines, and both: they draw a mark for each row. */
+export const placeSeries = among<PlaceSeriesType>(PLACE_KINDS);
+export const lineSeries = among<LineSeriesType>(LINE_KINDS);
+export const markedSeries = among<MarkedSeriesType>({ ...PLACE_KINDS, ...LINE_KINDS });
+/** The one that counts places, if there is one: two cannot share a map. */
+export const countSeries = (series: readonly CheckedMapSeries[]): SeriesOf<CountSeriesType> | undefined => among<CountSeriesType>(COUNT_KINDS)(series)[0];
 /** Whether one of `series` paints regions. */
 export const paintsRegions = (series: readonly CheckedMapSeries[]): boolean => series.some(({ type }) => isOfRegions(type));
 
@@ -102,6 +110,7 @@ export function checkMapSeries(r: Fields, regions: readonly Region[], globe: boo
     if (known.size === 0) fail('map', `has no region with an id for its series to name: ${globe ? 'say in key which property holds it' : 'give its regions an id'}`);
   };
   const placesBy = placeReader(regions, globe);
+  const noWay = noWayOn(regions, globe);
   const above: { path: string; type: MapSeriesType }[] = [];
   const series = r.optional('series', list(1, MAX_SERIES, (path, raw): CheckedMapSeries => {
     const s = fields(path, raw);
@@ -135,7 +144,7 @@ export function checkMapSeries(r: Fields, regions: readonly Region[], globe: boo
       if (base.style.stroke !== undefined) fail(`${path}.style.stroke`, 'is not allowed: outlines are drawn in the style of the map');
       needIds();
     }
-    const reader = { find, place: placesBy(match), rows: <T>(row: Check<T>) => s.required('data', list(0, MAX_ROWS, row, reserve)), axis: r.has('colorAxis') };
+    const reader = { find, place: placesBy(match), rows: <T>(row: Check<T>) => s.required('data', list(0, MAX_ROWS, row, reserve)), reserve, noWay, axis: r.has('colorAxis') };
     // One cast: the reader of `type` gives the rows of that type, which TypeScript cannot follow through a lookup by a union key.
     return { type, ...base, ...KINDS[type].read(s, reader) } as CheckedMapSeries;
   })) ?? [];
@@ -144,7 +153,7 @@ export function checkMapSeries(r: Fields, regions: readonly Region[], globe: boo
 }
 
 /**
- * `series` as they are, but for those without a place, whose data may be yet to come. A colour axis says that these will
+ * `series` as they are, but for those of places or lines without any, whose data may be yet to come. A colour axis says that these will
  * have values, but not where it serves another type, nor of one with a colour of its own.
  */
 function withoutSpare(series: readonly CheckedMapSeries[]): CheckedMapSeries[] {
@@ -158,7 +167,7 @@ function withoutSpare(series: readonly CheckedMapSeries[]): CheckedMapSeries[] {
 const hasColor = (entry: CheckedMapSeries): boolean =>
   entry.color !== undefined || entry.style.fill !== undefined || (encodingOf(entry)?.paints === 'stroke' && entry.style.stroke !== undefined);
 
-const isEmpty = (entry: CheckedMapSeries): entry is SeriesOf<PlaceSeriesType> => placeSeries([entry]).some(({ places }) => places.length === 0);
+const isEmpty = (entry: CheckedMapSeries): entry is SeriesOf<MarkedSeriesType> => markedSeries([entry]).some(({ marks }) => marks.length === 0);
 
 function failUnmatched(path: string, given: string, regions: readonly Region[]): never {
   const named = regions.find((region) => region.name === given && region.id !== undefined);

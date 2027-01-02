@@ -3,16 +3,18 @@
 // follows. Edges are straight in longitude and latitude here, and in d3 great circles.
 import type { Point } from '@borrowdale/core';
 import type { Added } from './added.js';
-import { clipPolygon } from './clip.js';
+import { backFrom } from './band.js';
+import { clipPolygon, type Clip, type Vertex } from './clip.js';
 import { clipRectangle } from './clip-rectangle.js';
 import { EPSILON, RADIANS } from './math.js';
 import { PROJECTIONS, type ProjectionType } from './projections.js';
 import { resample } from './resample.js';
-import { extentOf, type Rings } from './rings.js';
+import { extentOf, towards, type Rings } from './rings.js';
 import type { Area, Frame, LonLat, Path } from './shapes.js';
 import { rotation, samePlace, sided, type Place } from './sphere.js';
 import { straightened } from './straight.js';
 import { unfolded } from './unfolded.js';
+import { legOnGlobe, wayThrough } from './ways.js';
 
 /** How the globe is turned and laid flat. All angles are in degrees. */
 export interface View {
@@ -47,12 +49,31 @@ export interface Projected {
   cut(rings: Lines): Lines;
   /** The visible stretches of a path. */
   path(path: Path): Lines;
+  /**
+   * What is in view of a way from place to place, over the globe the shortest: each leg of it pushed to its right by
+   * `bend` of its length, or less where a line so wide would fold over itself. No two places that follow one another are
+   * the same, or opposite each other. It is given so far `beyond` the drawing as well, for what reaches into it from there.
+   */
+  way(places: Path, bend: number, width: number, beyond: number): Stretch[];
+  /** What of a way is in view, or so far `beyond` it. */
+  within(way: readonly Stretch[], beyond: number): Stretch[];
   /** The edge of the globe as projected: a ring, clipped to the frame. A plan has none. */
   outline(): Lines;
   /** How far the globe or the plan reaches inside the frame. */
   ground(): Frame;
   /** Where a place is drawn, or undefined when it is out of view. */
   at(place: LonLat): Point | undefined;
+}
+
+/** A stretch of a way. */
+export interface Stretch {
+  points: readonly Point[];
+  /** Whether the way starts with it and ends with it: elsewhere it is cut. */
+  starts: boolean;
+  ends: boolean;
+  /** Where the edge of the globe cuts it, which way it goes on there, a unit long: as it comes, or at a horizon, which a way turns along before, straight out. */
+  outAtStart?: Point | undefined;
+  outAtEnd?: Point | undefined;
 }
 
 /** Where the origin of a map laid flat is on the drawing, and how many units there one of its own takes. */
@@ -88,7 +109,7 @@ export function measured(view: View, fit: Fit, added: Added): Frame | undefined 
  */
 export function projectInto(view: View, extent: Frame, frame: Frame, room: Frame, added: Added): Projected {
   const { scale, x, y } = placementOf(extent, room);
-  const { whole, cut, path, outline, at } = drawn(view, { scale: TRIAL.scale * scale, x, y }, frame, added);
+  const { whole, cut, path, way, within, outline, at } = drawn(view, { scale: TRIAL.scale * scale, x, y }, frame, added);
   const rings = (found: Lines): Point[][] => found.map((ring) => distinct(ring, true)).filter((ring) => ring.length > 2);
   // Asked for more than once, and each time adds places.
   let edge: Point[][] | undefined;
@@ -97,13 +118,33 @@ export function projectInto(view: View, extent: Frame, frame: Frame, room: Frame
     area: (given) => rings(cut(whole(given))),
     whole,
     cut: (given) => rings(cut(given)),
-    path: (given) => path(given).map((line) => distinct(line, false)).filter((line) => line.length > 1),
+    path: (given) => linesOf(path(given)),
+    way: (places, bend, width, beyond) => withLength(way(places, bend, width, beyond)),
+    within: (way, beyond) => withLength(within(way, beyond)),
     outline: edgeOf,
     // What was fitted lies on the globe and in the frame: of a ring round all of the globe some is always left.
     ground: () => extentOf(edgeOf()),
     at,
   };
 }
+
+/** Lines without the points that come twice, and without those that have no length. */
+const linesOf = (found: Lines): Point[][] => found.map((line) => distinct(line, false)).filter((line) => line.length > 1);
+/** The same of the stretches of a way. What holds an end that lies on the edge can be a single point, and then none does. */
+export const withLength = (found: readonly Stretch[]): Stretch[] =>
+  found.map((stretch) => ({ ...stretch, points: distinct(stretch.points, false) })).filter(({ points }) => points.length > 1);
+
+/** What `clip` leaves of a stretch, and which parts of it still hold its ends. */
+export function cutTo(clip: Clip, { points, starts, ends, outAtStart, outAtEnd }: Stretch): Stretch[] {
+  const [first, last] = [clip.visible(points[0]!), clip.visible(points.at(-1)!)];
+  return clip.cut(points).pieces.map((piece, i, all) => {
+    const [holdsStart, holdsEnd] = [first && i === 0, last && i === all.length - 1];
+    return { points: piece, starts: starts && holdsStart, ends: ends && holdsEnd, outAtStart: holdsStart ? outAtStart : undefined, outAtEnd: holdsEnd ? outAtEnd : undefined };
+  });
+}
+
+/** A frame so much larger on every side. */
+export const widened = ({ left, top, right, bottom }: Frame, by: number): Frame => ({ left: left - by, top: top - by, right: right + by, bottom: bottom + by });
 
 /** How what reaches `extent` fills `room`, in proportion and centred: scaled about 0, then moved. */
 export function placementOf(extent: Frame, room: Frame): Placement {
@@ -120,7 +161,7 @@ export function placementOf(extent: Frame, room: Frame): Placement {
  * some rings and lines have no size.
  */
 function drawn({ type, rotate, parallels }: View, { scale, x, y }: Placement, frame: Frame, added: Added): Omit<Projected, 'ground'> {
-  const { forward, clip, reach } = PROJECTIONS[type];
+  const { forward, clip, reach, horizon } = PROJECTIONS[type];
   const turn = rotation(rotate[0] * RADIANS, rotate[1] * RADIANS, rotate[2] * RADIANS);
   const tilt = rotate[1] !== 0 || rotate[2] !== 0;
   const flat = forward(parallels[0] * RADIANS, parallels[1] * RADIANS);
@@ -151,14 +192,20 @@ function drawn({ type, rotate, parallels }: View, { scale, x, y }: Placement, fr
     if (rings[0]!.length < 3) return [];
     return flattened(clipPolygon(clip, rings.filter((ring) => ring.length > 2)));
   };
+  const stretches = (places: readonly Place[], within: Clip): Stretch[] => cutTo(clip, { points: sided(places, tilt), starts: true, ends: true }).flatMap(({ points: seen, starts, ends }) => {
+    const points = resample(project, seen, false, added);
+    // At a horizon out of the middle of the globe, and else as it comes from a unit before: its last two points can be one but for rounding.
+    const onward = (line: readonly Point[]): Point => towards(horizon ? [x, y] : backFrom(line, 1).point, line.at(-1)!);
+    return cutTo(within, { points, starts, ends, outAtStart: starts ? undefined : onward([...points].reverse()), outAtEnd: ends ? undefined : onward(points) });
+  });
   return {
     area: (area) => cut(whole(area)),
     whole,
     cut,
-    path(path) {
-      const { pieces } = clip.cut(sided(straightened(path, false, added, step).map(turned), tilt));
-      return pieces.flatMap((piece) => rectangle.cut(resample(project, piece, false, added)).pieces);
-    },
+    path: (path) => stretches(straightened(path, false, added, step).map(turned), rectangle).map(({ points }) => points),
+    way: (places, bend, width, beyond) =>
+      stretches(wayThrough(places.map(turned), (from, to) => legOnGlobe(from, to, bend, width, scale, (count) => added.take(count))), clipRectangle(widened(bounds, beyond))),
+    within: (way, beyond) => way.flatMap((stretch) => cutTo(clipRectangle(widened(bounds, beyond)), stretch)),
     outline: () => cut(flattened([clip.outline()])),
     at(place) {
       const vertex = turned(place);

@@ -1,6 +1,6 @@
 // The marks of places: what each is painted in and says, where it stands, and the names beside them.
 import {
-  boxAt, colorAxisOf, formatValue, hatched, isHex, namedItem, ownPaint, SWATCH, swatchBox, swatchHatching, takeRoom,
+  boxAt, hatched, isHex, namedItem, SWATCH, swatchBox, swatchHatching, takeRoom,
   type Drawing, type LabelRoom, type Paint, type SeedKey, type SketchNode,
 } from '@borrowdale/charts/internal';
 import type { Point, Shape, SketchStyle } from '@borrowdale/core';
@@ -9,19 +9,16 @@ import type { Smaller } from './edge-room.js';
 import { TAU } from './math.js';
 import { placeSeries, type PlaceSeriesType, type SeriesOf } from './map-series.js';
 import type { CheckedMap } from './map-spec.js';
+import { PLAIN_GROUND, shownOf, SMALL_WOBBLE, writtenPlace } from './marks.js';
 import { drawPie, slicesOf } from './pies.js';
 import type { Place } from './place-series.js';
 import type { Projected } from './projection.js';
-import { groundOf, NO_VALUE_PAINT, saidOf, tinted, type ItemOf, type PaintOf } from './region-paint.js';
+import { groundOf, tinted, titled, type ItemOf, type PaintOf } from './region-paint.js';
 import type { Frame, LonLat } from './shapes.js';
-import { FORMS, markSize } from './size-axis.js';
+import { STANDS } from './size-axis.js';
 
-// The ground of a colour that cannot be mixed.
-const PLAIN_GROUND = '#ffffff';
 // The largest dot drawn as a filled shape of few corners. A map can show thousands, and a circle is three times the work.
 const LARGEST_DOT = 8;
-// How much a dot wobbles, as a share of what other shapes do: with all of it, so small a shape would be torn.
-const DOT_WOBBLE = 0.4;
 // The room between a mark and its name.
 const NAME_GAP = 3;
 // How much of a name lies to the left of its spot.
@@ -55,42 +52,39 @@ type PlaceSeries = SeriesOf<PlaceSeriesType>;
 export function paintedPlaces(map: CheckedMap, paintOf: PaintOf): { marks: Mark[]; legend: ItemOf[] } {
   const series = placeSeries(map.series);
   return {
-    marks: series.flatMap((one) => one.places.flatMap((place) => markOf(map, one, place, paintOf))),
+    marks: series.flatMap((one) => one.marks.flatMap((place) => markOf(map, one, place, paintOf))),
     legend: series.flatMap((one) => itemsOf(map, one, paintOf)),
   };
 }
 
 /** What the legend shows of a series: each of the parts of pies, or its name where its rows have no value, which the colour axis shows. */
 function itemsOf(map: CheckedMap, series: PlaceSeries, paintOf: PaintOf): ItemOf[] {
-  const { type, name, path, style, values, symbolSize = SWATCH } = series;
+  const { type, name, path, style, values, extent: own = SWATCH } = series;
   if (series.type === 'pie') {
     return series.parts.map((part) => (drawing, row) => namedItem(drawing, { name: part.name, path: `${part.path}.name` }, row, (left, middle) =>
       [drawing.shape(swatchBox(left, middle), swatchHatching(paintOf(part.path)), ['legend', name, part.name], style)]));
   }
   if (values) return [];
-  const extent = Math.min(SWATCH, symbolSize);
-  const { up, down } = FORMS[type].reach(extent);
+  const extent = Math.min(SWATCH, own);
+  const { up, down } = STANDS[type].reach(extent);
   const nodes = nodesOf(map, type, extent, paintOf(path), style, ['legend', name]);
   return [(drawing, row) => namedItem(drawing, { name, path: `${path}.name` }, row, (left, middle) => nodes(drawing, [left + SWATCH / 2, middle + (up - down) / 2]))];
 }
 
 function markOf(map: CheckedMap, series: PlaceSeries, place: Place, paintOf: PaintOf): Mark[] {
-  const { type, name, path, style, values, symbolSize, labels } = series;
-  const { size, value } = place;
-  const sizes = symbolSize === undefined ? map.sizes : undefined;
-  const extent = symbolSize ?? markSize(map.sizes!, size ?? 0);
-  if (extent === 0) return [];
-  const axis = values && colorAxisOf(map.color, path);
-  const said = saidOf(sizes, size, axis, value);
-  const title = place.name ?? written(place.at, map.globe !== undefined);
+  const { type, name, style, labels } = series;
+  const shown = shownOf(map, series, place, paintOf);
+  if (!shown) return [];
+  const { extent, missing, says, value, paint } = shown;
   const key = [name, ...place.at];
-  const mark = { type, place: place.at, extent, missing: axis !== undefined && value === undefined, key, label: { none: undefined, name: place.name, value: said.value }[labels] };
+  const mark = { type, place: place.at, extent, missing, key, label: { none: undefined, name: place.name, value }[labels] };
   if (series.type === 'pie') {
-    const slices = slicesOf(place, series.parts, paintOf, said.value);
+    const slices = slicesOf(place, series.parts, paintOf, value);
     return [{ ...mark, draw: (drawing, at) => drawPie(drawing, at, extent, slices, aboutPlace(at, extent, GROUND), key, style) }];
   }
-  const nodes = nodesOf(map, type, extent, !axis ? paintOf(path) : value === undefined ? NO_VALUE_PAINT : ownPaint(axis.color(value)), style, key);
-  return [{ ...mark, draw: (drawing, at) => drawing.mark(said.says === undefined ? title : `${title}: ${said.says}`, nodes(drawing, at)) }];
+  const title = titled(place.name ?? writtenPlace(place.at, map.globe !== undefined), says);
+  const nodes = nodesOf(map, type, extent, paint(), style, key);
+  return [{ ...mark, draw: (drawing, at) => drawing.mark(title, nodes(drawing, at)) }];
 }
 
 // The larger under the smaller, and a spike over those that stand behind it.
@@ -116,13 +110,7 @@ export function placeMarks(marks: readonly Mark[], projected: Projected): PlaceM
 /** A mark, as large as it was, on its map drawn smaller. */
 export const onSmaller = (mark: PlaceMark, { scale, x, y }: Smaller): PlaceMark => standing(mark, [scale * mark.at[0] + x, scale * mark.at[1] + y]);
 
-const standing = (mark: Mark, at: Point): PlaceMark => ({ ...mark, at, box: boxAt(FORMS[mark.type].reach(mark.extent), ...at) });
-
-/** A place without a name, as its tooltip gives it: `47.5° N, 19.04° E`, or on a plan its two numbers. */
-function written([across, down]: LonLat, globe: boolean): string {
-  if (!globe) return `${formatValue(across)}, ${formatValue(down)}`;
-  return `${formatValue(Math.abs(down))}° ${down < 0 ? 'S' : 'N'}, ${formatValue(Math.abs(across))}° ${across < 0 ? 'W' : 'E'}`;
-}
+const standing = (mark: Mark, at: Point): PlaceMark => ({ ...mark, at, box: boxAt(STANDS[mark.type].reach(mark.extent), ...at) });
 
 /** What draws a mark of a type, but for that of a pie, or its likeness in the legend. */
 function nodesOf(map: CheckedMap, type: PlaceSeriesType, extent: number, paint: Paint, style: SketchStyle, key: SeedKey): (drawing: Drawing, at: Point) => SketchNode[] {
@@ -130,9 +118,9 @@ function nodesOf(map: CheckedMap, type: PlaceSeriesType, extent: number, paint: 
   const fill = given.fill ?? paint.color;
   if (type === 'points' && extent <= LARGEST_DOT) {
     const flat: SketchStyle = { fill, fillStyle: 'solid', stroke: 'none' };
-    return (drawing, at) => [drawing.shape(aboutPlace(at, extent, DOT), flat, key, { ...style, roughness: DOT_WOBBLE * (given.roughness ?? 1) })];
+    return (drawing, at) => [drawing.shape(aboutPlace(at, extent, DOT), flat, key, { ...style, roughness: SMALL_WOBBLE * (given.roughness ?? 1) })];
   }
-  const { shape } = FORMS[type];
+  const { shape } = STANDS[type];
   const pale = isHex(fill) ? tinted(fill) : PLAIN_GROUND;
   // A spike is too narrow for hatching: it is filled in the pale colour, inside a line in its own.
   if (type === 'spike') return (drawing, at) => [drawing.shape(shape(at, extent), { fill: pale, fillStyle: 'solid', stroke: fill, strokeWidth: 1.2 }, key, style)];
@@ -156,9 +144,10 @@ const aboutPlace = ([x, y]: Point, diameter: number, ring: readonly Point[]): Sh
 
 /**
  * Writes the names of marks beside them, the largest first, each on the first side where it crosses nothing in `room` and
- * stays inside `frame`. On regions that are painted by a series, each stands on a white plate.
+ * stays inside `frame`. Where the `ends` of lines are given, a side that is clear of them comes before the others. On
+ * regions that are painted by a series, and over lines, each stands on a white plate.
  */
-export function nameMarks(drawing: Drawing, marks: readonly PlaceMark[], frame: Frame, room: LabelRoom, plated: boolean): void {
+export function nameMarks(drawing: Drawing, marks: readonly PlaceMark[], frame: Frame, room: LabelRoom, plated: boolean, ends?: LabelRoom): void {
   const line = drawing.lineHeight();
   for (const { type, at: [x], box, label, key } of [...marks].sort((a, b) => b.extent - a.extent)) {
     // Measured this once, not on each side: names can be long, and many.
@@ -171,15 +160,15 @@ export function nameMarks(drawing: Drawing, marks: readonly PlaceMark[], frame: 
       { x, y: box.top - NAME_GAP, anchor: 'middle', baseline: 'bottom' },
       { x, y: box.bottom + NAME_GAP, anchor: 'middle', baseline: 'top' },
     ] as const;
-    for (const spot of spots) {
+    const boxed = spots.map((spot) => {
       const { x: at, y, anchor, baseline } = spot;
       const before = BEFORE[anchor] * wide;
       // Every line reaches as far up and down, whatever it says.
-      const taken = boxAt({ ...drawing.extent('x', { anchor, baseline }), left: before, right: wide - before }, at, y);
-      if (!takeRoom(taken, frame, room)) continue;
-      if (plated) drawing.push(drawing.plate(taken, [...key, 'plate']));
-      drawing.push(drawing.textMark(label, spot));
-      break;
-    }
+      return { spot, box: boxAt({ ...drawing.extent('x', { anchor, baseline }), left: before, right: wide - before }, at, y) };
+    });
+    const found = (ends && boxed.find(({ box: own }) => ends.clear(own) && takeRoom(own, frame, room))) ?? boxed.find(({ box: own }) => takeRoom(own, frame, room));
+    if (!found) continue;
+    if (plated) drawing.push(drawing.plate(found.box, [...key, 'plate']));
+    drawing.push(drawing.textMark(label, found.spot));
   }
 }

@@ -17,6 +17,8 @@ export interface Edge {
   ring: (ring: readonly Point[]) => readonly Point[];
   /** Cuts a line to the stretches of it that lie inside, and nothing along the edge. */
   line: (line: Line) => Line[];
+  /** Whether it is that of the globe, and not the frame for want of one that can be cut at. */
+  ofGlobe: boolean;
 }
 
 /** A side of an edge: what lies inside it is where `out · p` is `reach` at most. */
@@ -31,7 +33,8 @@ const beyond = ([[ax, ay], reach]: Side, [x, y]: Point): number => ax * x + ay *
  */
 export function edgeAlong(outline: readonly (readonly Point[])[], { left, top, right, bottom }: Frame): Edge {
   const box: Point[] = [[left, top], [right, top], [right, bottom], [left, bottom]];
-  const sides = (outline.length === 1 ? convexSides(outline[0]!) : undefined) ?? convexSides(box)!;
+  const globe = outline.length === 1 ? convexSides(outline[0]!) : undefined;
+  const sides = globe ?? convexSides(box)!;
   // A curved edge has up to 360 sides, and each corner of a line is asked for twice: as the end of one step, and as the
   // start of the next.
   let last: Point | undefined;
@@ -59,6 +62,7 @@ export function edgeAlong(outline: readonly (readonly Point[])[], { left, top, r
       // A corner on the edge is where the line goes out too.
       return pieces.map((piece) => distinct(piece, false)).filter((piece) => piece.length > 1).map((piece) => ({ points: piece, closed: false }));
     },
+    ofGlobe: globe !== undefined,
   };
 }
 

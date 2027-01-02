@@ -15,7 +15,7 @@ export { boxAt, LabelRoom, takeRoom } from './label-room.js';
 export { colorItem, namedItem, noValueItem, placeLegend, SWATCH, swatchBox, swatchHatching, type LegendItem, type PlacedLegend } from './legend.js';
 export { NO_VALUE, solid } from './marks.js';
 export { drawTitle, finished } from './page.js';
-export { GRID, GRID_WIDTH, hatched, INK, ownPaint, paints, type Paint } from './palette.js';
+export { GRID, GRID_WIDTH, hatchableWidth, hatched, INK, ownPaint, paints, type Paint } from './palette.js';
 export { clipHalfPlane, polygonArea, polygonCentroid, polygonContains } from './polygon.js';
 export {
   aSeries, boolean, color, enumerated, fail, fields, list, MAX_VALUE, nullable, number, oneOf, probe, rising, shortText, show, text, unique, uniqueBy, type Check, type Fields,

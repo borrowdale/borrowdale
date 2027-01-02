@@ -4,10 +4,10 @@ import {
 } from '@borrowdale/charts/internal';
 import { notXml } from '@borrowdale/core/internal';
 import { regionCentre } from './region-centre.js';
-import { checkSize, checkValue, fills, lines, WITH_VALUE, type Find, type Kind, type Reader } from './series-kind.js';
+import { checkSize, fills, lines, rowValues, WITH_VALUE, type Find, type Kind, type Marked, type Reader } from './series-kind.js';
 import type { LonLat, Region } from './shapes.js';
 import { totalOf } from './totals.js';
-import { LABELS, PIE_AREAS, type MapLabels } from './types.js';
+import { LABELS, PIE_AREAS } from './types.js';
 
 // The longest name, as that of a region.
 const MAX_NAME_LENGTH = 1000;
@@ -15,7 +15,8 @@ const MAX_NAME_LENGTH = 1000;
 const SYMBOL_SIZES = [2, 60] as const;
 const PIE_SIZES = [10, 200] as const;
 const PARTS = [2, 12] as const;
-const PLACE_KEYS = ['longitude', 'latitude', 'x', 'y', 'id', 'name'];
+/** What says where a place is, and what it is called. */
+export const PLACE_KEYS = ['longitude', 'latitude', 'x', 'y', 'id', 'name'];
 
 /** A place as read. */
 export interface Place {
@@ -29,20 +30,13 @@ export interface Place {
   parts: readonly number[];
 }
 
-interface Places {
-  /** The values on the colour axis, `undefined` for a series off it. */
-  values: readonly number[] | undefined;
-  places: readonly Place[];
-  labels: MapLabels;
-  /** How wide each of its marks is, `undefined` for a series on the size axis. */
-  symbolSize: number | undefined;
-}
+type Places = Marked<Place>;
 
 /** What a series of each type says. */
 export type PlaceRows = {
-  points: Places & { symbolSize: number };
-  bubble: Places & { symbolSize: undefined };
-  spike: Places & { symbolSize: undefined };
+  points: Places & { extent: number };
+  bubble: Places & { extent: undefined };
+  spike: Places & { extent: undefined };
   pie: Places & { parts: readonly { name: string; color: string | undefined; path: string }[] };
 };
 
@@ -53,7 +47,7 @@ export type ReadPlace = (path: string, row: Fields) => Pick<Place, 'at' | 'name'
 // seconds to check.
 const LINE_BREAK = /[\n\r\u0085\u2028\u2029]/;
 /** What a place is called, for its tooltip and beside it. A table has an empty string where a name is missing. */
-const name: Check<string> = (path, raw) => {
+export const checkName: Check<string> = (path, raw) => {
   const given = shortText(MAX_NAME_LENGTH)(path, raw);
   const stray = notXml(given);
   if (stray !== undefined) fail(path, `is not valid: Text contains ${stray}, which SVG cannot hold`);
@@ -77,12 +71,12 @@ export function placeReader(regions: readonly Region[], globe: boolean): (find: 
     const stray = (globe ? ['x', 'y'] : ['longitude', 'latitude']).find((key) => row.has(key));
     if (stray !== undefined) fail(`${path}.${stray}`, `is not for this map: a place on ${globe ? 'a globe has a longitude and a latitude' : 'a plan has an x and a y, in its units'}`);
     const own = row.has(across) || row.has(down) ? [row.required(across, readAcross), row.required(down, readDown)] as const : undefined;
-    const named = row.optional('id', (at, raw) => ({ region: find(at, raw), called: () => name(at, String(raw)) }));
+    const named = row.optional('id', (at, raw) => ({ region: find(at, raw), called: () => checkName(at, String(raw)) }));
     if (own === undefined && named === undefined) fail(path, `needs ${globe ? 'a longitude and a latitude' : 'an x and a y'}, or the id of a region`);
     const region = named?.region;
     const at = own ?? (region === undefined ? undefined : centreOf(region));
     if (at === undefined) return undefined;
-    return { at, name: row.optional('name', name) || (region === undefined ? undefined : regions[region]!.name) || named?.called() || undefined };
+    return { at, name: row.optional('name', checkName) || (region === undefined ? undefined : regions[region]!.name) || named?.called() || undefined };
   };
 }
 
@@ -102,29 +96,25 @@ export const PLAIN: Own = { keys: [], colored: true, named: false, read: () => (
 const SIZED: Own = { keys: ['size'], colored: true, named: true, read: (row) => ({ size: row.required('size', checkSize) ?? undefined }) };
 
 /** Reads the rows of a series of places, and what is written beside them. */
-export function readPlaces(r: Fields, { place, rows, axis }: Reader, { keys, colored, named, read }: Own): Omit<Places, 'symbolSize'> {
+export function readPlaces(r: Fields, { place, rows, axis }: Reader, { keys, colored, named, read }: Own): Omit<Places, 'extent'> {
   const labels = r.optional('labels', oneOf(LABELS)) ?? 'none';
   const allowed = [...PLACE_KEYS, ...keys, ...(colored ? ['value'] : [])];
-  // The first row says whether they have a value to be coloured by.
-  let valued: boolean | undefined;
-  const places = rows((path, raw): Place | undefined => {
+  const values = rowValues();
+  const marks = rows((path, raw): Place | undefined => {
     const row = fields(path, raw);
     row.allow(allowed);
-    valued ??= row.has('value');
-    if (!valued && row.has('value')) fail(`${path}.value`, 'is not allowed: the first row has none, and either every row has one or none does');
+    values.expect(path, row);
     const found = place(path, row);
     const own = read(row);
-    const given = { size: undefined, parts: [], ...own, value: valued ? row.required('value', checkValue) ?? undefined : undefined };
+    const given = { size: undefined, parts: [], ...own, value: values.read(row) };
     if (found === undefined) return undefined;
     if (named && found.name === undefined) fail(path, 'needs a name, or the id of a region, for its tooltip to say what it is');
     return own && { ...found, ...given };
   }).filter((found) => found !== undefined);
-  // Without rows, whose data may be yet to come, a colour axis says that they will have a value.
-  const byValue = colored && (valued ?? axis);
-  return { values: byValue ? places.flatMap((found) => (found.value === undefined ? [] : [found.value])) : undefined, places, labels };
+  return { values: colored ? values.of(marks, axis) : undefined, marks, labels };
 }
 
-const readSized = (r: Fields, reader: Reader): PlaceRows['bubble'] => ({ ...readPlaces(r, reader, SIZED), symbolSize: undefined });
+const readSized = (r: Fields, reader: Reader): PlaceRows['bubble'] => ({ ...readPlaces(r, reader, SIZED), extent: undefined });
 
 /** Reads the parts of the pies of a series, each called something else. */
 const checkParts: Check<PlaceRows['pie']['parts']> = (path, raw) => {
@@ -154,7 +144,7 @@ function readPies(r: Fields, reader: Reader): PlaceRows['pie'] {
   });
   if (area === 'same' && places.labels === 'value') r.optional('labels', (path) => fail(path, 'is value, which needs pies whose area is total'));
   if (area === 'total' && r.has('symbolSize')) r.optional('symbolSize', (path) => fail(path, 'is not allowed: with an area of total, sizeAxis.largest says how large pies are'));
-  return { ...places, parts, symbolSize: area === 'total' ? undefined : r.optional('symbolSize', number(...PIE_SIZES)) ?? 30 };
+  return { ...places, parts, extent: area === 'total' ? undefined : r.optional('symbolSize', number(...PIE_SIZES)) ?? 30 };
 }
 
 // What a series of places can share a map with: anything but regions as large as their size, which lie elsewhere.
@@ -170,8 +160,8 @@ export const PLACE_KINDS: { [K in keyof PlaceRows]: Kind<PlaceRows[K]> } = {
     sizes: undefined,
     read: (r, reader) => {
       const places = readPlaces(r, reader, PLAIN);
-      if (places.labels === 'value' && places.places.length > 0 && !places.values) r.optional('labels', (path) => fail(path, 'is value, which needs a value in the rows'));
-      return { ...places, symbolSize: r.optional('symbolSize', number(...SYMBOL_SIZES)) ?? 5 };
+      if (places.labels === 'value' && places.marks.length > 0 && !places.values) r.optional('labels', (path) => fail(path, 'is value, which needs a value in the rows'));
+      return { ...places, extent: r.optional('symbolSize', number(...SYMBOL_SIZES)) ?? 5 };
     },
   },
   bubble: {
