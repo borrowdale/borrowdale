@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '../src/frame.js';
-import { LabelRoom, takeRoom } from '../src/label-room.js';
+import { LabelRoom, overlapsTurned, takeRoom, turnedOverlap, type TurnedBox } from '../src/label-room.js';
 
 // A label placed from (100, 100) to (140, 112), in a room with lines 12 tall.
 const PLACED: Rect = { left: 100, top: 100, right: 140, bottom: 112 };
@@ -72,4 +72,49 @@ describe('taking room inside a plot', () => {
     const room = new LabelRoom(12);
     expect([takeRoom(PLOT, PLOT, room), takeRoom(PLOT, PLOT, room)]).toEqual([true, false]);
   });
+});
+
+/** A box 100 long and 10 high, round (100, 100): level, upright, and on a slope that falls by 3 over 4 to the right. */
+const LEVEL: TurnedBox = { middle: [100, 100], way: [1, 0], length: 100, height: 10 };
+const UPRIGHT: TurnedBox = { ...LEVEL, way: [0, 1] };
+const FALLING: TurnedBox = { ...LEVEL, way: [0.8, 0.6] };
+/** The same slope the other way: up to the right, given from its right end. */
+const RISING: TurnedBox = { ...LEVEL, way: [-0.8, 0.6] };
+/** An upright box of 20 by 12 round a place. */
+const around = (x: number, y: number): Rect => ({ left: x - 10, top: y - 6, right: x + 10, bottom: y + 6 });
+
+it.each<[what: string, box: Rect, turned: TurnedBox, overlap: boolean]>([
+  ['over the end of a level one', around(155, 100), LEVEL, true],
+  ['touching the end of a level one', around(160, 100), LEVEL, false],
+  ['touching the side of a level one', around(100, 111), LEVEL, false],
+  ['over the side of a level one', around(100, 110), LEVEL, true],
+  ['over the end of an upright one', around(100, 155), UPRIGHT, true],
+  ['beside an upright one', around(116, 100), UPRIGHT, false],
+  ['on the slope of a falling one', around(130, 122), FALLING, true],
+  // In the upright box round it, 86 wide and 68 high, and yet beside it.
+  ['in the corner that a falling one leaves free', around(128, 80), FALLING, false],
+  ['in the same corner, as far as its own corner reaches', around(118, 97), FALLING, true],
+  // Its own sides are beyond those of the box here, and the falling one's are not.
+  ['past the end of a falling one', around(152, 134), FALLING, false],
+  ['past the lower corner of a falling one', around(140, 141), FALLING, false],
+  ['to the right of the last corner of a falling one', around(154, 126), FALLING, false],
+  ['on the slope of a rising one', around(70, 122), RISING, true],
+  ['in the corner that a rising one leaves free', around(72, 80), RISING, false],
+  ['to the left of the last corner of a rising one', around(46, 126), RISING, false],
+  ['all of a small one inside', { left: 99, top: 99, right: 101, bottom: 101 }, FALLING, true],
+])('finds whether an upright box %s lies on it', (_, box, turned, overlap) => {
+  expect(overlapsTurned(box, turned)).toBe(overlap);
+});
+
+it.each<[what: string, one: TurnedBox, other: TurnedBox, overlap: boolean]>([
+  ['two that cross', FALLING, RISING, true],
+  // As two titles in front of the near corner of a box: level, one starts 20 after the other ends.
+  ['two that run up to each other and do not meet', FALLING, { ...RISING, middle: [200, 100] }, false],
+  ['two that meet with their lower ends', FALLING, { ...RISING, middle: [180, 100] }, true],
+  ['two side by side on one slope', FALLING, { ...FALLING, middle: [93, 109.4] }, false],
+  ['two side by side that are too near', FALLING, { ...FALLING, middle: [95, 106.6] }, true],
+  ['a level one over the end of a falling one', { ...LEVEL, middle: [185, 130] }, FALLING, true],
+  ['a level one past the end of a falling one', { ...LEVEL, middle: [195, 130] }, FALLING, false],
+])('finds whether %s lie on each other, whichever comes first', (_, one, other, overlap) => {
+  expect([turnedOverlap(one, other), turnedOverlap(other, one)]).toEqual([overlap, overlap]);
 });

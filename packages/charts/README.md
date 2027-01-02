@@ -1153,9 +1153,11 @@ value and the greatest are an error, as more than 100 levels of a colour axis ar
 3,500 × 3,500 units with a tall box z can have as many by itself: list its `ticks` then.
 
 Labels stand clear of the box and of each other at every angle: where two axes meet and a label of one would lie on a
-label of the other, one of the two is left out. On a chart whose shorter side is up to about 400 units, seen from low
-down, an axis can be left without any. A title runs along its axis, or where it is too long for that stands level beside
-the labels, and takes at most a quarter of the width.
+label of the other, one of the two is left out, as is a label that would lie on the title of another axis. On a chart
+whose shorter side is up to about 400 units in type of 12 units, or as much more in larger type, an axis can be left
+without any, mostly where the box is seen from low down, and with `ticks` of its own on a larger chart too. A title
+runs along its axis, or where it is too long for that stands level beside the labels, and takes at most a quarter of
+the width.
 
 Room is kept for the label of every tick, whether it is written or not. So one long label makes the box small, and where
 it leaves no room for the box, that is an error: on a chart of 320 by 260 from every side with a label of 300 units on z,

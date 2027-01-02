@@ -5,7 +5,7 @@ import { GAP, PAD } from '../src/frame.js';
 import { GRID, INK } from '../src/palette.js';
 import { projectionOf, type Place } from '../src/space.js';
 import type { ChartNode } from '../src/types.js';
-import { endsOfPath, labelsOutside, laying, overlappingTexts, placedAs, placedTexts, placesOf, pointsOutside, texts, unmarkedSketches } from './support/layout.js';
+import { endsOfPath, labelsOutside, laying, overlappingTexts, placedAs, placedTexts, placesOf, pointsOutside, texts, textsOnEachOther, unmarkedSketches } from './support/layout.js';
 
 const LINEAR = { type: 'linear' } as const;
 const AXES: SpaceAxes = { x: LINEAR, y: LINEAR, z: LINEAR };
@@ -38,6 +38,7 @@ const widthOfFloor = (spec: ChartSpec) => {
 };
 /** The labels that end in a unit. */
 const withUnits = (layout: ChartLayout) => texts(layout).filter((text) => /[mC]$/.test(text)).sort();
+const inDegrees = (layout: ChartLayout) => texts(layout).filter((text) => text.endsWith('degrees')).sort();
 /** What is written along z: its title, and heights in thousands or in metres. */
 const upZ = (layout: ChartLayout) => texts(layout).filter((text) => /,000$|Up| m$/.test(text)).sort();
 /** The lines drawn outside marks in one colour, by their ends: without roughness each runs straight from one to the other. */
@@ -58,6 +59,15 @@ const CROWDED = {
 };
 /** A linear axis whose labels end in `suffix`. */
 const inUnits = (suffix: string, options: { step?: number; ticks?: number[] } = {}) => ({ type: 'linear', format: { suffix }, ...options }) as const;
+const SHORE = 'Distance from the shore';
+/** Linear axes with these titles, and a unit after the labels of some. */
+const titled = (x: string, y: string, z: string, units: { x?: string; y?: string; z?: string }) =>
+  ({ x: { ...inUnits(units.x ?? ''), title: x }, y: { ...inUnits(units.y ?? ''), title: y }, z: { ...inUnits(units.z ?? ''), title: z } });
+const LONG_TITLES = titled('Metres above the sea', SHORE, 'Height of the water', { z: ' degrees' });
+/** A small chart in large type, with these options on each of its axes. */
+const crowdedIn = (options: { title?: string }) => layoutChart(chart({ azimuth: 212, elevation: 28, boxHeight: 1.8 }, {
+  fontSize: 16, width: 360, height: 340, axes: { x: { ...inUnits(' degrees'), ...options }, y: { ...inUnits(' m'), ...options }, z: { ...LINEAR, ...options } }, series: [slopeTo(6.7e7, 140)],
+}));
 /** A slope between 0 and so far east and north, from 0 up to 100. */
 const slopeTo = (east: number, north: number) => ({ ...SLOPE, data: { x: [0, east], y: [0, north], values: [[0, 40], [60, 100]] } });
 /** A label of z of so many letters: fifty are nearly as wide as a chart of 400 units, and 99 wider than one of 480. */
@@ -166,6 +176,53 @@ describe('the axes of a chart in space', () => {
     const data = { x: [0, 10_000], y: [0, 2000], values: [[1, 4923], [3370, 5000]] };
     const axes = { x: { type: 'sqrt', ticks: [5060, { value: 6490, label: '' }] }, y: { type: 'sqrt' }, z: { type: 'log', format: { suffix: ' m' } } };
     expect(texts(layoutChart(chart({ azimuth: 315, elevation: 11, boxHeight: 0.3 }, { width: 342, height: 273, axes, series: [{ ...SLOPE, data }] })))).toContain('5,060');
+  });
+
+  // The last label of x reaches into the title of y, which runs along its axis, or stands level where y is short.
+  it.each([
+    ['in small type', 10, { azimuth: 225, elevation: 20, boxHeight: 2 }, {}, ['0 degrees', '20,000,000 degrees']],
+    ['in type of the usual size', 12, { azimuth: 315, elevation: 20, boxHeight: 1 }, { width: 480, height: 360 }, ['0 degrees', '20,000,000 degrees']],
+    ['in large type', 24, { azimuth: 225, elevation: 20 }, { width: 800, height: 600 }, ['0 degrees', '10,000,000 degrees', '20,000,000 degrees']],
+    ['that stands level', 12, { azimuth: 225, elevation: 20, boxHeight: 2 }, {}, ['0 degrees', '20,000,000 degrees']],
+    ['by its lower half only', 12, { azimuth: 315, elevation: 20 }, { width: 480, height: 360 }, ['0 degrees', '10,000,000 degrees', '20,000,000 degrees']],
+    ['by its end only', 12, { azimuth: 195, elevation: 20 }, {}, ['0 degrees', '10,000,000 degrees', '20,000,000 degrees']],
+  ])('leaves out a label that would lie on a title %s', (_, fontSize, from, options, written) => {
+    const axes = { x: { ...inUnits(' degrees'), title: 'Longitude' }, y: { type: 'linear', title: 'Distance from the shore' }, z: { type: 'linear', title: 'Height' } };
+    const layout = layoutChart(chart(from, { fontSize, axes, series: [slopeTo(3e7, 30)], ...options }));
+    expect([textsOnEachOther(layout), inDegrees(layout)]).toEqual([[], written]);
+  });
+
+  // All that has room: a title takes no more than its own box, turned and cut short as it is, and a label left out takes none.
+  it.each([
+    ['above a title that rises', 16, { azimuth: 300, elevation: 10 }, { width: 480, height: 360 }, titled('Longitude', SHORE, 'Height', { y: ' degrees' }), [3e7, 3e7], ['0', '0 degrees', '50', '100']],
+    ['past titles that are cut short', 24, { azimuth: 345, elevation: 45 }, {}, titled(SHORE, `${SHORE}, along the coast`, 'Height', { y: ' degrees' }), [30, 3e7], ['0', '0 degrees', '20']],
+    ['past the end of a short title', 24, { azimuth: 345, elevation: 45, boxHeight: 1 }, { width: 480, height: 360 }, titled('Longitude', 'Latitude', 'Height', { y: ' degrees' }), [3e7, 3e7], ['0', '0 degrees', '100']],
+    ['but on the title of x', 16, { azimuth: 15, elevation: 10, boxHeight: 2 }, { width: 480, height: 360 }, titled(SHORE, 'Latitude', 'Height', { y: ' degrees' }), [3e7, 3e7], ['0', '50', '0', '100']],
+    ['but on the title of z', 24, { azimuth: 195, elevation: 30, boxHeight: 2 }, { width: 400, height: 600 }, titled('Longitude', 'Latitude', 'Height above the sea', { y: ' degrees' }), [3e7, 30], ['0', '20 degrees', '60', '0', '20', '40', '80', '100']],
+    ['where another was left out', 24, { azimuth: 60, elevation: 20 }, { width: 480, height: 360 }, titled('Longitude', SHORE, 'Height', { x: ' degrees' }), [3e7, 30], ['50', '20', '0', '40']],
+  ])('writes the labels that have room %s', (_, fontSize, from, options, axes, [east, north], written) => {
+    const layout = layoutChart(chart(from, { fontSize, axes, series: [slopeTo(east!, north!)], ...options }));
+    // The three titles are written last.
+    expect([textsOnEachOther(layout), texts(layout).slice(0, -3)]).toEqual([[], written]);
+  });
+
+  // The box comes out smaller than the one that they were measured for, and the titles of x and y met in front of its near corner.
+  it.each([
+    ['of the usual size', 12, { azimuth: 40, elevation: 10 }, { width: 480, height: 600 }, 233.8],
+    ['of 18 units', 18, { azimuth: 200, elevation: 10 }, { width: 480, height: 360 }, 235.3],
+  ])('keeps two long titles apart in type %s, round a box as large as there is room for', (_, fontSize, from, size, floor) => {
+    const spec = chart(from, { fontSize, ...size, axes: LONG_TITLES, series: [slopeTo(3e7, 30)] });
+    expect([textsOnEachOther(layoutChart(spec)), widthOfFloor(spec)]).toEqual([[], expect.closeTo(floor, 0)]);
+  });
+
+  // It comes out smaller here too, but its titles are not in each other's way. Measured again, the floor would be 282 wide.
+  it('draws the box as large as it was where no title is in the way of another', () => {
+    const view = { azimuth: 290, elevation: 30, boxHeight: 0.7 };
+    expect(widthOfFloor(chart(view, { fontSize: 18, width: 560, height: 680, axes: LONG_TITLES, series: [slopeTo(3e7, 30)] }))).toBeCloseTo(369, 0);
+  });
+
+  it('keeps no room for a title without a letter', () => {
+    expect(texts(crowdedIn({ title: '' }))).toEqual(texts(crowdedIn({})));
   });
 
   // x has ticks at every tenth of 2, and room for five of their labels.

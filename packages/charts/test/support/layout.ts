@@ -1,8 +1,9 @@
 // Reading a chart layout back in tests: its marks, texts and the points its shapes pass through.
 import { layoutChart, toSvgChart, type ChartLayout, type ChartSpec } from '@borrowdale/charts';
 import type { Point, Sketch } from '@borrowdale/core';
+import { cos, sin } from '@borrowdale/core/math';
 import type { ChartNode } from '../../src/types.js';
-import { textBounds } from '@borrowdale/text';
+import { textBounds, type TextLayout } from '@borrowdale/text';
 import { PAD } from '../../src/frame.js';
 import { eachNode } from '../../src/nodes.js';
 
@@ -113,6 +114,28 @@ export function overlappingTexts(layout: ChartLayout): string[] {
       a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height ? [`${a.text} / ${b.text}`] : [],
     ),
   );
+}
+
+/** The corners of a drawn text in order round it, turned as it is written. */
+function outlineOf({ box: { x, y, width, height }, rotate, pivot: [px, py] }: TextLayout): Point[] {
+  const turn = (rotate * Math.PI) / 180;
+  const [c, s] = [cos(turn), sin(turn)];
+  return [[x, y], [x + width, y], [x + width, y + height], [x, y + height]].map(([cx, cy]) => [px + (cx! - px) * c - (cy! - py) * s, py + (cx! - px) * s + (cy! - py) * c]);
+}
+
+/** Whether all of one outline is beyond a side of the other. */
+function isBeyondASide(one: readonly Point[], other: readonly Point[]): boolean {
+  return other.some(([x1, y1], i) => {
+    const [x2, y2] = other[(i + 1) % other.length]!;
+    return one.every(([x, y]) => (x2 - x1) * (y - y1) - (y2 - y1) * (x - x1) <= 0);
+  });
+}
+
+/** Each pair of drawn texts that lie on each other as they are turned, as "first / second": the upright boxes of two can overlap where they do not. */
+export function textsOnEachOther(layout: ChartLayout): string[] {
+  const drawn = drawnNodes(layout).flatMap((node) => (node.kind === 'text' ? [{ text: node.text.text, outline: outlineOf(node.text) }] : []));
+  return drawn.flatMap((a, i) => drawn.slice(i + 1)
+    .filter((b) => !isBeyondASide(a.outline, b.outline) && !isBeyondASide(b.outline, a.outline)).map((b) => `${a.text} / ${b.text}`));
 }
 
 /** The texts drawn outside marks whose boxes overlap the bounds of any mark. */
