@@ -41,10 +41,10 @@ export function fontFaceCss(fontFiles: FontFiles, labels?: readonly string[]): s
  * font. Every face of the family, not only these: `drawText` also counts faces from elsewhere, such
  * as those of `fontFaceCss` rules, which stay unloaded until the page draws text with them. Those
  * are fetched if they come from a URL, with no time limit, and one that fails does not fail this
- * call; `drawText` then throws for any text in that face's range, even where this call's faces
- * could draw it. This call fails only if a face that `loadFont` made for the family, in this call
- * or an earlier one, cannot load. Its faces are made from the files' bytes, not fetched from a URL,
- * so no Content-Security-Policy blocks them. Needs `FontFace` and `atob`.
+ * call; in Chromium and Firefox `drawText` then throws for any text in that face's range, even where
+ * this call's faces could draw it. This call fails only if a face that `loadFont` made for the
+ * family, in this call or an earlier one, cannot load. Its faces are made from the files' bytes, not
+ * fetched from a URL, so no Content-Security-Policy blocks them. Needs `FontFace` and `atob`.
  */
 export async function loadFont(fonts: FontFaceSet, fontFiles: FontFiles): Promise<void> {
   const checked = checkFontFiles(fontFiles);
