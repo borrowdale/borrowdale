@@ -136,10 +136,11 @@ The font has to reach whoever views the drawing:
   draws text with them, so `loadFont` loads every face of the font's family the page already has.
   Call it after adding such rules, and again after adding more. It fetches any of those faces that
   come from a URL and waits for them, with no time limit. One that cannot load, as the rules'
-  faces cannot under a `font-src` that blocks `data:` URLs, does not make `loadFont` fail, but
-  `drawText` then throws for any text in that face's range, even where `loadFont`'s own faces could
-  draw it: on such a page, leave the rules out or allow `data:` fonts. `loadFont` fails only if a
-  face it made for the family, in that call or an earlier one, cannot load.
+  faces cannot under a `font-src` that blocks `data:` URLs, does not make `loadFont` fail. In Chromium
+  and Firefox, `drawText` then throws for any text in that face's range, even where `loadFont`'s own
+  faces could draw it; WebKit draws it with those (measured in Chromium 149, Firefox 151 and WebKit
+  26.5). On such a page, leave the rules out or allow `data:` fonts. `loadFont` fails only if a face
+  it made for the family, in that call or an earlier one, cannot load.
 
 Fonts and font files must come from you, never from chart data: a family name is global to the page,
 so a font file named like one of the page's own fonts would redraw the page's text, and measuring
