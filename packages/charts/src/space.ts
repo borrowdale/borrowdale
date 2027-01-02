@@ -11,7 +11,7 @@ import { assertRoom, type Rect } from './frame.js';
 import { RADIANS } from './geometry.js';
 import type { Paint } from './palette.js';
 import { emptyExtent, rangeOf } from './scale.js';
-import { claimsOf, drawAxes, drawRules, measureAxes, type Claim, type SpaceAxisKey, type SpaceGuides } from './space-axes.js';
+import { claimsOf, drawAxes, drawRules, measureAxes, titlesMeet, type Claim, type SpaceAxisKey, type SpaceGuides } from './space-axes.js';
 import { heightAxisOf, type CheckedSpaceChart, type CheckedView } from './space-series.js';
 import { drawFloor, drawSurface } from './surface-marks.js';
 
@@ -60,6 +60,9 @@ export interface SpaceContext extends PlacedBox {
 
 // How often `largest` halves what lies between a size that fits and one too large: 40 times leave less than a trillionth of it.
 const HALVINGS = 40;
+// The most times that the axes are measured again where their titles meet. Once has been enough in every chart tried. After the
+// last time the chart is drawn as it was measured then, even if they still do.
+const MOST_AGAIN = 5;
 
 /** Lays out the box, its axes and its surface into `rect`. */
 export function layoutSpace(drawing: Drawing, chart: CheckedSpaceChart, rect: Rect, paint: Paint): void {
@@ -89,8 +92,15 @@ function placeBox(drawing: Drawing, chart: CheckedSpaceChart, rect: Rect): Place
   // The ticks an axis has depend on its length, and its length on the room that their labels leave. So the axes are
   // measured again at the size that the first labels leave, and what is drawn is fitted once more, with the second ones.
   const first = measure(fit([]).side);
-  const guides = measure(fit(claimsOf(first)).side);
-  const { side: drawn, middle } = fit(claimsOf(guides));
+  let guides = measure(fit(claimsOf(first)).side);
+  let fitted = fit(claimsOf(guides));
+  // That can be smaller than what was measured, and a title that ran along its axis then longer than the axis. Where the titles
+  // of x and y lie on each other for it, the axes are measured once more, for the size they have come to.
+  for (let again = 0; again < MOST_AGAIN && titlesMeet(guides, fitted.side); again++) {
+    guides = measure(fitted.side);
+    fitted = fit(claimsOf(guides));
+  }
+  const { side: drawn, middle } = fitted;
   const onPage = ([x, y]: Point): Point => [middle[0] + drawn * x, middle[1] + drawn * y];
   return { projection, guides, onPage, page: (place) => onPage(projection.at(place)) };
 }

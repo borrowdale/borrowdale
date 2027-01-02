@@ -1,6 +1,7 @@
 // Where labels already placed lie, so a new one can be kept from crossing them: a timeline's event
 // labels, a tree's and a graph's names, contours' levels. And a name written where it fits, without
 // crossing another.
+import type { Point } from '@borrowdale/core';
 import type { TextAnchor, TextBaseline } from '@borrowdale/text';
 import type { Drawing, Extent } from './drawing.js';
 import type { Rect } from './frame.js';
@@ -73,6 +74,34 @@ export function hasArea(box: Rect): boolean {
 /** Whether two boxes share some area. */
 export function overlaps(a: Rect, b: Rect): boolean {
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/** A box that is turned: its middle, the way it runs, and its sides along that way and across it. */
+export interface TurnedBox {
+  middle: Point;
+  /** A unit vector. */
+  way: Point;
+  length: number;
+  height: number;
+}
+
+/** Whether an upright box and a turned one share some area: they do not where a line along a side of either keeps them apart. */
+export function overlapsTurned({ left, top, right, bottom }: Rect, { middle, way: [u, v], length, height }: TurnedBox): boolean {
+  const [x, y] = [(left + right) / 2 - middle[0], (top + bottom) / 2 - middle[1]];
+  const [halfWide, halfHigh, halfLong, halfDeep] = [(right - left) / 2, (bottom - top) / 2, length / 2, height / 2];
+  const [across, down] = [Math.abs(u), Math.abs(v)];
+  return Math.abs(x) < halfWide + halfLong * across + halfDeep * down
+    && Math.abs(y) < halfHigh + halfLong * down + halfDeep * across
+    && Math.abs(x * u + y * v) < halfLong + halfWide * across + halfHigh * down
+    && Math.abs(y * u - x * v) < halfDeep + halfWide * down + halfHigh * across;
+}
+
+/** Whether two turned boxes share some area. */
+export function turnedOverlap({ middle: [x, y], way: [u, v], length, height }: TurnedBox, other: TurnedBox): boolean {
+  // Turned back by as much as the first is turned, that one is upright.
+  const turnBack = ([dx, dy]: Point): Point => [dx * u + dy * v, dy * u - dx * v];
+  const box = { left: -length / 2, top: -height / 2, right: length / 2, bottom: height / 2 };
+  return overlapsTurned(box, { ...other, middle: turnBack([other.middle[0] - x, other.middle[1] - y]), way: turnBack(other.way) });
 }
 
 /** Keeps `box` in `room` where it is inside the plot and crosses nothing there yet, and says whether it did. */

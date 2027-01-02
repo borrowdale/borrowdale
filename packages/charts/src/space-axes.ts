@@ -7,7 +7,7 @@ import type { CheckedLinearAxis } from './check-axis.js';
 import { CENTRED, type Drawing, type Extent, type SeedKey } from './drawing.js';
 import { GAP, TICK } from './frame.js';
 import { RADIANS } from './geometry.js';
-import { boxAt, LabelRoom } from './label-room.js';
+import { boxAt, LabelRoom, overlapsTurned, turnedOverlap, type TurnedBox } from './label-room.js';
 import { GRID, GRID_WIDTH, INK } from './palette.js';
 import { unit } from './polyline.js';
 import { scaleOf, type Scale } from './scale.js';
@@ -29,6 +29,9 @@ interface Beside extends Claim {
   rotate: number;
 }
 
+/** A title, with the way it runs and its sides along that and across it: turned, it takes less than the upright box round it. */
+type Title = Beside & Omit<TurnedBox, 'middle'>;
+
 /** An axis as drawn: its labels measured once. */
 interface SpaceGuide {
   key: SpaceAxisKey;
@@ -42,7 +45,7 @@ interface SpaceGuide {
   labels: readonly Beside[];
   /** The label of every tick. Room is kept for all of them, because which of them are written depends on the room. */
   every: readonly Beside[];
-  title: Beside | undefined;
+  title: Title | undefined;
 }
 
 export type SpaceGuides = Record<SpaceAxisKey, SpaceGuide>;
@@ -67,7 +70,7 @@ export function measureAxes(
   const near = { x: 1 - back.x, y: 1 - back.y };
   const corners: readonly Place[] = [[back.x, near.y, 0], [near.x, back.y, 0]];
   const left = at(corners[0]!)[0] < at(corners[1]!)[0] ? corners[0]! : corners[1]!;
-  // The titles of x and y are half the width of the box apart, so at most that wide they clear each other.
+  // Standing level, the titles of x and y are half the width of the box apart, so at most that wide they clear each other.
   const most = Math.min((side * Math.abs(at(corners[0]!)[0] - at(corners[1]!)[0])) / 2 - GAP, width * LEVEL_SHARE);
   const measure = (key: SpaceAxisKey, start: Place, end: Place, out: Point): SpaceGuide =>
     measureAxis(drawing, { key, axis: axes[key], ends: [at(start), at(end)], out }, extents[key], side, most);
@@ -116,7 +119,8 @@ function measureAxis(
   const rotate = fitsAlong ? readable(atan2(along[1], along[0]) / RADIANS) : 0;
   const size = drawing.extent(text, { ...CENTRED, rotate });
   const distance = reach + GAP + (fitsAlong ? line / 2 : depthOf(size));
-  return { ...guide, scale, labels, every, title: beside(text, 0.5, [square[0] * distance, square[1] * distance], size, rotate) };
+  const title: Title = { ...beside(text, 0.5, [square[0] * distance, square[1] * distance], size, rotate), way: fitsAlong ? along : [1, 0], length: drawing.width(text), height: line };
+  return { ...guide, scale, labels, every, title };
 }
 
 /** An angle from -180 to 180 turned half round where text at it would stand on its head; straight up, text reads upwards. */
@@ -130,6 +134,13 @@ const UPRIGHT_ROUNDING = 1e-6;
 /** What the axes need room for beside the box. */
 export function claimsOf(guides: SpaceGuides): Claim[] {
   return Object.values(guides).flatMap(({ every, title }) => [...every, ...(title ? [title] : [])]);
+}
+
+/** Whether the titles of x and y would lie on each other round a floor whose sides are `side` units long. They clear each other round one as large as they were measured for, or larger. */
+export function titlesMeet({ x: { title: one }, y: { title: other } }: SpaceGuides, side: number): boolean {
+  if (!one?.text || !other?.text) return false;
+  const placed = (title: Title): TurnedBox => ({ ...title, middle: [side * title.at[0] + title.off[0], side * title.at[1] + title.off[1]] });
+  return turnedOverlap(placed(one), placed(other));
 }
 
 const lineFrom = ([x1, y1]: Point, [x2, y2]: Point): Shape => ({ kind: 'line', x1, y1, x2, y2 });
@@ -163,16 +174,23 @@ export function drawAxes(drawing: Drawing, { onPage, guides }: PlacedBox): void 
       ink([x, y], [x + out[0] * TICK, y + out[1] * TICK], ['tick', key, scale.ticks[i]!]);
     });
   }
-  const write = ({ text, at, off, rotate }: Beside): void => {
+  const middleOf = ({ at, off }: Beside): Point => {
     const [x, y] = onPage(at);
-    drawing.push(drawing.text(text, { ...CENTRED, x: x + off[0], y: y + off[1], rotate }));
+    return [x + off[0], y + off[1]];
   };
+  const write = (beside: Beside): void => {
+    const [x, y] = middleOf(beside);
+    drawing.push(drawing.text(beside.text, { ...CENTRED, x, y, rotate: beside.rotate }));
+  };
+  // A title stands clear of the labels of its own axis, and has its room before those of the others: where they are long one of
+  // them can lie on it, most often in large type.
+  const titles = shown.flatMap(({ title }) => (title?.text ? [{ ...title, middle: middleOf(title) }] : []));
   // Where two axes meet, the labels of one can lie on the other's: the first one written stays.
   const room = new LabelRoom(drawing.lineHeight());
   const written = new Set<Beside>();
   const writeIfClear = (label: Beside): boolean => {
     const box = boxAt(label, ...onPage(label.at));
-    if (written.has(label) || !room.clear(box)) return false;
+    if (written.has(label) || !room.clear(box) || titles.some((title) => overlapsTurned(box, title))) return false;
     room.add(box);
     written.add(label);
     write(label);
@@ -189,5 +207,5 @@ export function drawAxes(drawing: Drawing, { onPage, guides }: PlacedBox): void 
     const readable = every.filter(({ text }) => text !== '');
     if (!readable.some((label) => written.has(label))) fromMiddle(readable).some(writeIfClear);
   }
-  for (const { title } of shown) if (title) write(title);
+  titles.forEach(write);
 }
