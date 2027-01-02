@@ -75,6 +75,7 @@ describe('maps in the playground', () => {
     expect(example('museum-visitors').code()).toContain('        { "x": 110, "y": 40, "name": "Ticket desk", "size": 58 }\n');
     expect(example('earthquakes').code().split('\n').length).toBeLessThan(270);
     expect(example('ages-in-europe').code()).toContain('        { "id": "HUN", "values": [14.4, 64.4, 21.2] },\n');
+    expect(example('museum-ways').code()).toContain('          "from": { "id": "hall" },\n          "to": { "id": "east" },\n          "size": 140\n');
   });
 
   it('writes texts as they are, spaces and brackets included', () => {
@@ -142,7 +143,7 @@ describe('maps in the playground', () => {
     galleryState.category = 'maps';
     galleryState.search = 'plan';
 
-    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/theatre/', '/playground/maps/museum/', '/playground/maps/museum-visitors/']);
+    expect(cards(pageHtml('/playground/'))).toEqual(['/playground/maps/theatre/', '/playground/maps/museum/', '/playground/maps/museum-visitors/', '/playground/maps/museum-ways/']);
   });
 
   it('finds maps of two values', () => {
@@ -153,12 +154,14 @@ describe('maps in the playground', () => {
   });
 
   it.each([
-    ['points', ['earthquakes', 'island-towns']],
+    ['points', ['earthquakes', 'island-towns', 'shortest-ways', 'shortest-ways-on-a-globe', 'flight-delays', 'island-buses']],
     ['bubble', ['people-by-country', 'island-towns', 'museum-visitors']],
     ['spike', ['cities-of-europe']],
     ['pie', ['ages-in-europe', 'island-livestock']],
     ['hexbin', ['earthquakes-in-hexagons', 'island-rain-gauges']],
     ['density', ['earthquake-density']],
+    ['route', ['shortest-ways', 'shortest-ways-on-a-globe', 'flight-delays']],
+    ['flow', ['island-buses', 'museum-ways']],
   ])('finds maps with a %s series', (type, found) => {
     galleryState.category = 'maps';
     galleryState.search = type;
