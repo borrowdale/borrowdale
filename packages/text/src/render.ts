@@ -59,7 +59,8 @@ export function drawText(
   style?: TextStyle,
 ): void {
   const { fill } = checkStyle(style);
-  const font = `${layout.fontSize}px ${cssFamily(layout.family)}`;
+  const size = canvasFontSize(layout.fontSize);
+  const font = `${size}px ${cssFamily(layout.family)}`;
   assertFontLoaded(context, layout.family, font, layout.text);
   context.save();
   try {
@@ -83,6 +84,14 @@ export function drawText(
       context.rotate((layout.rotate * Math.PI) / 180);
       context.translate(-pivotX, -pivotY);
     }
+    // Makes up for a font size other than the layout's. Scaled about the text's start, which stays
+    // where it was laid out.
+    const scale = layout.fontSize / size;
+    if (scale !== 1) {
+      context.translate(layout.x, layout.y);
+      context.scale(scale, scale);
+      context.translate(-layout.x, -layout.y);
+    }
     // Each unit a cut keeps whole (a character and its marks, an emoji sequence or a flag) where the
     // one before it ends, by the canvas's own measure of it. Drawn whole, the text would be kerned by
     // WebKit's canvas, which cannot turn kerning off, and form ligatures in Firefox's, and come out
@@ -97,6 +106,20 @@ export function drawText(
   } finally {
     context.restore();
   }
+}
+
+// The font size to set on a canvas, which is then scaled to the size laid out: the nearest one that every
+// browser draws as it is given. Firefox rounds a canvas font size to 7 significant bits (35.27px to 35.5px
+// and 129px to 128px) and draws none larger than 2,000px, and Chromium cuts one to hundredths, which shows
+// at small sizes (measured in Firefox 151 and Chromium 149). Below 16 the quarters pass both. From 16 on,
+// 7 bits leave no more than quarters: multiplying by 2^46 + 1 and taking the difference away again rounds
+// a number to 7 of its 53 bits. A logarithm could do it too, but its last digits differ between engines.
+function canvasFontSize(fontSize: number): number {
+  if (fontSize < 16) {
+    return Math.max(Math.round(fontSize * 4) / 4, 0.25);
+  }
+  const shifted = fontSize * 0x400000000001;
+  return Math.min(shifted - (shifted - fontSize), 2000);
 }
 
 function textAttributes(layout: TextLayout, style: TextStyle | undefined): SvgAttributes {
