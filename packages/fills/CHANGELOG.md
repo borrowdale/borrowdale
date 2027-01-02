@@ -1,5 +1,11 @@
 # @borrowdale/fills
 
+## 0.23.0
+
+### Patch Changes
+
+- @borrowdale/core@0.23.0
+
 ## 0.22.0
 
 ### Patch Changes
