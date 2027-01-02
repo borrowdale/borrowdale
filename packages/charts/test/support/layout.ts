@@ -73,6 +73,12 @@ export function unmarkedSketches(layout: ChartLayout): Extract<ChartNode, { kind
   return layout.nodes.flatMap((node) => (node.kind === 'sketch' ? [node] : []));
 }
 
+/** From where to where a path that is drawn as one line runs. */
+export function endsOfPath(d: string): [Point, Point] {
+  const numbers = d.match(/-?[\d.]+/g)!.map(Number);
+  return [[numbers[0]!, numbers[1]!], [numbers.at(-2)!, numbers.at(-1)!]];
+}
+
 /** How many paths each shape of the mark titled `title` is drawn with: an outline has one, a hatched shape two. */
 export function pathCounts(layout: ChartLayout, title: string): number[] {
   return shapesOf(layout, title).map((node) => (node.kind === 'sketch' ? node.sketch.paths.length : 0));

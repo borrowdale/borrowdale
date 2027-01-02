@@ -23,7 +23,7 @@ it('provides specific metadata and valid structured data on every static page', 
 });
 it.each([
   ['/docs/charts/', 'cartesian, polar, statistical, financial'],
-  ['/docs/charts/', 'contour, vector, graph and parallel charts, heatmaps and word clouds'],
+  ['/docs/charts/', 'contour, surface, vector, graph and parallel charts, heatmaps and word clouds'],
   ['/docs/geo/', 'regions by value or size, and places as marks, hexagons or density'],
   ['/docs/getting-started/', 'Install BorrowdaleJS from npm'],
   ['/docs/getting-started/', 'in Node.js 22 or later'],

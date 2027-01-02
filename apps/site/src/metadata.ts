@@ -18,7 +18,7 @@ const descriptions: Record<string, string> = {
   '/docs/accessibility/':
     'Make BorrowdaleJS charts understandable with accessible descriptions, data alternatives and clear labels. Learn the current limitations.',
   '/docs/charts/':
-    'Chart API: cartesian, polar, statistical, financial, unit, Venn, hierarchy, contour, vector, graph and parallel charts, heatmaps and word clouds.',
+    'Chart API: cartesian, polar, statistical, financial, unit, Venn, hierarchy, contour, surface, vector, graph and parallel charts, heatmaps and word clouds.',
   '/docs/geo/':
     'BorrowdaleJS map API: hand-drawn maps from GeoJSON, TopoJSON and SVG paths, with regions by value or size, and places as marks, hexagons or density.',
   '/docs/core/':

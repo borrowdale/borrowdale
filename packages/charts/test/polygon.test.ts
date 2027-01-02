@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '@borrowdale/core';
 import { hatchable } from '../src/palette.js';
-import { clipHalfPlane, insetPolygon, polygonArea, polygonCentroid, polygonContains, spanAt, thickness } from '../src/polygon.js';
+import { clipHalfPlane, grownBy, insetPolygon, polygonArea, polygonCentroid, polygonContains, spanAt, thickness } from '../src/polygon.js';
 
 // The area, centroid and containment below were computed once with d3-polygon 3.0.2 on the same
 // pentagon, and pinned as literals.
@@ -116,5 +116,24 @@ describe('hatchable', () => {
 
   it('outlines a polygon thinner than the gap', () => {
     expect(hatchable(squareOf(7.9))).toBe(false);
+  });
+});
+
+describe('grownBy', () => {
+  // Ten times as long as it is high: each side moves out as far, not only the ends.
+  it.each([
+    ['clockwise', [[0, 0], [10, 0], [10, 1], [0, 1]], [[-0.5, -0.5], [10.5, -0.5], [10.5, 1.5], [-0.5, 1.5]]],
+    ['counter-clockwise', [[0, 1], [10, 1], [10, 0], [0, 0]], [[-0.5, 1.5], [10.5, 1.5], [10.5, -0.5], [-0.5, -0.5]]],
+  ] as [string, Point[], Point[]][])('moves every side of a polygon listed %s out by the distance', (_, polygon, grown) => {
+    expect(grownBy(polygon, 0.5, 2)).toEqual(grown);
+  });
+
+  // Its sides would meet 50 units past the tip at the right.
+  it('moves a sharp corner out no farther than the most', () => {
+    expect(grownBy([[0, -1], [100, 0], [0, 1]], 0.5, 2)[1]).toEqual([102, 0]);
+  });
+
+  it('leaves corners that are all at one point where they are', () => {
+    expect(grownBy([[3, 4], [3, 4], [3, 4]], 0.5, 2)).toEqual([[3, 4], [3, 4], [3, 4]]);
   });
 });

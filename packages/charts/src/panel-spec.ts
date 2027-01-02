@@ -12,12 +12,12 @@ interface PanelPlace {
   columnSpan?: number | undefined;
   /** How many rows it takes. Defaults to 1. */
   rowSpan?: number | undefined;
-  /** Charts and finished drawings on its plot, or on its whole box where it has no x and y axes, each over those before it. */
+  /** Charts and finished drawings on its plot, or on its whole box where it has none, as a pie or a surface, each over those before it. */
   insets?: readonly InsetSpec[] | undefined;
 }
 
 /** A chart that is part of a figure: a chart's own fields. The figure sets the size, seed and font size of all of them. */
-interface ChartInFigure extends Pick<ChartSpec, 'axes' | 'annotations' | 'colorAxis' | 'series'> {
+interface ChartInFigure extends Pick<ChartSpec, 'axes' | 'view' | 'annotations' | 'colorAxis' | 'series'> {
   /** Written above its plot, in the size of its labels, and cut short to its width. */
   title?: string | undefined;
   /** `none` keeps its names out of the figure's legend, unless another panel lists them; its colour scale stays in it. Its names are listed by default. */

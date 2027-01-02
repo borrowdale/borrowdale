@@ -1,6 +1,6 @@
 // Polygons as lists of corners. Area, centroid and containment are ported from d3-polygon 3.0.2
-// (Copyright 2010-2026 Mike Bostock, ISC; see THIRD_PARTY_NOTICES.md); clipping by a half-plane and
-// setting a convex polygon in from its edges are this package's own. All use + − × ÷, sqrt and
+// (Copyright 2010-2026 Mike Bostock, ISC; see THIRD_PARTY_NOTICES.md); clipping by a half-plane,
+// setting a convex polygon in from its edges and growing one past them are this package's own. All use + − × ÷, sqrt and
 // Math's exact abs, min and max only.
 import type { Point } from '@borrowdale/core';
 
@@ -158,4 +158,27 @@ export function thickness(polygon: readonly Point[]): number {
     p = q;
   }
   return perimeter === 0 ? 0 : (2 * Math.abs(polygonArea(polygon))) / perimeter;
+}
+
+/**
+ * A polygon with every side moved out by `distance`. A corner goes to where its two sides then meet, but no farther than
+ * `most`, as the sides of a sharp one meet far away.
+ */
+export function grownBy(points: readonly Point[], distance: number, most: number): Point[] {
+  // Turned this way, the normal of each side points out of a polygon whose corners run like this one's.
+  const outward = polygonArea(points) > 0 ? -1 : 1;
+  const ways = points.map(([x, y], i): Point => {
+    const [nextX, nextY] = points[(i + 1) % points.length]!;
+    const length = Math.sqrt((nextX - x) * (nextX - x) + (nextY - y) * (nextY - y)) || 1;
+    return [(outward * (nextY - y)) / length, (outward * (x - nextX)) / length];
+  });
+  return points.map(([x, y], i): Point => {
+    const [[x1, y1], [x2, y2]] = [ways.at(i - 1)!, ways[i]!];
+    const [dx, dy] = [x1 + x2, y1 + y2];
+    // The corner moves along the sum of the ways out of its two sides: nowhere where those cancel out.
+    const squared = dx * dx + dy * dy;
+    if (squared === 0) return [x, y];
+    const share = Math.min((2 * distance) / squared, most / Math.sqrt(squared));
+    return [x + share * dx, y + share * dy];
+  });
 }

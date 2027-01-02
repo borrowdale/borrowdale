@@ -4,7 +4,7 @@ import { layoutChart } from '@borrowdale/charts';
 import type { ChartNode } from '../../src/types.js';
 import { GRID, INK } from '../../src/palette.js';
 import { layoutPanels } from '../../src/panels.js';
-import { markPaths, texts } from './layout.js';
+import { endsOfPath, markPaths, texts } from './layout.js';
 
 type Group = Extract<ChartNode, { kind: 'group' }>;
 
@@ -87,8 +87,8 @@ const between = (a: number, b: number): [number, number] => [rounded(Math.min(a,
 function linesOf({ x, y, nodes }: Group, stroke: string): Line[] {
   const paths = nodes.flatMap((node) => (node.kind === 'sketch' ? node.sketch.paths : []));
   return paths.filter((path) => path.stroke === stroke).map(({ d }) => {
-    const numbers = d.match(/-?[\d.]+/g)!.map(Number);
-    return { x: between(numbers[0]! + x, numbers.at(-2)! + x), y: between(numbers[1]! + y, numbers.at(-1)! + y) };
+    const [[x1, y1], [x2, y2]] = endsOfPath(d);
+    return { x: between(x1 + x, x2 + x), y: between(y1 + y, y2 + y) };
   });
 }
 

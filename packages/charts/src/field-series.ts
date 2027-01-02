@@ -1,6 +1,6 @@
-// Reading the series drawn from a field, a value at every place: contours and rasters. Each takes a grid
-// of values or samples of the field, and is read in two steps, as cells are: its own fields first, then
-// its places, once the axes they are read against are known.
+// Reading the series drawn from a field, a value at every place: contours, rasters and surfaces. Each takes
+// a grid of values or samples of the field, and is read in two steps, as cells are: its own fields first,
+// then its places, once the axes they are read against are known.
 import { anyValue, checkStep, readerOn, readNumberFormat, shownOn, type CheckedLinearAxis } from './check-axis.js';
 import { MAX_LEVELS } from './color-scale.js';
 import { roundingTo } from './decimals.js';
@@ -54,8 +54,8 @@ export interface ValueGrid {
   values: readonly (readonly (number | null)[])[];
 }
 
-/** 2 to 2,000 samples, no two drawn at the same spot, and not all at one x or all at one y. */
-type Samples = readonly (readonly [x: ChartValue, y: ChartValue, value: number])[];
+/** 2 to 2,000 samples, no two drawn at the same spot, and not all at one x or all at one y. A surface needs 3, not all on one line. */
+export type FieldSamples = readonly (readonly [x: ChartValue, y: ChartValue, value: number])[];
 
 /**
  * A series drawn from a value at every place, given as a grid or filled in from samples where the chart
@@ -64,12 +64,12 @@ type Samples = readonly (readonly [x: ChartValue, y: ChartValue, value: number])
 type FieldSeries = SeriesBase & (
   | {
       /** A grid, or samples filled in as below by default. */
-      data: ValueGrid | Samples;
+      data: ValueGrid | FieldSamples;
       interpolate?: undefined;
       columns?: undefined;
     }
   | {
-      data: Samples;
+      data: FieldSamples;
       /**
        * `linear` (the default) fills in straight across the triangles that join the samples, which needs 3 of
        * them not on one line, and leaves the outside of them all empty; `nearest` gives each place the value
@@ -158,11 +158,18 @@ export type CheckedField = CheckedGrid | CheckedSamples;
 /** The levels a contour series of one colour gives itself: every multiple of a step, or a list. */
 type CheckedLevels = { step: number } | number[];
 
-function readField(r: Fields, path: string, reserve: (count: number) => void, drawn: Drawn): CheckedField {
+/** How few samples a field can have, and how many columns and rows its grid. */
+export interface FieldLimits {
+  leastSamples: number;
+  mostPlaces: number;
+}
+const FLAT_LIMITS: FieldLimits = { leastSamples: 2, mostPlaces: MAX_POINTS };
+
+export function readField(r: Fields, path: string, reserve: (count: number) => void, drawn: Drawn, limits = FLAT_LIMITS): CheckedField {
   const field = r.required('data', (dataPath, raw): CheckedField => {
-    if (Array.isArray(raw)) return readSamples(r, dataPath, raw, reserve, drawn);
+    if (Array.isArray(raw)) return readSamples(r, dataPath, raw, reserve, drawn, limits.leastSamples);
     if (typeof raw !== 'object' || raw === null) fail(dataPath, `must be a grid { x, y, values } or a list of [x, y, value] samples, got ${show(raw)}`);
-    return readGrid(dataPath, raw, reserve, drawn);
+    return readGrid(dataPath, raw, reserve, drawn, limits.mostPlaces);
   });
   for (const key of ['interpolate', 'columns']) {
     if (field.kind === 'grid' && r.has(key)) fail(`${path}.${key}`, 'is for samples: a grid gives its own columns, and a value at each');
@@ -170,22 +177,22 @@ function readField(r: Fields, path: string, reserve: (count: number) => void, dr
   return field;
 }
 
-function readSamples(r: Fields, path: string, raw: unknown, reserve: (count: number) => void, drawn: Drawn): CheckedSamples {
+function readSamples(r: Fields, path: string, raw: unknown, reserve: (count: number) => void, drawn: Drawn, least: number): CheckedSamples {
   return {
     kind: 'samples',
     drawn,
-    points: list(2, MAX_SAMPLES, coordinates(['x', 'y', 'value']), reserve)(path, raw),
+    points: list(least, MAX_SAMPLES, coordinates(['x', 'y', 'value']), reserve)(path, raw),
     interpolate: r.optional('interpolate', oneOf(INTERPOLATIONS)) ?? 'linear',
     columns: r.optional('columns', integer(2, MAX_COLUMNS)) ?? DEFAULT_COLUMNS,
   };
 }
 
-const places = list(2, MAX_POINTS, coordinate);
 const gapOrValue = nullable(number(-MAX_VALUE, MAX_VALUE, 'or null for a gap'));
 
-function readGrid(path: string, raw: unknown, reserve: (count: number) => void, drawn: Drawn): CheckedGrid {
+function readGrid(path: string, raw: unknown, reserve: (count: number) => void, drawn: Drawn, most: number): CheckedGrid {
   const r = fields(path, raw);
   r.allow(['x', 'y', 'values']);
+  const places = list(2, most, coordinate);
   const x = r.required('x', places);
   const y = r.required('y', places);
   // Every crossing is a data point, counted before the values are read.
@@ -289,6 +296,11 @@ function inOrder(places: readonly number[], path: string, axis: CheckedLinearAxi
     }
   });
   return direction;
+}
+
+/** The values of a field, without its gaps. */
+export function fieldValues(field: CheckedField): number[] {
+  return field.kind === 'grid' ? field.values.flat().filter((value) => value !== null) : field.points.map(([, , value]) => value);
 }
 
 /** The places a field's axes reach: all its samples, or the corners of what is drawn of its grid. */

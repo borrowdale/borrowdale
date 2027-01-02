@@ -1,5 +1,5 @@
-// Delaunay triangulations, for a Voronoi series' triangles and hull, and to fill in a field between its
-// samples. The edge walk and the hull are ported from d3-delaunay 6.0.6 (Copyright 2018-2026 Observable,
+// Delaunay triangulations, for a Voronoi series' triangles and hull, for a surface's, and to fill in a field
+// between its samples. The edge walk and the hull are ported from d3-delaunay 6.0.6 (Copyright 2018-2026 Observable,
 // Inc., 2021 Mapbox, ISC; see THIRD_PARTY_NOTICES.md), returning arrays rather than drawing to a context.
 // Points all on one line are this package's own case: d3 moves them off the line by a hundred-millionth
 // of its length, and here they are joined in order along it instead, their hull its two ends. Only
@@ -86,6 +86,13 @@ export class Delaunay {
     const ends = this.collinear && [this.collinear[0]!, this.collinear[this.collinear.length - 1]!];
     return Array.from(ends ?? this.hull, (h) => [this.points[2 * h]!, this.points[2 * h + 1]!] as const);
   }
+}
+
+/** The triangles that join the samples of a field, which are `apart`. Fails for samples all on one line. */
+export function joined(points: readonly Point[], path: string): Delaunay {
+  const delaunay = new Delaunay(new Float64Array(points.flat()));
+  if (delaunay.triangles.length === 0 || delaunay.collinear) fail(path, 'needs at least 3 samples that are not all on one line, to join them in triangles');
+  return delaunay;
 }
 
 /**

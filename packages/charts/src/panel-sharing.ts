@@ -5,6 +5,7 @@ import type { GivenChart, GivenPanel, GridAxis, PanelChart, SharedAxis } from '.
 import { checkColorAxis, COLOR_AXIS_KEYS, colorsOfAll } from './color-axis.js';
 import { inPanel } from './panel-errors.js';
 import { fail, fields, oneOf, show, type Check } from './read.js';
+import { systemOf } from './validate.js';
 
 /** What a figure's panels share. */
 export interface Share {
@@ -38,8 +39,19 @@ export function groupsOf(panels: readonly GivenPanel[], share: Share): SharedAxi
       const place = how === 'all' ? 'all' : `${at[key].first} to ${at[key].last}`;
       groups.set(place, [...(groups.get(place) ?? []), i]);
     });
-    return [...groups.values()].filter((members) => members.length > 1).map((members) => ({ key, members }));
+    return [...groups.values()].filter((members) => members.length > 1).map((members) => {
+      refuseSpace(key, members.map((i) => panels[i]!.shows));
+      return { key, members };
+    });
   });
+}
+
+/** Fails where a chart in space would share an axis: its axes lie across the page at their own angles, so none lines up with another. */
+function refuseSpace(key: GridAxis, panels: readonly GivenPanel['shows'][]): void {
+  const inSpace = panels.find((shows) => 'chart' in shows && systemOf(shows.chart.series) === 'space');
+  if (!inSpace) return;
+  const other = panels.find((shows) => shows !== inSpace)!;
+  fail(inSpace.path, `is a chart in space, whose ${key} axis cannot be shared with ${other.path}, as share.${key} asks`);
 }
 
 type AxisField = keyof CheckedBandAxis | keyof CheckedLinearAxis;

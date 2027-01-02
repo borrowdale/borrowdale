@@ -17,6 +17,7 @@ import type { CheckedEdge } from './graph-series.js';
 import { LabelRoom, markNode, type Spot } from './label-room.js';
 import { POINT_SIZE, solid } from './marks.js';
 import type { Paint } from './palette.js';
+import { unit } from './polyline.js';
 
 /** Half the least distance the collide force keeps between two nodes' centres: a dot and half a gap. */
 export const COLLIDE_RADIUS = POINT_SIZE / 2 + NAME_GAP / 2;
@@ -131,11 +132,4 @@ export function arrowShapes(from: Point, to: Point, width: number, bowed: boolea
     ? { kind: 'linearPath', points: [from, base] }
     : { kind: 'path', d: `M${point(from)} Q${point(control)} ${point(base)}` };
   return { shaft, head };
-}
-
-/** The unit vector from `a` toward `b`. */
-function unit(a: Point, b: Point): Point {
-  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-  const length = Math.sqrt(dx * dx + dy * dy);
-  return [dx / length, dy / length];
 }

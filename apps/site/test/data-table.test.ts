@@ -3,6 +3,8 @@ import { layoutChart, type ChartSpec } from '@borrowdale/charts';
 import { dataRows, dataTable, tableHtml } from '../src/data-table';
 
 const chart = (series: object[]) => ({ width: 300, height: 200, series }) as ChartSpec;
+/** The rows of a field, drawn by one type of series. */
+const fieldRowsOf = (type: string, data: unknown) => dataRows(chart([{ type, name: 'Depth', data }]));
 /** The names of a chart's data rows. */
 const rowNames = (spec: ChartSpec) => dataRows(spec).map((row) => row[1]);
 /** The paths the chart's marks name in their tooltips, without the values after them. */
@@ -247,7 +249,7 @@ describe('data rows of events, ranges, cells and dates', () => {
     ['samples as they are given', [[3, 4, 1.5], [1, 2, 6]], [['Depth', '3, 4', '1.5'], ['Depth', '1, 2', '6']]],
     ['places too close for two decimals', [[3.4479, 54.3854, 1.255], [3.4479, 54.3937, 6]], [['Depth', '3.4479, 54.3854', '1.26'], ['Depth', '3.4479, 54.3937', '6']]],
   ])('list the values of %s', (_, data, rows) => {
-    expect([dataRows(chart([{ type: 'contour', name: 'Depth', data }])), dataRows(chart([{ type: 'raster', name: 'Depth', data }]))]).toEqual([rows, rows]);
+    expect([fieldRowsOf('contour', data), fieldRowsOf('raster', data), fieldRowsOf('surface', data)]).toEqual([rows, rows, rows]);
   });
 
   it.each([

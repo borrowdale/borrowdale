@@ -19,6 +19,7 @@ import { layoutHierarchy } from './hierarchy.js';
 import { layoutPie } from './pie.js';
 import { layoutParallelCoordinates, layoutParallelSets } from './parallel.js';
 import { layoutPolar, polarLegendOf } from './polar.js';
+import { layoutSpace } from './space.js';
 import { layoutTimeline } from './timeline.js';
 import { layoutWordCloud } from './word-cloud.js';
 import { wordCloudLegendItems } from './word-cloud-series.js';
@@ -100,6 +101,9 @@ export function layoutSystem(drawing: Drawing, chart: CheckedChart, rect: Rect, 
     case 'parallelSets':
       layoutParallelSets(drawing, chart, rect, paintOf);
       break;
+    case 'space':
+      layoutSpace(drawing, chart, rect, entryPaints[0]!);
+      break;
     default:
       unknownSystem(chart);
   }
@@ -125,6 +129,7 @@ const LEGENDS = {
   wordCloud: 'names',
   parallelCoordinates: 'series',
   parallelSets: 'names',
+  space: 'series',
 } as const satisfies Record<System, 'names' | 'series'>;
 
 type NamedSystem = { [S in System]: (typeof LEGENDS)[S] extends 'names' ? S : never }[System];
@@ -240,7 +245,7 @@ export function listedEntries(chart: CheckedChart): ListedEntry[] {
 
 /**
  * How each series of a chart whose legend lists its series is shown there: a cartesian series as it is
- * drawn, a polar one by a line or its symbol, a parallel coordinates series by a line, and any other by
+ * drawn, a polar one by a line or its symbol, a parallel coordinates series or a surface by a line, and any other by
  * its symbol or a hatched box. A system missing here fails to compile.
  */
 function legendShapes(chart: Exclude<CheckedChart, NamedChart>): LegendShape[] {
@@ -251,6 +256,7 @@ function legendShapes(chart: Exclude<CheckedChart, NamedChart>): LegendShape[] {
     case 'polar':
       return chart.series.map((entry) => ({ line: polarLegendOf(entry) === 'line', symbol: symbolOf(entry) }));
     case 'parallelCoordinates':
+    case 'space':
       return chart.series.map(() => ({ line: true, symbol: undefined }));
     case 'gauge':
     case 'timeline':

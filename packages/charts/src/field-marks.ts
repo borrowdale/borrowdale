@@ -1,17 +1,18 @@
 // The marks of a field on two continuous axes: contours, filled or as lines, and rasters.
 import type { Point } from '@borrowdale/core';
 import type { PlacedOnXY, XYContext } from './cartesian.js';
-import { colorAxisOf, MAX_LEVELS } from './color-scale.js';
-import { contourLines, contoursOf, placeAlong, type ContourLine, type Contours, type Corner } from './contour-geometry.js';
+import { colorAxisOf, MAX_LEVELS, type ColorScale } from './color-scale.js';
+import { contourLines, contoursOf, placeAlong, type Contours, type Corner } from './contour-geometry.js';
 import { ringsPath } from './curves.js';
-import { CENTRED } from './drawing.js';
+import { CENTRED, type Drawing } from './drawing.js';
 import { placeField, type PlacedField } from './field.js';
 import { rectangle, type Rect } from './frame.js';
 import { boxAt, takeRoom } from './label-room.js';
+import { CRISP, SEAM, titleRange } from './marks.js';
 import { INK, LINE_WIDTH, type Paint } from './palette.js';
 import { measured, pointAt, type Track } from './polyline.js';
 import { fail } from './read.js';
-import { formatValue, multiplesOf } from './scale.js';
+import { formatValue, multiplesOf, rangeOf } from './scale.js';
 import type { ChartNode } from './types.js';
 import type { SeriesOf } from './validate.js';
 
@@ -20,24 +21,14 @@ type Raster = Extract<SeriesOf<'cartesian'>, { type: 'raster' }>;
 
 /** How wide the ink between two bands of a filled contour is drawn. */
 const BAND_EDGE = 0.8;
-/**
- * How far a raster's cells reach over their neighbours: just side by side, they would show the page between
- * them.
- */
-const SEAM = 0.5;
-/**
- * Whatever the style, a raster's cells and the fills of a filled contour's bands are solid and even. An outline
- * would run round several cells of one colour, and a fill drawn by hand would show past the bands above it.
- */
-const CRISP = { fillStyle: 'solid', roughness: 0, stroke: 'none' } as const;
 /** How far a level's plate reaches past its text, either side. */
 const PLATE_PAD = 2;
 /** A line is labelled only where it is at least this many times as long as its label. */
 const MIN_LABEL_LENGTHS = 3;
 /** Where along its line a level's label is tried, in turn. */
 const LABEL_SPOTS = [1 / 2, 1 / 4, 3 / 4, 1 / 8, 3 / 8, 5 / 8, 7 / 8];
-/** The levels a contour series draws, how each is written, and the colour of its line. */
-interface Levels {
+/** The levels that lines are drawn at, how each is written, and the colour of its line. */
+export interface Levels {
   levels: readonly number[];
   labels: readonly string[];
   /** The colour of the line at a level. */
@@ -60,21 +51,33 @@ export function drawContour(context: XYContext, { entry }: PlacedOnXY<Contour>, 
   const { levels, labels, color } = levelsOf(context, entry, paint, range);
   // Each level is drawn as soon as it is traced, so that the drawing budget stops a chart of too many.
   levels.forEach((level, k) => {
-    // A line has values on either side of it.
-    const crossed = level > range[0] && level <= range[1];
-    const lines = crossed ? ringsAt(context, contours, level).flatMap(contourLines).map((line) => placed(line, field)) : [];
+    const lines = crosses(level, range) ? linesAt(context.drawing, contours, level, (corner) => place(corner, field)) : [];
     if (lines.length === 0) return;
-    if (entry.display === 'lines') {
-      const style = { stroke: color(level), strokeWidth: LINE_WIDTH };
-      context.drawing.mark(`${entry.name}: ${labels[k]!}`, lines.map(({ points, closed }, i): ChartNode =>
-        context.drawing.outline({ kind: closed ? 'polygon' : 'linearPath', points }, style, [entry.name, 'level', level, i], entry.style)));
-    }
+    if (entry.display === 'lines') markLevel(context.drawing, entry, level, labels[k]!, { stroke: color(level), strokeWidth: LINE_WIDTH }, lines);
     if (entry.dataLabels) context.levelLabels.push(...levelLabel(context, entry.name, level, labels[k]!, longestOf(lines)));
   });
 }
 
+/** Whether a level has lines among values from `low` to `high`: a line has values on either side of it. */
+export function crosses(level: number, [low, high]: readonly [number, number]): boolean {
+  return level > low && level <= high;
+}
+
+/** The lines at a level, each corner where `placeOf` has it on the page. */
+export function linesAt(drawing: Drawing, contours: Contours, level: number, placeOf: (corner: Corner) => Point): PlacedLine[] {
+  return ringsAt(drawing, contours, level).flatMap(contourLines).map(({ corners, closed }) => ({ points: corners.map(placeOf), closed }));
+}
+
+/** Draws the lines of a level as one mark, which names it. */
+export function markLevel(
+  drawing: Drawing, { name, style }: Pick<Contour, 'name' | 'style'>, level: number, label: string, look: { stroke: string; strokeWidth: number }, lines: readonly PlacedLine[],
+): void {
+  drawing.mark(`${name}: ${label}`, lines.map(({ points, closed }, i): ChartNode =>
+    drawing.outline({ kind: closed ? 'polygon' : 'linearPath', points }, look, [name, 'level', level, i], style)));
+}
+
 /** The rings at a level, counted toward what contours may trace. */
-function ringsAt({ drawing }: XYContext, contours: Contours, level: number): Corner[][] {
+function ringsAt(drawing: Drawing, contours: Contours, level: number): Corner[][] {
   drawing.tracing.take(contours.looks);
   return contours.rings(level);
 }
@@ -89,15 +92,6 @@ function failUnfilled({ field, path }: Contour | Raster): void {
   }
 }
 
-function rangeOf(values: Float64Array): [number, number] {
-  let [low, high] = [Infinity, -Infinity];
-  for (const value of values) {
-    if (value < low) low = value;
-    if (value > high) high = value;
-  }
-  return [low, high];
-}
-
 /** Lines of one colour have levels of their own; any other contour series has the colour axis'. */
 function levelsOf({ color }: XYContext, entry: Contour, paint: Paint, [low, high]: readonly [number, number]): Levels {
   if (entry.levels !== undefined) {
@@ -105,7 +99,12 @@ function levelsOf({ color }: XYContext, entry: Contour, paint: Paint, [low, high
     const levels = ownLevels(given, `${entry.path}.levels`, low, high);
     return { levels, labels: levels.map((level) => formatValue(level, format)), color: () => paint.color };
   }
-  const axis = colorAxisOf(color, entry.path);
+  return levelsOfAxis(color, entry.path);
+}
+
+/** The levels of the colour axis, which the series at `path` is coloured through. */
+export function levelsOfAxis(color: ColorScale | undefined, path: string): Levels {
+  const axis = colorAxisOf(color, path);
   const { levels, labels } = axis.bands();
   return { levels, labels, color: axis.color };
 }
@@ -130,7 +129,7 @@ function drawBands(
     const above = levels[k] ?? Infinity;
     // No value lies in it: the bands above cover all of it, or it starts above every value.
     if (low >= above || level > high) return;
-    const rings = ringsAt(context, contours, level);
+    const rings = ringsAt(drawing, contours, level);
     // The values only just reach it, with no area.
     if (rings.length === 0) return;
     const path = ringsPath(rings.map((ring) => ring.map((corner) => place(corner, field))));
@@ -167,10 +166,6 @@ function levelLabel({ drawing, plot, levelRoom }: XYContext, series: string, lev
 interface PlacedLine {
   points: Point[];
   closed: boolean;
-}
-
-function placed({ corners, closed }: ContourLine, field: PlacedField): PlacedLine {
-  return { points: corners.map((corner) => place(corner, field)), closed };
 }
 
 function place({ column, row }: Corner, { x, y }: PlacedField): Point {
@@ -231,9 +226,4 @@ function stretchesOf(row: Float64Array, colorOf: (value: number) => string): Str
 function edgesOf(places: readonly number[]): number[] {
   const middles = places.slice(1).map((place, i) => (places[i]! + place) / 2);
   return [2 * places[0]! - middles[0]!, ...middles, 2 * places.at(-1)! - middles.at(-1)!];
-}
-
-/** A tooltip's range of values: both ends, or the one value they are written as. */
-function titleRange(from: string, to: string): string {
-  return from === to ? from : `${from} to ${to}`;
 }

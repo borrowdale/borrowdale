@@ -68,6 +68,7 @@ default branch:
 | `wordCloud`, one | none |
 | `parallelCoordinates`, any number | `dimensions`: 2 to 12, each `linear`, `log` or `band` |
 | `parallelSets`, one | `dimensions`: 2 to 12, all `band` |
+| `surface`, one | `x` and `y`: `linear`, `time`, `log` or `sqrt`; optionally `z`: `linear`, `log` or `sqrt` |
 
 | `type` | `data` | Options |
 |---|---|---|
@@ -106,6 +107,7 @@ default branch:
 | `wordCloud` | `{ name, value, color?, group? }` words | `fontSizes`, `angles`, `shape`; see [word clouds](#word-clouds) |
 | `parallelCoordinates` | `{ name?, values }` rows: a number, a category's name or `null` per dimension | see [parallel coordinates](#parallel-coordinates) |
 | `parallelSets` | `{ values, count? }` rows: a category per dimension, and how many the row stands for | see [parallel sets](#parallel-sets) |
+| `surface` | a grid `{ x, y, values }` of at most 100 by 100, or 3 to 2,000 `[x, y, value]` samples | `floor`, `meshLines`, with the chart's `view`; see [surfaces](#surfaces) |
 
 A slice's `offset` (0 to 0.5 of the radius) pulls it out from the centre. Give every slice of a pie
 a `radius`, or none: each slice then reaches out in proportion to it, the largest to the full
@@ -582,9 +584,9 @@ such as a tightly wound spiral, some labels can still overlap.
 
 ## Colour by value
 
-Heatmap, horizon, polar heatmap, calendar, raster and contour series are coloured by value, through
+Heatmap, horizon, polar heatmap, calendar, raster, contour and surface series are coloured by value, through
 the chart's colour axis, `colorAxis`. The legend shows that axis in place of an entry for each of these
-series. Contour lines given a `color` of their own are the exception: they are off the colour axis.
+series. Contour lines and a surface given a `color` of their own are the exceptions: they are off the colour axis.
 The values in the examples below are illustrative.
 
 ### Colour axes
@@ -621,12 +623,13 @@ format, which must write each exactly: with a fixed `format.decimals`, a break t
 without rounding, and otherwise one with at most 20 decimals. Its outer classes have no end label.
 The axis' `title` is written before the ramp or swatches. Where a cell of a heatmap, polar heatmap or
 calendar has no value, the legend adds a "no value" swatch: such a cell is drawn as an outline only,
-never in the colour of the lowest value. A gap in a contour or a raster is left empty, with no swatch.
+never in the colour of the lowest value. A gap in a contour, a raster or a surface is left empty, with no swatch.
 
 A style `fill`, on the chart or on a series coloured by value, would hide its colours, so it is an
-error, and so is a `color` on such a series, or a style `stroke` over contour lines coloured by value.
-Other style options apply as usual, except to a raster, whose cells are always drawn plain, and to a
-filled contour's bands, which are always solid.
+error, and so is a `color` on such a series, or a style `stroke` over contour lines coloured by value,
+those on the floor of a surface included.
+Other style options apply as usual, except to the cells of a raster or a surface, which are always drawn plain,
+and to a filled contour's bands, which are always solid.
 
 ### Heatmaps and cells
 
@@ -1086,6 +1089,81 @@ const spec = {
 Neighbours of one colour along a row are one mark, whose tooltip gives the range of their values, so a
 classed scale draws far fewer. Cells are always solid, even and without an outline, whatever the `style`.
 
+## Surfaces
+
+A `surface` series draws a field as a landscape in a box: the value at each place is the height there. It takes the
+`data` of a [contour or a raster](#contours-and-rasters) as they are, but none of their own options, such as `display`,
+`levels` or `columns`. So a contour series that sets none of those, and has a grid of at most 100 by 100, becomes a
+surface when its `type` is changed.
+
+```js
+const spec = {
+  width: 480,
+  height: 400,
+  colorAxis: { type: 'linear', title: 'Metres' },
+  axes: { x: { type: 'linear', title: 'East' }, y: { type: 'linear', title: 'North' } },
+  view: { azimuth: 30, elevation: 30 },
+  series: [{
+    type: 'surface',
+    name: 'Height',
+    data: { x: [0, 1, 2, 3], y: [0, 1, 2], values: [[80, 120, 160, 90], [140, 310, 420, 180], [110, 240, 280, 130]] },
+    floor: 'contours',
+  }],
+};
+```
+
+**A surface shows the shape of a field, not all of it.** What is in front hides what is behind, from every side. A
+`contour` or a `raster` of the same data shows every value, so use one of them where values are to be read, or beside
+the surface. Give a table of the values too, as for any chart.
+
+| Option | Values |
+|---|---|
+| `data` | a grid of 2 to 100 columns and 2 to 100 rows, with `null` for a gap, or 3 to 2,000 `[x, y, value]` samples that are not all on one line |
+| `floor` | `contours` draws the field's contours on the floor of the box, as lines |
+| `meshLines` | the most lines drawn across the surface of a grid each way, between its edges: 0 to 100, 20 by default. The edges are drawn too. At 0 there are no lines at all, which is an error with a `color`. Samples have every side of their triangles drawn, or none at 0 |
+| `color` | draws the surface white, with its lines in this colour, off the colour axis. It needs `meshLines` above 0, as a white surface without lines could not be seen |
+
+The chart's `view` says from where the box is looked at, and only a chart with a surface takes one:
+
+| `view` | Values |
+|---|---|
+| `azimuth` | how far the box is turned, in degrees from -360 to 360, 30 by default. At 0, x runs to the right and y away from the viewer; at 90, x runs away and y to the left |
+| `elevation` | how far above the floor the viewer is, in degrees from 10 to 80, 30 by default |
+| `boxHeight` | the height of the box, in sides of its floor: 0.1 to 2, 0.5 by default |
+
+The floor is always square, whatever its axes span, so equal lengths on x and y need not be equal distances. The
+projection is parallel: equal heights are drawn equal, in front and behind. `axes` takes `x`, `y` and `z`, without
+`labelAngle`, `percent` or `baseline`. A `z` that is left out is linear, with the title and the number format of the
+colour axis, or with no title and plain numbers for a surface with a `color`. Fixed `decimals` are part of that format:
+where they are 0, ticks at 5, 5.5 and 6 read 5, 6 and 6. Give `z` a `format` of its own then.
+
+A grid's values are joined in cells. A cell with one value missing is the triangle of the other three, and one with
+more is left out. Samples are joined in the triangles of their Delaunay triangulation on the floor. Each cell or
+triangle has the colour of the mean of its values, and its tooltip gives their range and its place on x and y, written
+in the formats of the axes: give x and y enough `decimals` to tell two cells apart. Cells are always solid and even. The
+`style` of the series is that of its lines, and a `fill` in it does nothing on a surface with a `color`. Give the colour
+axis opaque `stops`: through others, what is behind shows.
+
+The contours on the floor are at the levels of the colour axis. For a grid they are those that a contour chart of the
+same data draws. Samples are joined on the floor, which is square, and filled in to 60 columns; a contour chart of
+another shape can join them otherwise, and then its lines differ. As these lines are coloured by value, a style `stroke`
+beside them is an error. On the white page the palest disappear: give the colour axis `stops` that are all dark enough.
+Under a surface with a `color` the contours are at the ticks of z, in that colour: more than 100 ticks between the least
+value and the greatest are an error, as more than 100 levels of a colour axis are. On a chart of more than about
+3,500 × 3,500 units with a tall box z can have as many by itself: list its `ticks` then.
+
+Labels stand clear of the box and of each other at every angle: where two axes meet and a label of one would lie on a
+label of the other, one of the two is left out. On a chart whose shorter side is up to about 400 units, seen from low
+down, an axis can be left without any. A title runs along its axis, or where it is too long for that stands level beside
+the labels, and takes at most a quarter of the width.
+
+Room is kept for the label of every tick, whether it is written or not. So one long label makes the box small, and where
+it leaves no room for the box, that is an error: on a chart of 320 by 260 from every side with a label of 300 units on z,
+and from some with one of 200 where the axes have titles. Give such a tick a shorter `label`, or the chart more width.
+
+A chart holds one surface and nothing else, as two could cut through each other. In a
+[figure of several charts](#several-charts-in-one-figure) a surface can share its colours, but no axis.
+
 ## Vectors
 
 A `vector` series draws a length and a direction at each point, on two continuous axes: the flow of a
@@ -1521,9 +1599,9 @@ and one entry in the legend.
 | `gap` | 12 | the room between two panels, 0 to 1,000 units |
 | `share` | none | `x`: `column` or `all`; `y`: `row` or `all`; `color`: `all`; see [shared scales](#shared-scales) |
 
-A panel is a chart's `axes`, `annotations`, `colorAxis`, `series` and `style`, with these options of its own. Its `style`
-lies over the figure's. Any chart can be a panel; one without x and y axes, such as a pie, fills its cells. A panel can
-also hold a [finished drawing](#finished-drawings-in-a-figure), such as a map, in place of a chart.
+A panel is a chart's `axes`, `view`, `annotations`, `colorAxis`, `series` and `style`, with these options of its own. Its
+`style` lies over the figure's. Any chart can be a panel; one without a flat plot, such as a pie or a surface, fills its
+cells. A panel can also hold a [finished drawing](#finished-drawings-in-a-figure), such as a map, in place of a chart.
 
 | Option of a panel | Default | |
 |---|---|---|
@@ -1544,6 +1622,10 @@ of them, so equal values stand at the same place in plots of the same length:
 
 - `x: 'column'` for the panels that take exactly the same columns, and `y: 'row'` for those that take exactly the same rows;
 - `all` for every panel with x and y axes. The ticks then suit the shortest of the plots.
+
+A surface has its axes along a box, not on a plot, so it cannot share them. It is an error where it would share one with
+another panel that has x and y axes: with `all` any of them, and otherwise one that takes exactly the same columns, for
+`x`, or rows, for `y`.
 
 A panel leaves out the labels, the tick marks and the title of a shared x axis if a panel below it shows them for the same
 columns, and those of a shared y axis if a panel on its left shows them for the same rows. It keeps the line and the
@@ -1612,7 +1694,7 @@ const svg = toSvgChart(figure, { fontFiles: excalifontFiles });
 
 | Option of an inset | Default | |
 |---|---|---|
-| `left`, `right`, `top`, `bottom` | 0.03 | the room kept free on that side, as a share of the plot's width or height, 0 to 1. Two of them put it in a corner: `{ right: 0.45, bottom: 0.45 }` is at the top left. Opposite sides must add up to less than 1. On a panel without x and y axes they are shares of its box |
+| `left`, `right`, `top`, `bottom` | 0.03 | the room kept free on that side, as a share of the plot's width or height, 0 to 1. Two of them put it in a corner: `{ right: 0.45, bottom: 0.45 }` is at the top left. Opposite sides must add up to less than 1. On a panel without a plot on x and y axes, such as a surface, they are shares of its box |
 | `drawing` | none | the name of a [finished drawing](#finished-drawings-in-a-figure), in place of a chart |
 | `covered` | `refuse` on a chart, `hide` on a finished drawing | what happens when it covers something of the panel: `refuse` is an error, `hide` allows it |
 
@@ -1680,7 +1762,7 @@ work, of placing words, of dividing Voronoi treemaps, of filling in fields and o
 labels, text, and colours and dashes. About 5,000 dots of any size use up the drawing work. The axes of all panels and
 insets list at most 10,000 categories and ticks together, as measuring their labels is work that no budget sees: 100
 panels with 10,000 labels of 100 characters were laid out within 0.6 seconds of processor time in Node 24. The ticks that
-a `step` makes count too, on x and y axes that show their labels.
+a `step` makes count too, on the x and y axes of flat charts that show their labels.
 
 The networks of a figure have at most 7,500 nodes together, as many as 25 of the largest: how a network is laid out is
 work that no budget sees either, up to 0.7 milliseconds a node in Node 24, however the nodes are joined.
@@ -1732,7 +1814,8 @@ In SVG and the DOM, each mark carries a `<title>`, which browsers show as a tool
 category and value; a point's series and values; a slice's name, value and share; a histogram bin's
 series, edges and height; for other statistical marks, the series and what the mark shows, such as a
 quartile's value or a cell's count; the range of values in a contour's band or in a raster's cell or run
-of cells, and the level of a contour line, without a place; a vector's series, place, length and
+of cells, and the level of a contour line, without a place; the range of values in a surface's cell or triangle and its
+place on x and y, and the level of a contour on its floor; a vector's series, place, length and
 direction; a polygon's series and its own name, if any; and the series name of a line, an area or a
 radar. The drawing has `role="img"` and the chart title as its name. A canvas has neither.
 
@@ -1966,6 +2049,20 @@ field, and a cell on the edge of the values, beside a gap too, counts as 20 look
 looks a chart throws `Drawing too complex (more than 100000000 cells traced for contours)`, reached
 within 2 seconds.
 
+Surfaces take the chart's limits, with grids of at most 100 by 100 and 2,000 samples. Every crossing of a grid
+counts as a data point, a gap too. What the floor fills in and traces counts as it does for contours, at no more
+than 100 levels. Measured on grids of 100 by 100 and on 2,000 samples, at 800 × 600, 1600 × 1200 and 10,000 ×
+10,000: without contours on the floor every surface fits the drawing budget, with every line drawn. With them it
+depends on how often a level crosses a cell. Smooth values fit. Random ones fit with every line and up to 14
+levels, and with 19 levels at the default `meshLines` only. Of a chessboard of 0 and 1, 85 by 85 fit with every
+line, and of a random mask of 0 and 3, 100 by 100 do not. Nor do random values with a `color` and every line on
+a chart of 3,000 × 3,000, where z has more ticks. Laid out and written as SVG, the slowest of 3 runs in Node 24,
+Chromium, Firefox and WebKit, at 800 × 600: 100 by 100 values of `peaks` took at most 204 ms, and 3.0 MB, or
+with every line and the floor 277 ms, and 5.8 MB; random values with every line and the floor 539 ms, and 14.1
+MB; 2,000 samples 99 ms, and 2.2 MB, or with the floor 144 ms, and 3.5 MB. Random values with 99 levels on the
+floor reach the budget, and stopped within 700 ms. Each tooltip repeats the titles of x and y, so on a surface
+of 100 by 100 two titles of 400 characters reach the limit on tooltip text.
+
 A vector counts as one data point, and a polygon as one for each corner, those of its holes included. How many
 draw is bounded by the drawing budget. Measured with the default options, on 800 × 600 and 1600 × 1200 charts:
 66,600 arrows fit; 28,500 barbs of 65 knots, or 7,680 of 295; and 4,300 spikes of random heights, or 2,400 all of
@@ -2159,11 +2256,12 @@ line; a network, one in two parts, one of arrows with its values written, and a 
 and a tangled tree flowing right and one flowing down.
 `apps/examples/parallel-cases.json` holds 2 charts, rendered by `node apps/examples/parallel.mjs`: the
 Palmer penguins as parallel coordinates, and the Titanic's passengers and crew as parallel sets.
-`apps/examples/field-cases.json` holds 9 charts, rendered by `node apps/examples/field.mjs`: a filled
+`apps/examples/field-cases.json` holds 14 charts, rendered by `node apps/examples/field.mjs`: a filled
 contour map of the fells around Borrowdale, isobars over a temperature raster, contour lines and a raster
 of the nearest value from the same 70 samples, the density of the Palmer penguins by species, arrows
 showing how a pendulum's angle and speed change, the same fells as spikes, wind barbs along the pressure
-as a low passes Boston, and a garden plan with a hole for its pond.
+as a low passes Boston, and a garden plan with a hole for its pond; and five surfaces: the fells again, soil
+acidity from 70 samples, ripples in one colour, a lake's temperature through a year, and two hills in five classes.
 `packages/charts/test/golden/panels.json` holds 6 figures of several charts, rendered by
 `node apps/examples/panels.mjs`: prices over volume and an oscillator, a scatter with histograms along its
 edges, a scatterplot matrix, cities on one scale, an overview that marks its detail, and a line with a

@@ -5,6 +5,7 @@ import type { ColorScale } from '../src/color-scale.js';
 import { Drawing } from '../src/drawing.js';
 import type { Rect } from '../src/frame.js';
 import { colorItem, entryItem, noValueItem, placeLegend, swatchBox, type LegendEntry } from '../src/legend.js';
+import { PLAIN_FORMAT } from '../src/scale.js';
 
 // Legends of items alone, with no chart they belong to. Text is so small here that a row is as high as a swatch, 10 units.
 const newDrawing = (fontSize = 6) => new Drawing({ seed: '1', font: excalifont, fontSize, style: {} });
@@ -123,6 +124,7 @@ const SCALE: ColorScale = {
   domain: [0, 10],
   color: () => '#000000',
   format: String,
+  numberFormat: PLAIN_FORMAT,
   legend: { kind: 'ramp', stops: [{ offset: 0, color: '#ffffff' }, { offset: 1, color: '#000000' }], labels: ['0', '10'] },
   bands: () => ({ levels: [], labels: [], format: String, colors: [] }),
   title: 'Votes',

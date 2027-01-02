@@ -57,6 +57,7 @@ import {
 import { checkCalendarChart, readCalendar } from './calendar-series.js';
 import { readHeatmap, readHorizon, readPolarHeatmap, resolveCells, resolveHorizon, resolvePolarCells } from './cell-series.js';
 import { readContour, readRaster, resolveField } from './field-series.js';
+import { checkSpaceChart, readSurface, type CheckedSpaceChart } from './space-series.js';
 import { readPolygons, resolvePolygons } from './polygon-series.js';
 import { readVector, resolveVectors, shareVectorScales, VECTOR_KEYS } from './vector-series.js';
 import { BASE_KEYS, checkStyle, readChartBase, type CheckedChartBase } from './chart-base.js';
@@ -94,7 +95,7 @@ const MIN_NEEDLE = 0.1;
 const DEFAULT_NEEDLE = 0.8;
 const MAX_BANDS = 100;
 
-export type System = 'cartesian' | 'polar' | 'pie' | 'gauge' | 'timeline' | 'calendar' | 'units' | 'funnel' | 'liquid' | 'venn' | 'hierarchy' | 'graph' | 'wordCloud' | 'parallelCoordinates' | 'parallelSets';
+export type System = 'cartesian' | 'polar' | 'pie' | 'gauge' | 'timeline' | 'calendar' | 'units' | 'funnel' | 'liquid' | 'venn' | 'hierarchy' | 'graph' | 'wordCloud' | 'parallelCoordinates' | 'parallelSets' | 'space';
 
 export type ReservePoints = (count: number) => void;
 const categoryValues = (reserve: ReservePoints) =>
@@ -429,6 +430,7 @@ const SERIES_RULES = {
   wordCloud: { system: 'wordCloud', keys: ['data', 'fontSizes', 'angles', 'shape'], read: readWordCloud },
   parallelCoordinates: { system: 'parallelCoordinates', keys: ['data'], read: readParallelCoordinates },
   parallelSets: { system: 'parallelSets', keys: ['data'], read: readParallelSets },
+  surface: { system: 'space', keys: ['data', 'floor', 'meshLines'], read: readSurface },
 } as const satisfies Record<SeriesType, Rule>;
 
 type Rules = typeof SERIES_RULES;
@@ -535,7 +537,8 @@ export type CheckedChart =
   | CheckedGraphChart
   | CheckedWordCloudChart
   | CheckedParallelCoordinatesChart
-  | CheckedParallelSetsChart;
+  | CheckedParallelSetsChart
+  | CheckedSpaceChart;
 
 /**
  * Throws a named error, starting "Invalid chart:" and naming the place in the spec, for anything that
@@ -550,7 +553,7 @@ export function checkChart(spec: ChartSpec, font: Font = excalifont): CheckedCha
 }
 
 /** The fields of a chart beyond the common ones: what it shows. */
-export const CONTENT_KEYS = ['axes', 'annotations', 'colorAxis', 'series'] as const;
+export const CONTENT_KEYS = ['axes', 'view', 'annotations', 'colorAxis', 'series'] as const;
 
 /** Counts data points, and fails past the most a drawing may hold: `hold` says what the last series counted do. */
 export function pointCounter(hold = 'hold'): ReservePoints {
@@ -570,6 +573,7 @@ export function checkContents(r: Fields, base: CheckedChartBase, reserve: Reserv
   // The first series decides the coordinate system; every other series must draw in it.
   const system = SERIES_RULES[series[0]!.type].system;
   if (system !== 'cartesian' && r.has('annotations')) fail('annotations', 'needs a Cartesian chart');
+  if (system !== 'space' && r.has('view')) fail('view', 'needs a chart in space: a surface');
   return withColorAxis(r, checkSystem(r, base, series, system, reserve));
 }
 
@@ -605,6 +609,8 @@ function checkSystem(r: Fields, base: CheckedChartBase, series: CheckedSeries[],
       return checkParallelCoordinatesChart(r, base, seriesOf(series, 'parallelCoordinates'));
     case 'parallelSets':
       return checkParallelSetsChart(r, base, seriesOf(series, 'parallelSets'));
+    case 'space':
+      return checkSpaceChart(r, base, seriesOf(series, 'space'));
   }
 }
 
@@ -681,15 +687,20 @@ function checkSeries(path: string, raw: unknown, index: number, reserve: Reserve
   return { ...base, type, ...rule.read(r, path, reserve) } as CheckedSeries;
 }
 
-const checkSeriesType: Check<SeriesType> = (path, type) => {
-  if (typeof type !== 'string' || !Object.hasOwn(SERIES_RULES, type)) {
-    fail(path, `must be a series type (${Object.keys(SERIES_RULES).join(', ')}), got ${show(type)}`);
-  }
-  return type as SeriesType;
-};
+const isSeriesType = (type: unknown): type is SeriesType => typeof type === 'string' && Object.hasOwn(SERIES_RULES, type);
+
+const checkSeriesType: Check<SeriesType> = (path, type) =>
+  (isSeriesType(type) ? type : fail(path, `must be a series type (${Object.keys(SERIES_RULES).join(', ')}), got ${show(type)}`));
 
 function isIn<S extends System>(entry: CheckedSeries, system: S): entry is SeriesOf<S> {
   return SERIES_RULES[entry.type].system === system;
+}
+
+/** The coordinate system that series, not read yet, draw in: their first decides it. None where its type is not one. */
+export function systemOf(series: unknown): System | undefined {
+  const first: unknown = Array.isArray(series) ? series[0] : undefined;
+  const type = typeof first === 'object' && first !== null && Object.hasOwn(first, 'type') ? (first as { type: unknown }).type : undefined;
+  return isSeriesType(type) ? SERIES_RULES[type].system : undefined;
 }
 
 function seriesOf<S extends System>(series: readonly CheckedSeries[], system: S): SeriesOf<S>[] {

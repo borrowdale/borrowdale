@@ -54,6 +54,21 @@ export function loneDot(drawing: Drawing, [cx, cy]: Point, stroke: string, key: 
   return drawing.shape({ kind: 'circle', cx, cy, diameter: LONE_DOT }, solid(stroke), key, own);
 }
 
+/** How far cells that fill an area reach over their neighbours: just side by side, they would show the page between them. */
+export const SEAM = 0.5;
+
+/**
+ * Whatever the style, a raster's and a surface's cells and the fills of a filled contour's bands are solid and even.
+ * An outline would run round several cells of one colour, and a fill drawn by hand would show past the bands above it,
+ * or show what a surface hides.
+ */
+export const CRISP = { fillStyle: 'solid', roughness: 0, stroke: 'none' } as const;
+
+/** A tooltip's range of values: both ends, or the one value they are written as. */
+export function titleRange(from: string, to: string): string {
+  return from === to ? from : `${from} to ${to}`;
+}
+
 /** The values between nulls, each run in order. Interior cuts repeat their vertex in both runs. */
 export function runsOf<T>(entries: readonly (T | null)[], cuts?: ReadonlySet<number>): T[][] {
   const runs: T[][] = [];

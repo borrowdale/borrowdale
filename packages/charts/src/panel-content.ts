@@ -44,7 +44,7 @@ export interface Content {
   head: number;
   /** Whether it is a finished drawing, whose data the figure cannot tell from the rest of it. */
   finished: boolean;
-  /** Its chart, when that has x and y axes. */
+  /** Its chart, when that is drawn on a plot with x and y axes. */
   onAxes: { panel: PanelChart; placed: PlacedChart } | undefined;
   placeIn: PlaceIn;
 }

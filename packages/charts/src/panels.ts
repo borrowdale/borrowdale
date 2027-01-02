@@ -198,7 +198,8 @@ function atEndsOf(key: GridAxis, { path }: PanelChart, { set, ...reach }: Reach)
 }
 
 function measureShared({ key, members }: SharedAxis, panels: readonly Panel[], boxes: readonly Rect[], tracks: Tracks): MeasuredAxis {
-  // Only a chart with x and y axes, and so one that is placed, passes its checks with an axis called x or y.
+  // Only a chart on a plot, and so one that is placed, comes here with an axis called x or y: `refuseSpace` has stopped
+  // one in space.
   const sharing = members.map((i) => {
     const { at, content } = panels[i]!;
     const { panel, placed } = content.onAxes!;

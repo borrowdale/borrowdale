@@ -1,6 +1,6 @@
 // A colour axis: how values become colours, and what its legend shows. Only + − × ÷ and exact
 // rounding, so every engine picks the same colour for a value.
-import type { CheckedLinearAxis } from './check-axis.js';
+import type { CheckedFormat, CheckedLinearAxis } from './check-axis.js';
 import { writesExactly } from './decimals.js';
 import { fail, MAX_DECIMALS } from './read.js';
 import { checkWritten, formatAxisValue, formatNumber, roundOut, scaleOf } from './scale.js';
@@ -88,6 +88,8 @@ export interface ColorScale {
   bands: () => Bands;
   /** Written before the legend. */
   title: string | undefined;
+  /** How its numbers are written, for an axis that shows the same values. */
+  numberFormat: CheckedFormat;
 }
 
 interface Resolved {
@@ -210,6 +212,7 @@ function continuous(
     },
     format: (value) => formatAxisValue(value, axis),
     title: axis.title,
+    numberFormat: axis.format,
     legend: {
       kind: 'ramp',
       stops: stops.map((color, i) => ({ offset: offsets[i]!, color })),
@@ -269,6 +272,7 @@ function classed(axis: CheckedLinearAxis, stops: readonly string[], breaks: read
     bands: () => ({ levels: breaks, labels: inner, format: boundary, colors }),
     format: (value) => formatAxisValue(value, axis),
     title: axis.title,
+    numberFormat: axis.format,
     legend: {
       kind: 'classes',
       colors,
