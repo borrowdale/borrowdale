@@ -138,11 +138,11 @@ changeset.
 
 After each merge to `main`, the Release workflow gathers the waiting changesets into a draft pull
 request that sets the new version and writes each package's changelog. A maintainer releases by
-approving its workflow runs, marking it ready and merging it; the workflow then tests that commit
-and publishes the packages to npm. Merge it only after the Release run for the newest commit on
-`main` has updated it: updating its branch from `main` does not apply new changesets, and a
-changeset still waiting on the merged commit stops that release from being published. A changeset
-names only packages that are published to npm, never the website or the examples; one that does is
+approving its workflow runs, marking it ready and merging it; the workflow then tests that commit,
+installs the packed packages and uses them, and publishes them to npm. Merge it only after the Release
+run for the newest commit on `main` has updated it: updating its branch from `main` does not apply new
+changesets, and a changeset still waiting on the merged commit stops that release from being published.
+A changeset names only packages that are published to npm, never the website or the examples; one that does is
 never applied, and no release is published until it is deleted. The Release checks workflow fails on
 such a changeset in a pull request, and on one that names no package. A new package starts at version 0.0.0
 and needs a changeset: its first release raises it to the version the other packages get.
@@ -166,12 +166,17 @@ the change is needed when that is not obvious from the diff. Keep each commit to
 - Continuous integration runs on every pull request: the Library workflow builds, typechecks and
   tests on Node.js 22, 24 and 26, the Website workflow builds and tests the website, and the Release
   checks workflow looks at the changesets, the lockfile, the published manifests and the workflow
-  files. Run `npm run build`, `npm run typecheck` and `npm test` yourself first, with the browsers
+  files. That workflow also packs the packages, installs them in small projects outside the repository
+  and uses them. Run `npm run build`, `npm run typecheck` and `npm test` yourself first, with the browsers
   installed, and `npm run site:build` too when the website changes. Runs for a pull request from someone
   outside the project wait until a maintainer approves them. After the merge, the Library workflow
   runs again unless the merge changes only documentation (Markdown, the licence files and the issue
   forms), and the Website workflow runs when what the website is built from changes, the package
   READMEs, `CONTRIBUTING.md`, `CHANGELOG.md` and the licence files included.
+- To install and use the packed packages yourself, make an empty folder outside the repository. With its
+  path as FOLDER, run `npm run build`, `npm pack --workspace packages --pack-destination FOLDER` and
+  `node scripts/smoke/install-packed.mjs FOLDER`. The page opens in the Chromium installed for the
+  [set-up](#set-up-the-workspace).
 - A maintainer merges the pull request once it is approved.
 
 ## What not to commit

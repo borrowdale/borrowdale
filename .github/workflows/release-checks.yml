@@ -2,7 +2,8 @@ name: Release checks
 
 # Finds on a pull request what would otherwise show only when the merged change is released: a
 # changeset that no release can apply, packages that no longer share a version, a manifest the release
-# refuses, a stale lockfile, or a mistake in a workflow file. Nothing here publishes or commits.
+# refuses, a stale lockfile, a package that can't be installed and used, or a mistake in a workflow file.
+# Nothing here publishes or commits.
 on:
   pull_request:
 
@@ -35,6 +36,30 @@ jobs:
       # Rewrites the manifests in this job's copy only, and fails on one that a release would refuse.
       - name: Check the published manifests
         run: node scripts/published-manifests.mjs
+
+  install:
+    name: Install and use the packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # As the release packs them: the manifests first, then one build, then the packs.
+      - name: Pack the packages
+        run: |
+          node scripts/published-manifests.mjs
+          npm run build
+          mkdir "$RUNNER_TEMP/packed"
+          npm pack --workspace packages --pack-destination "$RUNNER_TEMP/packed"
+      # In the Google Chrome of the runner, so no browser is downloaded.
+      - name: Install the packed files and use them
+        run: node scripts/smoke/install-packed.mjs "$RUNNER_TEMP/packed" --chrome
 
   workflows:
     name: Check the workflow files
