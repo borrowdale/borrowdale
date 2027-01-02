@@ -23,6 +23,12 @@ function loadedFace(family: string): Face {
   return { family, status: 'loaded' };
 }
 
+// A face of a rule whose text the page has not drawn yet. Only with such a face, or one that is loading
+// or has failed, can a browser's check() say that text has not loaded.
+function unloadedFace(family: string): Face {
+  return { family, status: 'unloaded' };
+}
+
 const STYLE_PROPERTIES = [
   'font',
   'fillStyle',
@@ -411,16 +417,25 @@ describe('drawText', () => {
     expect(Number(context.restore.mock.invocationCallOrder[0])).toBeGreaterThan(Number(context.fillText.mock.invocationCallOrder.at(-1)));
   });
 
-  it('asks the page whether the faces for this text and size have loaded', () => {
-    const fonts = fontSet(true, loadedFace('Hand Test'));
+  it.each(['unloaded', 'loading', 'error'])('asks the page whether the faces for this text and size have loaded, when one of the family is "%s"', (status) => {
+    const fonts = fontSet(true, loadedFace('Hand Test'), { family: 'Hand Test', status });
 
     drawText(fakeContext(fonts) as unknown as CanvasRenderingContext2D, layoutText('AB', at));
 
     expect(fonts.check).toHaveBeenCalledWith('20px "Hand Test"', 'AB');
   });
 
+  // Chromium takes most of a label's time to answer, and a page may draw thousands.
+  it('does not ask the page when every face of the family has loaded, whatever other families have', () => {
+    const fonts = fontSet(true, loadedFace('Hand Test'), loadedFace('Hand Test'), unloadedFace('Other Font'));
+
+    drawText(fakeContext(fonts) as unknown as CanvasRenderingContext2D, layoutText('AB', at));
+
+    expect(fonts.check).not.toHaveBeenCalled();
+  });
+
   it('throws when the faces for the text have not loaded', () => {
-    expect(drawing(fakeContext(fontSet(false, loadedFace('Hand Test'))))).toThrow(
+    expect(drawing(fakeContext(fontSet(false, loadedFace('Hand Test'), unloadedFace('Hand Test'))))).toThrow(
       'Font not loaded: Hand Test. Load it with loadFont() before drawing on a canvas.',
     );
   });
@@ -436,7 +451,7 @@ describe('drawText', () => {
   });
 
   it('draws when one face of the family has loaded and another has not, leaving the rest to check()', () => {
-    const context = fakeContext(fontSet(true, loadedFace('Hand Test'), { family: 'Hand Test', status: 'unloaded' }));
+    const context = fakeContext(fontSet(true, loadedFace('Hand Test'), unloadedFace('Hand Test')));
 
     drawText(context as unknown as CanvasRenderingContext2D, layoutText('AB', at));
 
@@ -509,7 +524,7 @@ describe('drawText', () => {
   });
 
   it('draws nothing when the font has not loaded', () => {
-    const context = fakeContext(fontSet(false, loadedFace('Hand Test')));
+    const context = fakeContext(fontSet(false, loadedFace('Hand Test'), unloadedFace('Hand Test')));
 
     expect(drawing(context)).toThrow('Font not loaded');
     expect(context.fillText).not.toHaveBeenCalled();

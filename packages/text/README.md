@@ -141,9 +141,9 @@ The font has to reach whoever views the drawing:
   draw it: on such a page, leave the rules out or allow `data:` fonts. `loadFont` fails only if a
   face it made for the family, in that call or an earlier one, cannot load.
 
-Fonts and font files must come from you, never from chart data: a family name is global to the
-page, so a font file named like one of the page's own fonts would redraw the page's text, and
-measuring reads every range of a font's files for each label.
+Fonts and font files must come from you, never from chart data: a family name is global to the page,
+so a font file named like one of the page's own fonts would redraw the page's text, and measuring
+reads every range of a font's files for each label, except the default font's, which are read once.
 
 SVG text drawn before its font has loaded is redrawn by the browser when the font arrives.
 
@@ -204,6 +204,9 @@ A `Font` holds what measuring needs: `family`, `unitsPerEm`, `ascender`, `descen
 is, also lists its `files`, each with the `ranges` of code points it serves: its `FontFiles` files
 without their bytes. Measuring uses them to find a letter and its combining marks that no one
 file serves together, or a character no file serves, which the browser draws in a fallback font.
+If a file has many ranges, list them in ascending order and without overlap, as `excalifont` does:
+measuring then finds a character by halving the list. It reads any other list through for every
+character.
 Leave `files` out for a font in one file. `files` is read only as the font's own property: a font
 that inherits it, through `Object.create` for example, counts as one file. `excalifont` is the
 default. Measurement and rendering both take the family from the `Font`, so a label is always drawn

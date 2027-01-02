@@ -1,5 +1,6 @@
 import { isPaint, notXml, ownOptions, PAINT_RULE, show } from '@borrowdale/core/internal';
 import { excalifont } from './fonts/excalifont.js';
+import { rangeTest } from './ranges.js';
 import {
   TEXT_ANCHORS,
   TEXT_BASELINES,
@@ -61,11 +62,11 @@ export const IGNORABLE = /(?![\u180F\u3164\uFFA0\u{1BCA0}-\u{1BCA3}])\p{Default_
 // presentation, and bidirectional controls reorder the text and mirror brackets.
 const PRESENTATION_CONTROLS = /[\uFE0E\uFE0F\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 // A font that leaves out its files is one file, serving every code point it covers.
-const ONE_FILE: CheckedFont['files'] = [{ ranges: [[0, 0x10ffff]] }];
+const ONE_FILE: CheckedFont['files'] = [{ holds: () => true }];
 
-/** A checked font: always one or more files, each with its own copy of the ranges it serves. */
-export interface CheckedFont extends Font {
-  files: readonly Pick<FontFile, 'ranges'>[];
+/** A checked font: always one or more files, each with a test of whether it serves a code point. */
+export interface CheckedFont extends Omit<Font, 'files'> {
+  files: readonly { holds: (codePoint: number) => boolean }[];
 }
 
 export interface CheckedMeasure {
@@ -125,7 +126,7 @@ export function checkStyle(style: TextStyle = {}): { fill: string } {
 }
 
 /** The advance of a code point in font units, or undefined when the font does not cover it. */
-export function advanceOf(font: Font, codePoint: number): number | undefined {
+export function advanceOf(font: Pick<Font, 'advances'>, codePoint: number): number | undefined {
   if (!Object.hasOwn(font.advances, codePoint)) {
     return undefined;
   }
@@ -231,7 +232,16 @@ function measureInput(text: unknown, options: MeasureTextOptions): CheckedMeasur
   if (typeof fontSize !== 'number' || !(fontSize > 0 && fontSize <= MAX_FONT_SIZE)) {
     throw new Error(`fontSize must be a number greater than 0 and at most ${MAX_FONT_SIZE}, got ${show(fontSize)}`);
   }
-  return { text: checkText(text), fontSize, font: checkFont(font) };
+  return { text: checkText(text), fontSize, font: font === excalifont ? checkedDefault() : checkFont(font) };
+}
+
+// The default font, checked once: it is frozen, so it cannot change between two labels. Checked when a
+// label first needs it, as a bundle that only draws would otherwise carry the font's whole table.
+let checkedExcalifont: CheckedFont | undefined;
+
+function checkedDefault(): CheckedFont {
+  checkedExcalifont ??= checkFont(excalifont);
+  return checkedExcalifont;
 }
 
 function checkFont(given: Font): CheckedFont {
@@ -264,7 +274,7 @@ function checkFiles(files: unknown): CheckedFont['files'] {
   }
   // Each entry is read once, by index, as checkFontFiles reads them; a hole is checked, and fails.
   const list = files as readonly ({ ranges?: unknown } | null | undefined)[];
-  return Array.from({ length: count }, (_, index) => ({ ranges: checkRanges('font', index, list[index]?.ranges) }));
+  return Array.from({ length: count }, (_, index) => ({ holds: rangeTest(checkRanges('font', index, list[index]?.ranges)) }));
 }
 
 // The same rule for a font's files and the woff2 files that hold them. Returns a copy of the

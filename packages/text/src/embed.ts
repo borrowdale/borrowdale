@@ -1,4 +1,5 @@
 import { show } from '@borrowdale/core/internal';
+import { holdAny } from './ranges.js';
 import type { FontFiles } from './types.js';
 import {
   checkFontFiles,
@@ -102,10 +103,8 @@ function filesFor(fontFiles: CheckedFontFiles, labels: readonly string[] | undef
       }
     }
   }
-  const codePoints = [...unique];
-  return fontFiles.files.filter((file) =>
-    file.ranges.some(([first, last]) => codePoints.some((codePoint) => codePoint >= first && codePoint <= last)),
-  );
+  const codePoints = [...unique].sort((a, b) => a - b);
+  return fontFiles.files.filter((file) => holdAny(file.ranges, codePoints));
 }
 
 function unicodeRange(file: CheckedFontFile): string {

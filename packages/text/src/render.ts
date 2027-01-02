@@ -155,9 +155,12 @@ function assertFontLoaded(
   if (!fonts) {
     return;
   }
-  // check() alone passes for a family that was never added: it only reports on faces in the set.
-  const loaded = facesOf(fonts, family).some((face) => face.status === 'loaded');
-  if (!loaded || !fonts.check(font, text)) {
+  // check() alone passes for a family that was never added: it only reports on faces in the set. When
+  // every face of the family is loaded it passes for every layout of layoutText, and in Chromium it
+  // takes most of the time a label needs, so it is asked only when a face is not.
+  const faces = facesOf(fonts, family);
+  const loaded = faces.filter((face) => face.status === 'loaded');
+  if (loaded.length === 0 || (loaded.length < faces.length && !fonts.check(font, text))) {
     throw new Error(`Font not loaded: ${family}. Load it with loadFont() before drawing on a canvas.`);
   }
 }

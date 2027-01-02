@@ -138,6 +138,12 @@ describe('fontFaceCss', () => {
     );
   });
 
+  it('picks a file whose ranges are out of order and overlap, and lists them as they were given', () => {
+    expect(fontFaceCss({ ...handFiles, files: [{ ranges: [[0x400, 0x45f], [0x41, 0x5a], [0x44, 0x46]], woff2: 'QUJD' }] }, ['B'])).toContain(
+      'unicode-range:U+0400-045F,U+0041-005A,U+0044-0046}',
+    );
+  });
+
   it('adds the file of the space for a tab inside a label, which is drawn as a space', () => {
     expect(fontFaceCss(excalifontFiles, ['Київ\tМосква'])).toBe(fontFaceCss(excalifontFiles, ['Київ Москва']));
   });
