@@ -11,6 +11,7 @@ import { legendEntries } from '../src/layout.js';
 import { INK } from '../src/palette.js';
 import type { ChartNode } from '../src/types.js';
 import { checkChart, type SeriesOf } from '../src/validate.js';
+import { grid } from './support/fields.js';
 import { boundsOf, firstPath, laying, mark, pathCounts, placesOf, pointsOnCurves, shapesOf, texts, titles, unmarkedSketches } from './support/layout.js';
 
 // Every chart here is 400 by 300, drawn without roughness, on axes of 0 to 2 across and up.
@@ -51,9 +52,6 @@ const HIDDEN = { type: 'linear', hidden: true };
 const FREE = { axes: { x: { type: 'linear' }, y: { type: 'linear' } } };
 const fills = (layout: ChartLayout) => layout.nodes.flatMap((node) => (node.kind === 'mark' ? node.nodes : [])).flatMap((node) =>
   (node.kind === 'sketch' ? node.sketch.paths.flatMap((path) => (path.fill === undefined || path.fill === 'none' ? [] : [path.fill])) : []));
-/** A grid of one value. */
-const grid = (columns: number, rows: number, value: unknown = 1) =>
-  ({ x: Array.from({ length: columns }, (_, i) => i), y: Array.from({ length: rows }, (_, i) => i), values: Array(rows).fill(Array(columns).fill(value)) });
 /** The left, top, right and bottom of every filled path. */
 const boundsOfFills = (layout: ChartLayout) => {
   const filled = layout.nodes.flatMap((node) => (node.kind === 'mark' ? node.nodes : [])).flatMap((node) =>

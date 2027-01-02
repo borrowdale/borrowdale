@@ -5,7 +5,7 @@
 import type { Point } from '@borrowdale/core';
 import type { Lattice } from './contour-geometry.js';
 import { roundingTo } from './decimals.js';
-import { apart, Delaunay } from './delaunay.js';
+import { apart, joined } from './delaunay.js';
 import { MAX_COLUMNS, type CheckedField, type Interpolation } from './field-series.js';
 import type { Drawing } from './drawing.js';
 import type { Rect } from './frame.js';
@@ -85,8 +85,7 @@ const INTERPOLATORS: Record<Interpolation, Interpolator> = { linear: acrossTrian
 
 /** Straight across each triangle of the samples' Delaunay triangulation; nothing outside them all. */
 function acrossTriangles(...[points, values, x, y, path]: Parameters<Interpolator>): Float64Array {
-  const { triangles, collinear } = new Delaunay(new Float64Array(points.flat()));
-  if (triangles.length === 0 || collinear) fail(path, 'needs at least 3 samples that are not all on one line, to join them in triangles');
+  const { triangles } = joined(points, path);
   const filled = new Float64Array(x.length * y.length).fill(NaN);
   for (let t = 0; t < triangles.length; t += 3) {
     const [a, b, c] = [triangles[t]!, triangles[t + 1]!, triangles[t + 2]!];

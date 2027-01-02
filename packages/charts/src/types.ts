@@ -13,14 +13,15 @@ import type { HierarchySeries } from './hierarchy-series.js';
 import type { GraphSeries } from './graph-series.js';
 import type { WordCloudSeries } from './word-cloud-series.js';
 import type { ParallelAxes, ParallelCoordinatesSeries, ParallelSetsSeries } from './parallel-series.js';
+import type { SpaceAxes, SpaceView, SurfaceSeries } from './space-series.js';
 
 /**
  * A chart, as plain data that can come from JSON. Its series' type picks its coordinate system, and
  * every series must draw in the same one, with that system's axes: `x` and `y` for cartesian
  * series, `angle` (and optionally `radius`) for polar series (radar, rose, radial bar, polar line,
  * area and scatter), optionally `angle` for a gauge, optionally `time` for a timeline, `dimensions`
- * for parallel coordinates and parallel sets, none for a pie, a Venn diagram, a hierarchy, a graph or
- * a word cloud.
+ * for parallel coordinates and parallel sets, `x`, `y` and optionally `z` for a surface, none for a pie,
+ * a Venn diagram, a hierarchy, a graph or a word cloud.
  */
 export interface ChartSpec {
   width: number;
@@ -44,13 +45,15 @@ export interface ChartSpec {
    * `fillWeight` 0 to 100.
    */
   style?: SketchStyle | undefined;
-  axes?: CartesianAxes | PolarAxes | GaugeAxes | TimelineAxes | ParallelAxes | undefined;
+  axes?: CartesianAxes | PolarAxes | GaugeAxes | TimelineAxes | ParallelAxes | SpaceAxes | undefined;
+  /** From which side a chart in space is looked at, and how tall its box is. Only for a chart with a surface. */
+  view?: SpaceView | undefined;
   /** Up to 100 Cartesian annotations. Numeric coordinates contribute to automatic domains. */
   annotations?: readonly Annotation[] | undefined;
   /**
-   * How the values of heatmap, polar heatmap, calendar, horizon, contour and raster series become
+   * How the values of heatmap, polar heatmap, calendar, horizon, contour, raster and surface series become
    * colours, and the legend that shows it. Only for a chart with such a series, which gets the default
-   * one without it; contour lines with a `color` of their own are not one.
+   * one without it; contour lines or a surface with a `color` of their own are not one.
    */
   colorAxis?: ColorAxis | undefined;
   series: readonly Series[];
@@ -81,9 +84,9 @@ export type ColorScheme = (typeof COLOR_SCHEMES)[number];
  * ends round out to ticks unless fixed, as a linear axis' do, and a value beyond a fixed end is an error.
  * Its `step`, `ticks` or class boundaries are also the levels of contours. Its legend is a ramp labelled at
  * its ends, or one swatch per class labelled at the class boundaries, and a "no value" swatch when a cell
- * has none; a gap in a contour or raster is left empty, with no swatch. A value on a class boundary is in
- * the class above it. Series whose values need different default scales, such as a correlation and a plain
- * heatmap, cannot share it. Each option is for the scales it names; on another it is an error.
+ * has none; a gap in a contour, a raster or a surface is left empty, with no swatch. A value on a class
+ * boundary is in the class above it. Series whose values need different default scales, such as a correlation
+ * and a plain heatmap, cannot share it. Each option is for the scales it names; on another it is an error.
  */
 export interface ColorAxis extends Omit<ContinuousAxisBase, 'grid' | 'hidden' | 'labelAngle'> {
   /**
@@ -969,7 +972,8 @@ export type Series =
   | GraphSeries
   | WordCloudSeries
   | ParallelCoordinatesSeries
-  | ParallelSetsSeries;
+  | ParallelSetsSeries
+  | SurfaceSeries;
 
 export type SeriesType = Series['type'];
 

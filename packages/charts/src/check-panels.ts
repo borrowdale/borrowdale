@@ -280,7 +280,7 @@ function networkNodesIn(chart: CheckedChart): number {
   return chart.system === 'graph' ? chart.series.reduce((sum, { display, nodes }) => sum + (display === 'network' ? nodes.length : 0), 0) : 0;
 }
 
-/** Counts the categories and ticks that the spec lists, before they are read: to read one is to measure it. Those that a `step` makes on x and y axes are counted as they are laid out. */
+/** Counts the categories and ticks that the spec lists, before they are read: to read one is to measure it. Those that a `step` makes on the x and y axes of flat charts are counted as they are laid out. */
 function assertFewLabels(charts: readonly GivenChart[]): void {
   const count = labelCounter();
   for (const { path, chart } of charts) count(`${path}.axes`, listedOn(chart.axes));

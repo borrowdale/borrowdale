@@ -34,7 +34,10 @@ const ROUND = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
 const BESIDE = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 
 /** A cell that is drawn: the corners it has, in order, and which of its sides no other drawn cell shares. */
-interface Cell {
+export interface Cell {
+  /** Those of its first corner, which can be the one that is missing. */
+  column: number;
+  row: number;
   vertices: readonly number[];
   /** Whether the side from each corner to the next is an edge of the values. */
   edges: readonly boolean[];
@@ -79,7 +82,7 @@ export function contoursOf(lattice: Lattice): Contours {
 }
 
 /** The cells with at least three corners: a triangle of them where the fourth is missing. */
-function cellsOf({ columns, rows, values }: Lattice): Cell[] {
+export function cellsOf({ columns, rows, values }: Lattice): Cell[] {
   const wide = columns - 1;
   const vertexOf = (column: number, row: number, k: number): number => (row + ROUND[k]![1]) * columns + column + ROUND[k]![0];
   // The corners each cell has, row by row, since each is asked again by the cells beside it.
@@ -98,7 +101,7 @@ function cellsOf({ columns, rows, values }: Lattice): Cell[] {
       });
       const vertices = corners.map((k) => vertexOf(column, row, k));
       const own = vertices.map((vertex) => values[vertex]!);
-      cells.push({ vertices, edges, low: Math.min(...own), high: Math.max(...own) });
+      cells.push({ column, row, vertices, edges, low: Math.min(...own), high: Math.max(...own) });
     }
   }
   return cells;

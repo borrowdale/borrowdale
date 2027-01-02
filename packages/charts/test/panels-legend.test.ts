@@ -133,7 +133,7 @@ const refused: [what: string, first: PanelSpec, second: PanelSpec, options: obje
   ['classes that do not suit the layers of another panel', { ...horizon('A', 2), colorAxis: { type: 'linear', scale: 'quantize', classes: 4 } }, horizon('B', 3), shareColor, 'panels[0].colorAxis.classes',
     'must be 6, twice panels[1].series[0].layers, got 4'],
   ['a colour axis with nothing to colour', heat('N', [0, 1]), { ...linePanel('A'), colorAxis: { type: 'linear', max: 5 } }, shareColor, 'panels[1].colorAxis',
-    'needs a series coloured by value: heatmap, polarHeatmap, calendar, horizon, contour without a color, raster'],
+    'needs a series coloured by value: heatmap, polarHeatmap, calendar, horizon, contour without a color, raster, surface without a color'],
   ['a break that the format of another panel cannot write', heat('N', [0.3, 0.7], { format: { decimals: 1 } }), heat('S', [0.3, 0.7], { scale: 'threshold', breaks: [0.55] }), shareColor, 'panels[1].colorAxis.breaks[0]',
     'is 0.55, which panels[0].colorAxis.format.decimals 1 writes as 0.6: give a value it writes exactly, or more decimals'],
   ['a colour axis of null', heat('N', [0, 1]), { ...heat('S', [0, 2]), colorAxis: null as unknown as undefined }, shareColor, 'panels[1].colorAxis', 'must be an object, got null'],

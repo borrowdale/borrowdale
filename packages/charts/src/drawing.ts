@@ -42,8 +42,8 @@ const MAX_PLACING_STEPS = 200_000_000;
  */
 const MAX_TRACED = 100_000_000;
 /**
- * The most places that contours and rasters fill in from samples: what the 100 series of one chart take on
- * 300 columns and as many rows each. Two samples fill in as many places as a thousand.
+ * The most places that contours, rasters and the floors of surfaces fill in from samples: what the 100 series of
+ * one chart take on 300 columns and as many rows each. Two samples fill in as many places as a thousand.
  */
 const MAX_FILLED = 9_000_000;
 /**
@@ -155,7 +155,7 @@ export class Drawing {
     return this.#tally.tracing;
   }
 
-  /** The places that contours and rasters have filled in from samples. */
+  /** The places that contours, rasters and the floors of surfaces have filled in from samples. */
   get filling(): Steps {
     return this.#tally.filling;
   }

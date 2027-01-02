@@ -112,8 +112,8 @@ For more information, please refer to <http://unlicense.org>
 ```
 
 The Delaunay class in `src/delaunay.ts` (the walk over the triangulation's inner edges, the hull
-polygon and the test for points on one line), used by Voronoi series and to fill in a field between its
-samples, is ported from the following package. Its notice:
+polygon and the test for points on one line), used by Voronoi series, by surfaces and to fill in a field
+between its samples, is ported from the following package. Its notice:
 
 ## d3-delaunay 6.0.6
 

@@ -3,7 +3,7 @@
 import type { SketchStyle } from '@borrowdale/core';
 import { anyValue, checkContinuousAxis } from './check-axis.js';
 import { colorScaleOf, MAX_CLASSES, type CheckedColorAxis, type ColorDefaults, type ColorScale } from './color-scale.js';
-import type { CheckedField } from './field-series.js';
+import { fieldValues, type CheckedField } from './field-series.js';
 import { aSeries, fail, hexColor, integer, list, oneOf, rising, show, type Fields } from './read.js';
 import { DAY } from './time.js';
 import { COLOR_SCALE_KINDS, COLOR_SCHEMES, type SeriesType } from './types.js';
@@ -33,8 +33,9 @@ type Colored = Painted & Pick<Encoding, 'values' | 'defaults'>;
 type Encoder<K extends SeriesType> = ((entry: Extract<CheckedSeries, { type: K }>) => Encoding | undefined) | undefined;
 
 const given = (values: readonly (number | null)[]) => values.filter((value) => value !== null);
-const fieldValues = (field: CheckedField) => (field.kind === 'grid' ? given(field.values.flat()) : field.points.map(([, , value]) => value));
 const cellValues = (cells: readonly { value: number | null }[]) => cells.map((cell) => cell.value);
+/** How a field is coloured by value. A gap in it is a gap, not a cell with no value. */
+const fieldEncoding = (field: CheckedField, paints: Encoding['paints']): Encoding => ({ values: fieldValues(field), defaults: { scale: 'sequential' }, missing: false, paints });
 
 /**
  * For each series type, how it is coloured by value, or `undefined` when its colour is its palette
@@ -71,11 +72,11 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
     };
   },
   // Lines with a color, and so levels, of their own are off the colour axis.
-  contour: (entry) => (entry.levels === undefined
-    ? { values: fieldValues(entry.field), defaults: { scale: 'sequential' }, missing: false, paints: entry.display === 'lines' ? 'stroke' : 'fill' }
-    : undefined),
-  // A gap in a raster is a gap, not a cell with no value.
-  raster: (entry) => ({ values: fieldValues(entry.field), defaults: { scale: 'sequential' }, missing: false, paints: 'fill' }),
+  contour: (entry) => (entry.levels === undefined ? fieldEncoding(entry.field, entry.display === 'lines' ? 'stroke' : 'fill') : undefined),
+  raster: (entry) => fieldEncoding(entry.field, 'fill'),
+  // With a color, a surface is white and its lines have that colour. Without one, the contours on its floor are lines
+  // coloured by value, as its cells are.
+  surface: (entry) => (entry.color === undefined ? fieldEncoding(entry.field, entry.floor === undefined ? 'fill' : 'stroke') : undefined),
   bar: undefined,
   line: undefined,
   area: undefined,
@@ -115,7 +116,7 @@ const ENCODINGS: { [K in SeriesType]: Encoder<K> } = {
 };
 
 // The types some of whose series are not coloured by value, with those that are, as an error names them.
-const PARTLY: Partial<Record<SeriesType, string>> = { contour: 'contour without a color' };
+const PARTLY: Partial<Record<SeriesType, string>> = { contour: 'contour without a color', surface: 'surface without a color' };
 const BY_VALUE = (Object.keys(ENCODINGS) as SeriesType[]).filter((type) => ENCODINGS[type] !== undefined)
   .map((type) => PARTLY[type] ?? type);
 

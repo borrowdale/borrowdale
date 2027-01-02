@@ -35,3 +35,10 @@ export function pointAt(track: Track, distance: number): { point: Point; normal:
   const size = Math.sqrt(dx * dx + dy * dy) || 1;
   return { point: [x1 + dx * t, y1 + dy * t], normal: [dy / size, -dx / size] };
 }
+
+/** The unit vector from `a` toward `b`, which are two different points. */
+export function unit(a: Point, b: Point): Point {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const length = Math.sqrt(dx * dx + dy * dy);
+  return [dx / length, dy / length];
+}

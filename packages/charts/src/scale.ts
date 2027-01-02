@@ -103,6 +103,16 @@ export function assertWithin(axis: CheckedLinearAxis, [lo, hi]: [number, number]
   }
 }
 
+/** The least and the greatest of some values. Those that are not numbers, as the gaps of a field, do not count. */
+export function rangeOf(values: Iterable<number>): [number, number] {
+  let [low, high] = [Infinity, -Infinity];
+  for (const value of values) {
+    if (value < low) low = value;
+    if (value > high) high = value;
+  }
+  return [low, high];
+}
+
 /**
  * The extent of an axis with nothing on it: its listed ticks', where there are two or more, or else
  * its fixed end, or 0, or 1 on a log or rank axis, which a lone listed tick then extends. Listed ticks are
