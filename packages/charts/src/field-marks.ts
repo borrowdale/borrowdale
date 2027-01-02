@@ -57,20 +57,20 @@ export function drawContour(context: XYContext, { entry }: PlacedOnXY<Contour>, 
     drawBands(context, entry, field, contours, range);
     if (!entry.dataLabels) return;
   }
-  const levels = levelsOf(context, entry, paint, range);
+  const { levels, labels, color } = levelsOf(context, entry, paint, range);
   // Each level is drawn as soon as it is traced, so that the drawing budget stops a chart of too many.
-  const longest = levels.levels.map((level, k) => {
+  levels.forEach((level, k) => {
     // A line has values on either side of it.
     const crossed = level > range[0] && level <= range[1];
     const lines = crossed ? ringsAt(context, contours, level).flatMap(contourLines).map((line) => placed(line, field)) : [];
-    if (entry.display === 'lines' && lines.length > 0) {
-      const style = { stroke: levels.color(level), strokeWidth: LINE_WIDTH };
-      context.drawing.mark(`${entry.name}: ${levels.labels[k]!}`, lines.map(({ points, closed }, i): ChartNode =>
+    if (lines.length === 0) return;
+    if (entry.display === 'lines') {
+      const style = { stroke: color(level), strokeWidth: LINE_WIDTH };
+      context.drawing.mark(`${entry.name}: ${labels[k]!}`, lines.map(({ points, closed }, i): ChartNode =>
         context.drawing.outline({ kind: closed ? 'polygon' : 'linearPath', points }, style, [entry.name, 'level', level, i], entry.style)));
     }
-    return entry.dataLabels ? longestOf(lines) : undefined;
+    if (entry.dataLabels) context.levelLabels.push(...levelLabel(context, entry.name, level, labels[k]!, longestOf(lines)));
   });
-  if (entry.dataLabels) context.levelLabels.push(() => drawLabels(context, entry, levels, longest));
 }
 
 /** The rings at a level, counted toward what contours may trace. */
@@ -146,24 +146,21 @@ function drawBands(
 }
 
 /**
- * Each level written on its longest line, over a white plate, at the first spot clear of the levels written
- * before it.
+ * A level written on its line, over a white plate, at the first spot clear of the levels written before it: nothing
+ * where the line is short or has no such spot.
  */
-function drawLabels({ drawing, plot, levelRoom }: XYContext, entry: Contour, { levels, labels }: Levels, longest: readonly (Track | undefined)[]): void {
-  levels.forEach((level, k) => {
-    const [text, line] = [labels[k]!, longest[k]];
-    const extent = drawing.extent(text, CENTRED);
-    if (line === undefined || line.length < MIN_LABEL_LENGTHS * (extent.left + extent.right)) return;
-    for (const spot of LABEL_SPOTS) {
-      const [x, y] = pointAt(line, spot * line.length).point;
-      const box = boxAt(extent, x, y);
-      const plate: Rect = { left: box.left - PLATE_PAD, right: box.right + PLATE_PAD, top: box.top, bottom: box.bottom };
-      if (takeRoom(plate, plot, levelRoom)) {
-        drawing.push(drawing.plate(plate, [entry.name, 'plate', level]), drawing.textMark(text, { ...CENTRED, x, y }));
-        return;
-      }
+function levelLabel({ drawing, plot, levelRoom }: XYContext, series: string, level: number, text: string, line: Track): ChartNode[] {
+  const extent = drawing.extent(text, CENTRED);
+  if (line.length < MIN_LABEL_LENGTHS * (extent.left + extent.right)) return [];
+  for (const spot of LABEL_SPOTS) {
+    const [x, y] = pointAt(line, spot * line.length).point;
+    const box = boxAt(extent, x, y);
+    const plate: Rect = { left: box.left - PLATE_PAD, right: box.right + PLATE_PAD, top: box.top, bottom: box.bottom };
+    if (takeRoom(plate, plot, levelRoom)) {
+      return [drawing.plate(plate, [series, 'plate', level]), drawing.textMark(text, { ...CENTRED, x, y })];
     }
-  });
+  }
+  return [];
 }
 
 /** A contour line where it is drawn. */
@@ -180,10 +177,10 @@ function place({ column, row }: Corner, { x, y }: PlacedField): Point {
   return [placeAlong(x, column), placeAlong(y, row)];
 }
 
-/** The longest of a level's lines, the first of two as long. */
-function longestOf(lines: readonly PlacedLine[]): Track | undefined {
+/** The longest of a level's lines, the first of two as long. There is at least one. */
+function longestOf(lines: readonly PlacedLine[]): Track {
   return lines.map(({ points, closed }) => measured(closed ? [...points, points[0]!] : points))
-    .reduce<Track | undefined>((most, line) => (most === undefined || line.length > most.length ? line : most), undefined);
+    .reduce((most, line) => (line.length > most.length ? line : most));
 }
 
 /** Each value in the cell round its column and row, with neighbours of one colour along a row in one mark. */
